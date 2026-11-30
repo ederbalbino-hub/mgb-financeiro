@@ -5596,6 +5596,7 @@ function copiarSpot() {
     </div>
 
     <div id="leads-filtros" style="padding:0 22px 4px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div class="anunc-form-field"><label class="anunc-form-lbl">🔎 Pesquisar</label><input class="anunc-form-inp" id="leads-f-busca" type="search" placeholder="Nome, contato, telefone…" oninput="buildLeads()" style="width:200px"></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Produto</label><select class="anunc-form-inp" id="leads-f-prod" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Estágio</label><select class="anunc-form-inp" id="leads-f-estagio" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Origem</label><select class="anunc-form-inp" id="leads-f-origem" onchange="buildLeads()"></select></div>
@@ -13468,21 +13469,29 @@ function leadsPeriodoChange(){
   buildLeads();
 }
 function leadsLimparFiltros(){
-  ['leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
+  ['leads-f-busca','leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
   buildLeads();
 }
+// Busca sem acento/caixa: "joao" acha "João"
+function leadNorm(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
 function leadsFiltrados(){
   const prod=g('leads-f-prod')?g('leads-f-prod').value:'';
   const estagio=g('leads-f-estagio')?g('leads-f-estagio').value:'';
   const origem=g('leads-f-origem')?g('leads-f-origem').value:'';
   const ini=g('leads-f-ini')?g('leads-f-ini').value:'';
   const fim=g('leads-f-fim')?g('leads-f-fim').value:'';
+  const busca=leadNorm(g('leads-f-busca')?g('leads-f-busca').value.trim():'');
   return leads.filter(l=>{
     if(prod && l.produto!==prod) return false;
     if(estagio && l.estagio!==estagio) return false;
     if(origem && l.origem!==origem) return false;
     if(ini && (!l.criado || l.criado<ini)) return false;
     if(fim && (!l.criado || l.criado>fim)) return false;
+    if(busca){
+      const m=leadModPor(l.produto);
+      const palheiro=leadNorm([l.nome,l.responsavel,l.funcao,l.tel,l.email,l.obs,l.origem,m&&m.label].filter(Boolean).join(' '));
+      for(const termo of busca.split(/\s+/)) if(!palheiro.includes(termo)) return false;
+    }
     return true;
   });
 }
