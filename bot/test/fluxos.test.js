@@ -197,3 +197,40 @@ test("aditivo com reajuste: % e novo valor ligados, documento e nome do contrato
   assert.match(h, /A partir de <b>01\/01\/2027<\/b>, o valor mensal passa de R\$ 450,00 para <b>R\$ 495,00<\/b> \(reajuste de 10%\)/);
   assert.match(X.documentoAditivo({ nome: "Loja", produto: "Rádio", meses: 12, de: "2027-01-01", ate: "2027-12-31", valor: 450, valorNovo: 450 }), /continua <b>R\$ 450,00<\/b>/);
 });
+
+const FT = require("../../faturamento.js");
+
+test("Tela Vertical · geral: despesa paga pela MGB vira rateio entre os condomínios", () => {
+  const base = { destino: "elev", item: L.TV_GERAL, categoria: "licenca", descricao: "Sistema", fornecedor: "4Yousee", data: "2026-11-10", lancadoPor: "Karen" };
+  const a = L.despesaRateada({ ...base, valor: "300", forma: "avista" }, 5, ["A", "B", "C"]);
+  assert.deepEqual([a.id, a.valor, a.meses, a.inicio, a.telas.length, a.forn], [5, 300, 1, "2026-11", 3, "4Yousee"]);
+  assert.deepEqual([L.despesaRateada({ ...base, valor: "1200", forma: "parcelado", parcelas: 4 }, 6, ["A"]).valor, L.despesaRateada({ ...base, valor: "1200", forma: "parcelado", parcelas: 4 }, 6, ["A"]).meses], [300, 4]);
+  assert.equal(L.lancamentoSocio({ ...base, valor: "50", forma: "avista", quemPagou: "eder" }, 1).item, "Geral");
+});
+
+test("Faturamento: filtro Vencidos (Cobrar atrasados)", () => {
+  const linhas = [{ id: 1, statusPagamento: "vencido" }, { id: 2, statusPagamento: "pago" }, { id: 3 }];
+  const info = (r) => (r.id === 3 ? { anterior: { st: "vencido" } } : {});
+  assert.deepEqual(FT.filtrar(linhas, "vencido", info).map((r) => r.id), [1, 3]);
+});
+
+test("Pix → de quem é: mesmo valor e nome no extrato vêm primeiro", () => {
+  const abertas = [
+    { mod: "radio", item: "Loja A", key: "2026-10", valor: 450, nome: "Loja A", razao: "Supermercado Santarém Ltda" },
+    { mod: "vaapty", item: "Padaria B", key: "2026-10", valor: 450, nome: "Padaria B", razao: "" },
+    { mod: "tv", item: "Clínica C", key: "2026-10", valor: 300, nome: "Clínica C", razao: "" },
+  ];
+  const r = X.candidatosBaixa(450, "PIX RECEBIDO SUPERMERCADO SANTAREM LTDA", abertas);
+  assert.equal(r[0].item, "Loja A"); assert.ok(r[0].pontos > r[1].pontos);
+  assert.equal(r[1].item, "Padaria B", "mesmo valor, sem nome");
+  assert.equal(r[2].pontos, 0);
+  assert.equal(X.candidatosBaixa(300, "", abertas)[0].item, "Clínica C");
+});
+
+test("Contas do mês: o que dá para editar direto", () => {
+  assert.equal(X.tipoLancamento(0), "db"); assert.equal(X.tipoLancamento("3"), "db");
+  assert.equal(X.tipoLancamento("_av_7"), "avulsa"); assert.equal(X.tipoLancamento("_socio_2"), "socio");
+  assert.equal(X.tipoLancamento("dc_4"), "rateio"); assert.equal(X.tipoLancamento("_emp_1"), "fixa");
+  assert.equal(X.tipoLancamento("_imposto"), "calculado"); assert.equal(X.tipoLancamento("_prolabore"), "calculado");
+  assert.equal(X.numBR("1.250,50"), 1250.5); assert.equal(X.numBR("99.9"), 99.9);
+});

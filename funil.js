@@ -18,9 +18,12 @@
     if (l.estagio === 'fechado') return (l.itemCriado && l.itemCriado !== 'None') ? { txt: 'cliente', tom: 'ok' } : { txt: 'esperando cadastro', tom: 'atencao' };
     if (l.estagio === 'perdido') return null;
     if (!l.lembrete) return { txt: 'sem retorno marcado', tom: 'neutro' };
-    var d = String(l.lembrete).slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+    var dia = String(l.lembrete).slice(0, 10), d = dia.split('-').reverse().slice(0, 2).join('/');
+    // 27/11 (usabilidade): retorno de hoje aparecia como "Retorno era 27/11" (atrasado) no próprio dia
+    if (dia === hojeISO()) return { txt: 'Retorno hoje', tom: 'atencao' };
     return { txt: 'Retorno ' + d, tom: vencido ? 'erro' : 'neutro' };
   }
+  function hojeISO() { var h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'); }
   function resumoFunil(leads) {
     var r = { total: leads.length, porProduto: {}, negociando: 0, fechados: 0 };
     leads.forEach(function (l) {
@@ -114,7 +117,19 @@
         if (a === 'mais') { pg.classList.toggle('fun2-filtros-abertos'); b.setAttribute('aria-expanded', String(pg.classList.contains('fun2-filtros-abertos'))); return; }
         if (prodSel) { prodSel.value = a === 'todos' ? '' : a.slice(5); global.buildLeads(); }
       });
+      // Pesquisa sempre à vista (30/11, Eder: "onde eu pesquiso o cliente?") — vive fora da barra
+      // porque a barra é reconstruída a cada buildLeads e o campo perderia o foco enquanto digita.
+      var bwrap = doc.createElement('div'); bwrap.id = 'fun2-busca-wrap';
+      bwrap.innerHTML = '<label class="fun2-oculto" for="fun2-busca">Buscar lead</label>' +
+        '<input id="fun2-busca" type="search" placeholder="🔎 Buscar lead: nome, contato, telefone, e-mail…" autocomplete="off">';
+      barra.parentNode.insertBefore(bwrap, barra);
+      bwrap.querySelector('#fun2-busca').addEventListener('input', function () {
+        var alvo = doc.getElementById('leads-f-busca');
+        if (alvo) { alvo.value = this.value; global.buildLeads(); }
+      });
     }
+    var fb = doc.getElementById('fun2-busca'), fbAlvo = doc.getElementById('leads-f-busca');
+    if (fb && fbAlvo && doc.activeElement !== fb && fb.value !== fbAlvo.value) fb.value = fbAlvo.value;
     var chips = [['todos', 'Todos', R.total]].concat(Object.keys(R.porProduto).sort(function (a, b) { return R.porProduto[b] - R.porProduto[a]; }).map(function (p) { return ['prod:' + p, (PROD[p] || [p])[0], R.porProduto[p]]; }));
     barra.innerHTML = chips.map(function (c) {
       var on = c[0] === 'todos' ? !atual : c[0] === 'prod:' + atual;
@@ -131,7 +146,9 @@
       else {
         var datas = pend.map(function (l) { return String(l.lembrete || '').slice(0, 10); }).filter(Boolean).sort();
         var antigo = datas.length ? datas[0].split('-').reverse().slice(0, 2).join('/') : '';
-        hoje.innerHTML = '<section class="fun2-retornos"><div class="fun2-ret-cab"><b>' + pend.length + (pend.length === 1 ? ' retorno atrasado' : ' retornos atrasados') + (antigo ? ' · o mais antigo é de ' + antigo : '') + '</b>' +
+        var hj = hojeISO(), nHoje = datas.filter(function (x) { return x === hj; }).length, nAtr = pend.length - nHoje;
+        var titulo = [nHoje ? nHoje + (nHoje === 1 ? ' retorno para hoje' : ' retornos para hoje') : '', nAtr ? nAtr + (nAtr === 1 ? ' atrasado' : ' atrasados') + (antigo && antigo !== hj.split('-').reverse().slice(0, 2).join('/') ? ' (o mais antigo é de ' + antigo + ')' : '') : ''].filter(Boolean).join(' · ');
+        hoje.innerHTML = '<section class="fun2-retornos"><div class="fun2-ret-cab"><b>' + titulo + '</b>' +
           '<button type="button" class="fun2-btn" id="fun2-ver-lista" aria-expanded="' + verLista + '">' + (verLista ? 'Esconder a lista' : 'Ver a lista de retornos') + '</button></div>' +
           (verLista ? '<ul>' + pend.map(function (l) {
             var tel = String(l.tel || '').replace(/\D/g, ''), q = ''; try { q = global.leadFmtLembrete(l); } catch (e) {}
@@ -144,11 +161,95 @@
       }
     }
     // Rótulos das colunas sem emoji e com o total da coluna
+    abasEtapas(pg);
     pg.querySelectorAll('.lead-col-hdr').forEach(function (h) {
       Array.prototype.forEach.call(h.childNodes, function (n) { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[✅❌]/g, ''); });
     });
   }
 
+  // 27/11 (design/usabilidade): no celular as colunas ficavam cortadas; agora uma aba por etapa e só a coluna escolhida aparece
+  var etapaSel = null;
+  function abasEtapas(pg) {
+    var board = doc.getElementById('leads-board'); if (!board) return;
+    var cols = Array.prototype.slice.call(board.querySelectorAll('.lead-col[data-stage]')); if (!cols.length) return;
+    var info = cols.map(function (c) {
+      var h = c.querySelector('.lead-col-hdr'), n = c.querySelector('.lead-col-count');
+      var nome = h ? Array.prototype.filter.call(h.childNodes, function (x) { return x.nodeType === 3; }).map(function (x) { return x.textContent; }).join('').replace(/\s*[✅❌]/g, '').trim() : c.getAttribute('data-stage');
+      return { id: c.getAttribute('data-stage'), nome: nome, n: n ? +n.textContent || 0 : 0 };
+    });
+    if (!etapaSel || !info.some(function (x) { return x.id === etapaSel; })) { var c1 = info.filter(function (x) { return x.n; })[0]; etapaSel = (c1 || info[0]).id; }
+    var abas = doc.getElementById('fun2-etapas');
+    if (!abas) {
+      abas = doc.createElement('div'); abas.id = 'fun2-etapas'; abas.setAttribute('role', 'tablist'); abas.setAttribute('aria-label', 'Etapas do funil');
+      board.parentNode.insertBefore(abas, board);
+      abas.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-fun2-etapa]'); if (!b) return;
+        etapaSel = b.getAttribute('data-fun2-etapa'); abasEtapas(pg);
+        try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+      });
+    }
+    abas.innerHTML = info.map(function (x) {
+      var on = x.id === etapaSel;
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="fun2-etapa' + (on ? ' fun2-on' : '') + '" data-fun2-etapa="' + esc(x.id) + '">' + esc(x.nome) + ' <span>' + x.n + '</span></button>';
+    }).join('');
+    cols.forEach(function (c) { c.classList.toggle('fun2-col-on', c.getAttribute('data-stage') === etapaSel); });
+  }
+  // 27/11 (design/usabilidade): "Registrar contato" no topo do lead — o que conversou + quando falar de novo, num clique.
+  // Reaproveita o campo #lead-nota e o addLeadNota() do index (o Salvar continua levando a nota junto, usabilidade.js).
+  var retornoSel = '';
+  function isoMais(d) { var x = new Date(); x.setDate(x.getDate() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+  function blocoContato(modo) {
+    var modal = doc.getElementById('lead-modal'), inp = doc.getElementById('lead-nota');
+    if (!modal || !inp) return;
+    var box = doc.getElementById('fun2-contato');
+    if (!box) {
+      box = doc.createElement('div'); box.id = 'fun2-contato';
+      box.innerHTML = '<label for="lead-nota" class="fun2-ct-t">Registrar contato</label><div class="fun2-ct-campo"></div>' +
+        '<div class="fun2-ct-ret" role="group" aria-label="Falar de novo"><span>Falar de novo:</span>' +
+        [['1', 'Amanhã'], ['3', 'Em 3 dias'], ['7', 'Em 1 semana'], ['', 'Sem data']].map(function (o) { return '<button type="button" data-fun2-ret="' + o[0] + '" aria-pressed="false">' + o[1] + '</button>'; }).join('') +
+        '</div><div class="fun2-ct-pe"><span class="fun2-ct-msg" role="status"></span><button type="button" class="fun2-btn" data-fun2-reg>Registrar</button></div>';
+      var linhaAntiga = inp.parentNode; // linha antiga (campo + "Adicionar") — o campo vem para cá
+      box.querySelector('.fun2-ct-campo').appendChild(inp);
+      if (linhaAntiga) linhaAntiga.style.display = 'none';
+      inp.placeholder = 'O que vocês conversaram?';
+      inp.removeAttribute('onkeydown');
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); registrar(); } });
+      var form = modal.querySelector('.modal > div:nth-child(2)');
+      if (form) form.insertBefore(box, form.firstChild);
+      box.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-fun2-ret]');
+        if (b) { var v = b.getAttribute('data-fun2-ret'); retornoSel = retornoSel === v ? null : v; marcar(); return; }
+        if (ev.target.closest('[data-fun2-reg]')) registrar();
+      });
+    }
+    retornoSel = null; marcar(); box.querySelector('.fun2-ct-msg').textContent = '';
+    box.style.display = modo === 'edit' ? '' : 'none';
+  }
+  function marcar() {
+    Array.prototype.forEach.call(doc.querySelectorAll('#fun2-contato [data-fun2-ret]'), function (b) { var on = b.getAttribute('data-fun2-ret') === retornoSel; b.classList.toggle('fun2-on', on); b.setAttribute('aria-pressed', String(on)); });
+  }
+  function registrar() {
+    var id = ler('curLeadId', null), L = ler('leads', []) || [], l = L.filter(function (x) { return x.id === id; })[0];
+    var inp = doc.getElementById('lead-nota'), msg = doc.querySelector('#fun2-contato .fun2-ct-msg');
+    if (!l || !inp) return;
+    var texto = inp.value.trim();
+    if (!texto && retornoSel == null) { msg.textContent = 'Escreva o que conversou ou escolha quando falar de novo.'; inp.focus(); return; }
+    var dRet = retornoSel ? isoMais(+retornoSel) : '';
+    if (retornoSel != null) {
+      l.lembrete = dRet;
+      var campo = doc.getElementById('lead-lembrete');
+      if (campo) campo.value = typeof global.leadNormalizaLembreteInput === 'function' ? global.leadNormalizaLembreteInput(dRet) : dRet;
+      if (typeof global.leadSyncCalendar === 'function') try { Promise.resolve(global.leadSyncCalendar(l)).then(function () { try { global.buildLeads(); } catch (e) {} }); } catch (e) {}
+    }
+    var resumo = retornoSel == null ? '' : (dRet ? 'Próximo retorno: ' + dRet.split('-').reverse().slice(0, 2).join('/') : 'Sem data de retorno');
+    inp.value = (texto || 'Contato registrado') + (resumo ? ' · ' + resumo : '');
+    if (typeof global.addLeadNota === 'function') global.addLeadNota(); else { try { global.scheduleSave(); } catch (e) {} }
+    try { global.Function('if(typeof leadFormSnap==="function")_leadSnap=leadFormSnap()')(); } catch (e) {} // não acusar "alteração não salva"
+    try { global.buildLeads(); } catch (e) {}
+    if (typeof global.mgbAcao === 'function') try { global.mgbAcao('Registrou contato com ' + l.nome); } catch (e) {}
+    retornoSel = null; marcar();
+    msg.textContent = 'Registrado no histórico' + (resumo ? ' · ' + resumo.toLowerCase() : '') + '.';
+  }
   function estilos() {
     if (doc.getElementById('fun2-css')) return;
     var s = doc.createElement('style');
@@ -161,6 +262,10 @@
       '.fun2-btn,.fun2-btn2{min-height:44px;padding:0 16px;border-radius:10px;font:700 14px "DM Sans",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;box-sizing:border-box}' +
       '.fun2-btn{border:0;background:#4E38B2;color:#fff}.fun2-btn:hover{background:#2A1760}.fun2-btn2{border:1px solid #CFC7E6;background:#fff;color:#2A1760;font-weight:600}.fun2-btn2:hover{background:#ECE8FA}' +
       '#fun2-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 28px 4px}' +
+      '#fun2-busca-wrap{padding:10px 28px 0}' +
+      '#fun2-busca{width:100%;max-width:520px;min-height:44px;padding:0 18px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#241A38;font:500 14.5px "DM Sans",system-ui,sans-serif;box-sizing:border-box}' +
+      '#fun2-busca:focus{outline:2px solid #4E38B2;outline-offset:1px}' +
+      '#fun2-busca::placeholder{color:#8A8499}' +
       '.fun2-chip{min-height:40px;padding:0 14px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#3A3446;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
       '.fun2-chip.fun2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}.fun2-mais{border-style:dashed}' +
       '.fun2-resumo{margin-left:auto;font-size:14px;color:#5D5868}' +
@@ -180,21 +285,34 @@
       '.fun2-card{background:#fff!important;border:1px solid #E4DFF0!important;border-radius:12px!important;padding:12px!important;margin-bottom:8px!important;display:flex;flex-direction:column;gap:6px;box-shadow:none!important}' +
       '.fun2-card:hover{border-color:#CFC7E6!important}.fun2-card:focus-visible{outline:3px solid #6C55DB;outline-offset:2px}' +
       '.fun2-card.overdue{box-shadow:none!important}' +
-      '.fun2-nome{font-size:14.5px;line-height:1.25}.fun2-resp{font-size:12.5px;color:#5D5868}' +
+      '.fun2-nome{font-size:14.5px;line-height:1.25}.fun2-resp{font-size:13px;color:#5D5868}' +
       '.fun2-linha{display:flex;justify-content:space-between;align-items:center;gap:6px}.fun2-valor{font:13px "DM Mono",ui-monospace,monospace;white-space:nowrap}' +
-      '.fun2-pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}' +
-      '.fun2-sit{font-size:12.5px;font-weight:600;color:#5D5868}' +
+      '.fun2-pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}' +
+      '.fun2-sit{font-size:13px;font-weight:600;color:#5D5868}' +
       '.fun2-sit.fun2-erro,.fun2-sit.fun2-atencao,.fun2-sit.fun2-ok{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;line-height:16px}' +
       '.fun2-sit svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
       '.fun2-sit.fun2-erro{color:#B42318;background:#FDECEA}.fun2-sit.fun2-atencao{color:#8A4B08;background:#FDF2E3}.fun2-sit.fun2-ok{color:#15803D;background:#E8F6EE}' +
-      '.fun2-av{font-size:12px;color:#5D5868}.fun2-av.fun2-ok{color:#15803D;font-weight:600}.fun2-av.fun2-erro{color:#B42318;font-weight:600}' +
+      '.fun2-av{font-size:13px;color:#5D5868}.fun2-av.fun2-ok{color:#15803D;font-weight:600}.fun2-av.fun2-erro{color:#B42318;font-weight:600}' +
       '.fun2-acoes{display:flex;gap:6px;align-items:center;margin-top:2px}' +
-      '.fun2-mover{flex:1;min-width:0;height:32px!important;min-height:32px!important;padding:0 6px!important;font-size:12.5px!important;border:1px solid #E4DFF0!important;border-radius:8px!important;color:#5D5868!important;background:#fff!important}' +
-      '.fun2-wa{font-size:12.5px;font-weight:600;color:#15803D;text-decoration:none;padding:6px 8px;border-radius:8px}.fun2-wa:hover{background:#E8F6EE}' +
+      '.fun2-mover{flex:1;min-width:0;height:32px!important;min-height:32px!important;padding:0 6px!important;font-size:13px!important;border:1px solid #E4DFF0!important;border-radius:8px!important;color:#5D5868!important;background:#fff!important}' +
+      '.fun2-wa{font-size:13px;font-weight:600;color:#15803D;text-decoration:none;padding:6px 8px;border-radius:8px}.fun2-wa:hover{background:#E8F6EE}' +
       '.fun2-prox{display:block;width:100%;margin-top:8px;min-height:34px;border:0;border-radius:8px;background:#4E38B2;color:#fff;font:700 13px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
       '.fun2-prox2{background:#fff;color:#4E38B2;border:1px solid #CFC7E6}.fun2-prox:focus-visible{outline:2px solid #2A1760;outline-offset:2px}' +
       '.fun2-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}' +
-      '@media (hover:hover) and (min-width:900px){.fun2-mover{opacity:.0;transition:opacity .15s}.fun2-card:hover .fun2-mover,.fun2-mover:focus{opacity:1}}' +
+      // 27/11 (usabilidade): o seletor de etapa ficava invisível até passar o mouse; agora fica sempre à vista
+
+      '#fun2-etapas{display:none}' +
+      '#fun2-contato{background:#F6F4FA;border:1px solid #E4DFF0;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:4px}' +
+      '.fun2-ct-t{font:700 15px "DM Sans",system-ui,sans-serif;color:#241A38}.fun2-ct-campo input{width:100%;min-height:44px;box-sizing:border-box;font-size:15px!important}' +
+      '.fun2-ct-ret{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fun2-ct-ret span{font-size:13.5px;color:#5D5868;margin-right:2px}' +
+      '.fun2-ct-ret button{min-height:36px;padding:0 12px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#3A3446;font:600 13.5px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
+      '.fun2-ct-ret button.fun2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}' +
+      '.fun2-ct-pe{display:flex;align-items:center;gap:10px;justify-content:flex-end}.fun2-ct-msg{flex:1;font-size:13.5px;color:#15803D}' +
+      '@media (max-width:760px){#fun2-etapas{display:flex;gap:8px;overflow-x:auto;padding:6px 16px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}#fun2-etapas::-webkit-scrollbar{display:none}' +
+      '.fun2-etapa{flex:none;min-height:44px;padding:0 14px;border:1px solid #CFC7E6;border-radius:12px;background:#fff;color:#3A3446;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap}' +
+      '.fun2-etapa span{display:inline-block;min-width:22px;margin-left:4px;padding:1px 6px;border-radius:999px;background:#EFEBF7;color:#2A1760;font-size:13px}' +
+      '.fun2-etapa.fun2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}.fun2-etapa.fun2-on span{background:rgba(255,255,255,.2);color:#fff}' +
+      '#page-leads.fun2 .leads-board{display:block!important;overflow:visible!important}#page-leads.fun2 .lead-col{display:none!important;min-width:0!important}#page-leads.fun2 .lead-col.fun2-col-on{display:block!important}}' +
       '@media (max-width:760px){#fun2-barra,#page-leads.fun2 #leads-hoje{padding-left:16px;padding-right:16px;margin-left:0!important;margin-right:0!important}#page-leads.fun2 .leads-board{padding:8px 16px 24px!important}.fun2-resumo{margin-left:0;width:100%}}';
     doc.head.appendChild(s);
   }
@@ -206,6 +324,11 @@
     if (typeof b === 'function' && !b.__v2) {
       var nb = function () { var r = b.apply(this, arguments); try { decorar(); } catch (e) { console.error('funil:', e); } return r; };
       nb.__v2 = true; global.buildLeads = nb;
+    }
+    var abre = global.openLeadModal;
+    if (typeof abre === 'function' && !abre.__v2) {
+      var na = function (modo) { var r = abre.apply(this, arguments); try { blocoContato(modo); } catch (e) { console.error('funil contato:', e); } return r; };
+      na.__v2 = true; global.openLeadModal = na;
     }
     doc.addEventListener('keydown', function (ev) { var t = ev.target; if (ev.key === 'Enter' && t && t.classList && t.classList.contains('fun2-card')) t.click(); });
   }

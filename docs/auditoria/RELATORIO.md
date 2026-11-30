@@ -124,5 +124,5 @@ A `main` mudou bastante depois desta auditoria (Tela Vertical 50/50, despesa do 
 | Licença 16/36 × banner 15/35 (C) | Tabela da licença usa a linha mais recente, marca "ainda fora do ar" e diz no resumo quantos são | conferido no navegador |
 
 **Ainda em aberto:**
-- **A (Contratos × Clientes):** é decisão de regra — Diego/Eder escolhem se "Expansão", "Pilotos" e "Outros" contam ou não.
+- **A (Contratos × Clientes):** resolvido na `main` em 30/11 (fb6aa9e, conversa de Usabilidade): por decisão do Diego, Expansão e Pilotos ficam de fora nas duas telas.
 - **B, Pizzaria, cartões da Cobrança e resumo dos sócios:** reconferidos com os dados simulados da Usabilidade (mesmo conjunto que ela usou), na `main` atual e nesta branch: **não acontecem mais**. Contas: topo e "Lançamento por lançamento" batem (31 lançamentos, R$ 29.520,06); cartões iguais a cada clique; sócios iguais antes/depois do formulário; Pizzaria (mai–out/2026) fora dos ativos de novembro nas duas telas. Foram resolvidos pelas mudanças dos Fluxos de 27/11 já na `main`.

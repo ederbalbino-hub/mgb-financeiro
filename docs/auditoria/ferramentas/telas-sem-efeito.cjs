@@ -22,10 +22,14 @@ const srv=http.createServer((q,r)=>{const p=path.join(ROOT,decodeURIComponent(q.
   await pg.route('**/*',async rt=>{const rq=rt.request(),u=rq.url();
     if(u.startsWith('http://127.0.0.1:'+port)) return rt.continue();
     if(/cdnjs|jsdelivr/.test(u)) return rt.continue();
+    if(/\/api\/auth/.test(u)) return rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify({usuario})});
     if(/\/api\/estado/.test(u)){ if(rq.method()==='POST'){ posts.push({t:Date.now(),body:rq.postData()}); return rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,v:fixture._v+posts.length})}); }
       return rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify(Object.assign({},fixture,{_v:fixture._v+posts.length}))}); }
     if(/\/api\//.test(u)) return rt.fulfill({status:200,contentType:'application/json',body:'{}'});
     return rt.abort();});
+  // sessão FALSA (só local): sem ela, a tela de login troca de página depois de alguns segundos
+  const usuario={login:'eder',nome:'Eder',papel:'admin'};
+  await pg.addInitScript(u=>{ try{ localStorage.setItem('mgb_sessao',JSON.stringify({token:btoa(JSON.stringify({...u,exp:Date.now()+864e5}))+'.x',usuario:u})); }catch(e){} },usuario);
   pg.on('pageerror',e=>errs.push('pageerror: '+e.message.split('\n')[0]));
   await pg.goto('http://127.0.0.1:'+port+'/index.html',{waitUntil:'load',timeout:60000});
   await pg.waitForTimeout(9000); // migrações + rotinas automáticas

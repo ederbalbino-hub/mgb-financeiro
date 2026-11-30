@@ -14,6 +14,7 @@ window.coi={shouldRegister:()=>localStorage.getItem('mgb_coi')==='1',shouldDereg
 <script src="coi-serviceworker.min.js"></script>
 <script src="vendor/supabase-js-2.49.4.min.js"></script>
 <script src="api-token.js?v=20261118b"></script>
+<script src="log.js?v=20261127a"></script>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -900,7 +901,7 @@ body{-webkit-font-smoothing:antialiased}
     <div class="sb-grupo">
     <div class="sb-lbl" style="margin-top:10px">Faturamento</div>
     <div class="sb-nav-item" id="nav-contabilidade" title="Faturamento e notas" onclick="goPage('contabilidade')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l3 3v15H6V6z"/><path d="M9 3v4H6M9 12h6M9 16h6"/></svg>Faturamento e notas</div>
-    <div class="sb-nav-item" id="nav-relatorios" title="Cobrança mensal" onclick="goPage('relatorios')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9.5 8.5h5M9.5 12.5h5"/></svg>Cobrança mensal</div>
+    <div class="sb-nav-item" id="nav-relatorios" title="Repasses e relatórios" onclick="goPage('relatorios')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9.5 8.5h5M9.5 12.5h5"/></svg>Cobrança mensal</div>
     </div>
     <div class="sb-grupo">
     <div class="sb-lbl" style="margin-top:10px">Financeiro</div>
@@ -927,7 +928,7 @@ body{-webkit-font-smoothing:antialiased}
     </div>
     <div class="sb-grupo">
     <div class="sb-lbl" style="margin-top:10px">Rádio Moinho</div>
-    <div class="sb-nav-item" id="nav-radioops" title="Rádio Ops" onclick="goPage('radioops')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M7 8l10-5"/><circle cx="9" cy="14.5" r="2.5"/><path d="M15 13h3M15 16h3"/></svg>Rádio Ops<span id="nav-rops-badge" style="display:none;margin-left:auto;font-size:10px;font-weight:800;background:#118A5D;color:#fff;border-radius:9px;padding:1px 7px">💰</span></div>
+    <div class="sb-nav-item" id="nav-radioops" title="Rádio Moinho" onclick="goPage('radioops')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M7 8l10-5"/><circle cx="9" cy="14.5" r="2.5"/><path d="M15 13h3M15 16h3"/></svg>Rádio Ops<span id="nav-rops-badge" style="display:none;margin-left:auto;font-size:10px;font-weight:800;background:#118A5D;color:#fff;border-radius:9px;padding:1px 7px">💰</span></div>
     </div>
     <div class="sb-grupo">
     <div class="sb-lbl" style="margin-top:10px">Ferramentas</div>
@@ -1028,7 +1029,7 @@ body{-webkit-font-smoothing:antialiased}
           </div>
           <div class="home-hub-card" style="--accent:#D97706" onclick="goPage('relatorios')">
             <div class="home-hub-ico">🧾</div>
-            <div class="home-hub-title">Cobrança Mensal</div>
+            <div class="home-hub-title">Repasses e relatórios</div>
             <div class="home-hub-desc">Relatórios de mídia por cliente</div>
             <div class="home-hub-cta">Abrir →</div>
           </div>
@@ -3950,15 +3951,16 @@ vCalc();
             </div>
             <div class="anunc-form-field" style="flex:1;min-width:160px">
               <label class="anunc-form-lbl">Descrição</label>
-              <input class="anunc-form-inp" id="ei-desc" placeholder="ex: Instalação (telas, cabos, kits)" style="width:100%">
+              <input class="anunc-form-inp" id="ei-desc" placeholder="ex.: gasolina da visita, instalação de telas" style="width:100%">
             </div>
             <div class="anunc-form-field" style="width:120px">
               <label class="anunc-form-lbl">Valor (R$)</label>
-              <input class="anunc-form-inp" id="ei-valor" type="number" step="0.01" min="0" placeholder="0,00">
+              <input class="anunc-form-inp" id="ei-valor" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
             </div>
             <div class="anunc-form-field" style="width:150px">
-              <label class="anunc-form-lbl" for="ei-tipo">É</label>
+              <label class="anunc-form-lbl" for="ei-tipo">Tipo</label>
               <select class="anunc-form-inp" id="ei-tipo" style="width:100%">
+                <option value="">Escolha…</option>
                 <option value="investimento">Investimento (ex.: instalar telas)</option>
                 <option value="despesa">Despesa (ex.: gasolina)</option>
               </select>
@@ -3966,6 +3968,7 @@ vCalc();
             <div class="anunc-form-field" style="width:110px">
               <label class="anunc-form-lbl">Pago por</label>
               <select class="anunc-form-inp" id="ei-pagopor" style="width:100%">
+                <option value="">Escolha…</option>
                 <option value="jadson">Jadson</option>
                 <option value="eder">Eder</option>
               </select>
@@ -5397,7 +5400,7 @@ function copiarSpot() {
   <!-- PAGE: RELATÓRIOS -->
   <div id="page-relatorios" style="display:none">
     <div class="page-hdr">
-      <div><div class="page-title">Cobrança Mensal</div><div class="page-sub" id="rel-page-sub">Relatórios de repasse e prestação de contas</div></div>
+      <div><div class="page-title">Repasses e relatórios</div><div class="page-sub" id="rel-page-sub">Relatórios de repasse e prestação de contas</div></div>
     </div>
 
     <!-- SUB-ABAS -->
@@ -5597,6 +5600,7 @@ function copiarSpot() {
     </div>
 
     <div id="leads-filtros" style="padding:0 22px 4px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div class="anunc-form-field"><label class="anunc-form-lbl">🔎 Pesquisar</label><input class="anunc-form-inp" id="leads-f-busca" type="search" placeholder="Nome, contato, telefone…" oninput="buildLeads()" style="width:200px"></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Produto</label><select class="anunc-form-inp" id="leads-f-prod" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Estágio</label><select class="anunc-form-inp" id="leads-f-estagio" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Origem</label><select class="anunc-form-inp" id="leads-f-origem" onchange="buildLeads()"></select></div>
@@ -5627,7 +5631,7 @@ function copiarSpot() {
         </div>
         <div style="display:flex;flex-direction:column;gap:10px">
           <div class="anunc-form-field"><label class="anunc-form-lbl">Nome / empresa</label><input class="anunc-form-inp" id="lead-nome" placeholder="Ex: Condomínio Aurora" autocomplete="off" list="lead-nome-l" oninput="leadNomeEscolhido()" onchange="leadNomeEscolhido()" style="width:100%"><datalist id="lead-nome-l"></datalist></div>
-          <div class="anunc-form-field"><label class="anunc-form-lbl" id="lead-estagio-lbl">Estágio do lead</label><div id="lead-estagio-chips" role="radiogroup" aria-labelledby="lead-estagio-lbl" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>
+          <div class="anunc-form-field"><label class="anunc-form-lbl" id="lead-estagio-lbl">Etapa</label><div id="lead-estagio-chips" role="radiogroup" aria-labelledby="lead-estagio-lbl" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">WhatsApp (DDD + número)</label><input class="anunc-form-inp" id="lead-tel" name="telefone" type="tel" placeholder="43999998888" inputmode="numeric" autocomplete="tel" style="width:100%"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Responsável (contato)</label><input class="anunc-form-inp" id="lead-responsavel" placeholder="Ex: João Silva" autocomplete="off" style="width:100%"></div>
@@ -5689,14 +5693,14 @@ function copiarSpot() {
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%"></div>
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Pagamento</label><select class="anunc-form-inp" id="lead-formapg" style="width:100%" title="Permuta: o cliente paga em produto/serviço — cadastre o saldo em Cobrança Mensal › Tela Vertical › Permutas"><option value="faturamento">💰 Faturamento</option><option value="permuta">🔄 Permuta</option></select></div>
-            <div class="anunc-form-field" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo follow-up (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
+            <div class="anunc-form-field" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo retorno (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
           </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">Observações</label><textarea class="anunc-form-inp" id="lead-obs" rows="2" style="width:100%;resize:vertical;font-family:'DM Sans',sans-serif"></textarea></div>
           <div id="lead-historico-wrap" style="display:none">
             <label class="anunc-form-lbl">Histórico</label>
             <div style="display:flex;gap:6px;margin:4px 0 8px">
               <input class="anunc-form-inp" id="lead-nota" placeholder="Registrar contato/nota..." style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();addLeadNota();}">
-              <button class="anunc-btn" onclick="addLeadNota()">+ nota</button>
+              <button class="anunc-btn" onclick="addLeadNota()" title="A anotação já fica salva no histórico">Adicionar (já fica salvo)</button>
             </div>
             <div id="lead-historico-list" style="max-height:120px;overflow:auto;display:flex;flex-direction:column;gap:5px"></div>
           </div>
@@ -6554,12 +6558,16 @@ function copiarSpot() {
           <div><label class="ferr-lbl">Alíquota ISS do mês (%)</label><input id="f-leo-aliq" class="ferr-in" inputmode="decimal" placeholder="ex.: 2,37" oninput="fAliqSalvar(this.value)" title="Mesma alíquota das abas Nota Fiscal e Faturamento — alterar aqui altera nas três"></div>
           <div><label class="ferr-lbl">E-mail de destino (consolidado)</label><input id="f-leo-email-destino" class="ferr-in" placeholder="boletos@leocosmeticosshop.com.br"></div>
         </div>
+        <!-- 27/11 (usabilidade): passos numerados na ordem do mês; o "Resetar" fica separado, longe dos outros -->
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
-          <button class="ferr-btn" onclick="fLeoEmitirTodas()" id="f-leo-btn-emitir">🧴 Emitir as 31 notas</button>
-          <button class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="fLeoConferirTodas()">🔄 Conferir status</button>
-          <button class="ferr-btn" style="background:#0D9488" onclick="fLeoEnviarEmail()" id="f-leo-btn-email">📧 Enviar e-mail consolidado</button>
-          <button class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="fLeoResetar()">↺ Resetar status (novo mês)</button>
+          <button class="ferr-btn" onclick="fLeoEmitirTodas()" id="f-leo-btn-emitir">1 · Emitir as 31 notas</button>
+          <button class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="fLeoConferirTodas()">2 · Conferir se a prefeitura autorizou</button>
+          <button class="ferr-btn" style="background:#0D9488" onclick="fLeoEnviarEmail()" id="f-leo-btn-email">3 · Enviar as notas num e-mail só</button>
           <span id="f-leo-resumo" class="ferr-info"></span>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border,#E4DFF0);flex-wrap:wrap;align-items:center">
+          <span style="font-size:13px;color:var(--muted,#5D5868)">Virou o mês?</span>
+          <button class="ferr-btn" style="background:transparent;color:#B42318;border:1px solid #E7B4AE" onclick="fLeoResetar()">Zerar o status para o mês novo</button>
         </div>
         <div id="f-leo-status" style="margin-top:10px"></div>
       </div>
@@ -7072,8 +7080,10 @@ function fRecGerar(){
   if(rec&&rec.cliente!==r.cliente&&!confirm('Já existe o recibo '+r.numero+' pra '+rec.cliente+'. Sobrescrever?')) return;
   if(!rec){ rec={id:reciboId++}; recibos.push(rec); }
   Object.assign(rec, r, {ts:Date.now()});
+  if(window.mgbAcao) mgbAcao('Recibo '+rec.numero+' de '+rec.cliente+' ('+f(rec.valor)+')');
   try{ scheduleSave(); }catch(e){}
   fRecLista(); fRecAbrirImpressao(rec);
+  try{ fRecLimpar(); }catch(e){} // 27/11 (usabilidade): o formulário ficava com o mesmo número; para reabrir, use "editar" na lista
 }
 function fRecLimpar(){ ['f-rec-pagador','f-rec-doc','f-rec-desc','f-rec-valor','f-rec-obs'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; }); document.getElementById('f-rec-cli').value=''; document.getElementById('f-rec-cli').dataset.livre=''; if(_cpForm.rec) _cpForm.rec.limpar(); document.getElementById('f-rec-mod').textContent=''; document.getElementById('f-rec-hint').textContent=''; document.getElementById('f-rec-num').value=fRecProximoNum(); fRecPreview(); }
 function fRecLista(){
@@ -7355,10 +7365,11 @@ async function fNotaEmitir(){
   const retemIss=!!document.getElementById('f-nota-retem').checked;
   const semNota=!!document.getElementById('f-nota-sem-nota').checked;
   const valor=fRecParseValor(g('f-nota-valor'));
-  if(!nome){ alert('Escolha o cliente / preencha o tomador.'); return; }
-  if(!email){ alert('Informe o e-mail do tomador (a Asaas precisa pra enviar o boleto'+(semNota?'':' e a nota')+').'); return; }
-  if(!desc){ alert('Informe a descrição do serviço.'); return; }
-  if(!(valor>0)){ alert('Informe o valor.'); return; }
+  // 27/11 (usabilidade): avisava um campo por vez; agora lista tudo o que falta e marca os campos em vermelho
+  { const falta=[[!nome,'f-nota-tom-nome','o cliente (quem recebe a nota)'],[!email,'f-nota-tom-email','o e-mail do cliente (o Asaas manda a nota e o boleto para ele)'],[!desc,'f-nota-desc','a descrição do serviço'],[!(valor>0),'f-nota-valor','o valor'],[!semNota&&!(iss>0),'f-nota-iss','a alíquota do ISS (%)']];
+    falta.forEach(x=>{ const el=document.getElementById(x[1]); if(el){ el.style.outline=x[0]?'2px solid #B42318':''; if(x[0]) el.addEventListener('input',function(){ this.style.outline=''; },{once:true}); } });
+    const f2=falta.filter(x=>x[0]);
+    if(f2.length){ alert('Falta preencher:\n• '+f2.map(x=>x[2]).join('\n• ')+(f2.some(x=>x[1]==='f-nota-iss')?'\n\nSe quiser só o boleto, marque "sem nota fiscal".':'')); const el=document.getElementById(f2[0][1]); if(el) el.focus(); return; } }
   if(!semNota && !(iss>0)){ alert('Informe a Alíquota ISS (%) antes de emitir — sem ela a Asaas recusa a nota (campo "taxes" obrigatório).\n\nSe quiser só o boleto, marque "sem nota fiscal".'); return; }
   // Endereço do tomador: a NFS-e exige endereço completo no cadastro do cliente da Asaas.
   // Vem da busca de CNPJ na Receita (preferência) ou do cadastro do cliente (clientesInfo).
@@ -7973,10 +7984,28 @@ async function lancRecConferirAsaas(){
   catch(e){ console.error(e); }
   finally{ if(btn){ btn.disabled=false; btn.textContent='🔄 Conferir com o Asaas'; } try{ buildLancRec(); }catch(e){} }
 }
-function recBaixaManual(modId,item,key){
+// 27/11 (design): janela do hub (dialogo.js) com data, forma e valor no lugar do confirm do navegador
+async function recBaixaManual(modId,item,key,valorPrevisto){
   const P=recPagamentos[modId]||(recPagamentos[modId]={}), Q=P[item]||(P[item]={}); const pg=Q[key]||{pago:false,obs:''};
-  if(pg.fonte==='manual'&&pg.pago){ if(!confirm('Desfazer a baixa manual de '+item+'?')) return; Q[key]={...pg,pago:false,fonte:pg.asaas?'asaas':null}; if(pg.asaas) Q[key].pago=pg.asaas.st==='pago'; }
-  else { if(!confirm('Dar baixa manual em '+item+'? Use só para recebimento fora do Asaas (Pix direto, dinheiro, permuta).')) return; Q[key]={...pg,pago:true,fonte:'manual',baixaEm:new Date().toISOString(),baixaPor:(window.MGBAcesso&&MGBAcesso.usuario&&(MGBAcesso.usuario()||{}).nome)||''}; }
+  const temJanela=typeof mgbConfirmar==='function';
+  if(pg.fonte==='manual'&&pg.pago){
+    const ok=temJanela?await mgbConfirmar({titulo:'Desfazer a baixa manual?',texto:item+' volta a aparecer como não recebido.',linhas:[['Recebido em',pg.baixaData?pg.baixaData.split('-').reverse().join('/'):(pg.baixaEm?new Date(pg.baixaEm).toLocaleDateString('pt-BR'):'—')],['Forma',pg.baixaForma||'—'],['Valor',pg.baixaValor!=null?f(pg.baixaValor):'—',1]],botao:'Desfazer baixa',perigo:true}):confirm('Desfazer a baixa manual de '+item+'?');
+    if(!ok) return; Q[key]={...pg,pago:false,fonte:pg.asaas?'asaas':null}; if(pg.asaas) Q[key].pago=pg.asaas.st==='pago';
+  } else {
+    const quem=(window.MGBAcesso&&MGBAcesso.usuario&&(MGBAcesso.usuario()||{}).nome)||'';
+    let extra={};
+    if(temJanela&&typeof mgbFormulario==='function'){
+      const hoje=new Date(), iso=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0')+'-'+String(hoje.getDate()).padStart(2,'0');
+      const v=await mgbFormulario({titulo:'Registrar recebimento',texto:item+'\nUse só para dinheiro que entrou fora do Asaas.',botao:'Dar baixa',
+        campos:[{nome:'data',rotulo:'Recebido em',tipo:'date',valor:iso},{nome:'forma',rotulo:'Forma',tipo:'select',valor:'Pix direto',opcoes:['Pix direto','Transferência','Dinheiro','Permuta','Outro']},
+          {nome:'valor',rotulo:'Valor recebido (R$)',inputmode:'decimal',valor:Number(valorPrevisto)>0?String(Number(valorPrevisto).toFixed(2)).replace('.',','):'',largo:1},{nome:'obs',rotulo:'Observação (opcional)',largo:1}],
+        validar:x=>{ if(!x.data) return 'Informe a data do recebimento.'; const n=Number(String(x.valor).replace(/\./g,'').replace(',','.')); if(x.valor&&!(n>0)) return 'Valor inválido. Ex.: 1.250,00'; return ''; }});
+      if(!v) return;
+      const n=Number(String(v.valor).replace(/\./g,'').replace(',','.'));
+      extra={baixaData:v.data,baixaForma:v.forma,baixaValor:n>0?n:null}; if(v.obs) extra.baixaObs=v.obs;
+    } else if(!confirm('Dar baixa manual em '+item+'? Use só para recebimento fora do Asaas (Pix direto, dinheiro, permuta).')) return;
+    Q[key]={...pg,pago:true,fonte:'manual',baixaEm:new Date().toISOString(),baixaPor:quem,...extra};
+  }
   buildLancRec(); scheduleSave();
 }
 // Conferência automática com o Asaas: ao abrir o Hub, ao voltar pra aba e de 10 em 10 min (fluxos.js), no máx. 1×/hora
@@ -8495,15 +8524,23 @@ async function fFatAguardarAutorizacao(id, tentativas){
 async function fFatEmitirSelecionados(){
   const selecionados=fatLinhas.filter(r=>r.selecionado&&r.status!=='emitida'&&r.status!=='aguardando-nota');
   const semValor=selecionados.filter(r=>!(Number(r.valor)>0));
-  if(semValor.length){ alert('Informe o valor de: '+semValor.map(r=>r.cliente).join(', ')+'.'); return; }
-  if(!selecionados.length){ alert('Marque pelo menos um cliente.'); return; }
-  if(notaConfig.aliquotaMes==null){ alert('Configure a alíquota ISS do mês na aba Nota Fiscal antes de emitir.'); return; }
+  if(semValor.length){ (typeof mgbAviso==='function'?mgbAviso:alert)('Informe o valor de: '+semValor.map(r=>r.cliente).join(', ')+'.'); return; }
+  if(!selecionados.length){ (typeof mgbAviso==='function'?mgbAviso:alert)('Marque pelo menos um cliente.'); return; }
+  if(notaConfig.aliquotaMes==null){ (typeof mgbAviso==='function'?mgbAviso:alert)('Configure a alíquota ISS do mês na aba Nota Fiscal antes de emitir.'); return; }
   const ambiente=document.getElementById('f-fat-amb').value||'producao';
   const nAmbos=selecionados.filter(r=>(r.modo||'ambos')==='ambos').length, nNota=selecionados.filter(r=>r.modo==='nota').length, nBol=selecionados.filter(r=>r.modo==='boleto').length;
   // vencimento de CADA cliente (dia próprio na coluna "Dia venc."), não o 15 padrão
   const _vc={}; selecionados.filter(r=>r.modo!=='nota').forEach(r=>{ const v=fFatVenc(r).br; (_vc[v]=_vc[v]||[]).push(r.apelido||r.cliente); });
   const _vtxt=Object.keys(_vc).length?Object.keys(_vc).map(v=>'   · '+v+': '+_vc[v].join(', ')).join('\n'):'   · (nenhum boleto)';
-  if(!confirm('Emitir em '+(ambiente==='producao'?'PRODUÇÃO (de verdade)':'sandbox (teste)')+' pra '+selecionados.length+' cliente(s):\n• '+nAmbos+' nota + boleto\n• '+nNota+' só nota (sem boleto)\n• '+nBol+' só boleto (sem nota)\n\nVencimentos:\n'+_vtxt+'\n\nTotal em boletos: '+f(selecionados.filter(r=>r.modo!=='nota').reduce((a,r)=>a+fFatBoleto(r),0))+' (líquido do ISS retido, só nos que têm nota)\n\nConfirma?')) return;
+  const _totBol=selecionados.filter(r=>r.modo!=='nota').reduce((a,r)=>a+fFatBoleto(r),0);
+  // 27/11 (design): resumo numa janela do hub (dialogo.js); sem ela, cai no confirm antigo
+  const _ok=typeof mgbConfirmar==='function'
+    ? await mgbConfirmar({titulo:'Emitir '+selecionados.length+(selecionados.length===1?' cobrança':' cobranças')+(ambiente==='producao'?' de verdade?':' de teste?'),
+        texto:ambiente==='producao'?'Vai para o Asaas em PRODUÇÃO: os clientes recebem nota e boleto.':'Ambiente de teste (sandbox): nada chega aos clientes.',
+        linhas:[['Nota + boleto',nAmbos],['Só nota (sem boleto)',nNota],['Só boleto (sem nota)',nBol]].filter(x=>x[1]).concat(Object.keys(_vc).map(v=>['Vence '+v,_vc[v].join(', ')]),[['Total em boletos',f(_totBol),1]]),
+        nota:'O total é líquido do ISS retido (só nos que têm nota).',botao:ambiente==='producao'?'Emitir agora':'Emitir teste',focoCancelar:ambiente==='producao'})
+    : confirm('Emitir em '+(ambiente==='producao'?'PRODUÇÃO (de verdade)':'sandbox (teste)')+' as cobranças de '+selecionados.length+(selecionados.length===1?' cliente':' clientes')+':\n• '+nAmbos+' nota + boleto\n• '+nNota+' só nota (sem boleto)\n• '+nBol+' só boleto (sem nota)\n\nVencimentos:\n'+_vtxt+'\n\nTotal em boletos: '+f(_totBol)+' (líquido do ISS retido, só nos que têm nota)\n\nConfirma?');
+  if(!_ok) return;
   const btn=document.getElementById('f-fat-btn-emitir'); const st=document.getElementById('f-fat-status');
   btn.disabled=true; btn.style.opacity='.6';
   let ok=0, falhas=0;
@@ -8513,8 +8550,12 @@ async function fFatEmitirSelecionados(){
     if(status==='erro') falhas++; else ok++;
     await new Promise(res=>setTimeout(res,400));
   }
-  st.innerHTML='<div class="ferr-info" style="color:'+(falhas?'var(--red)':'var(--green)')+'">✓ '+ok+' enviada(s) pra Asaas'+(falhas?', '+falhas+' com erro (veja a lista)':'')+'. Acompanhando autorização das notas…</div>';
+  // 27/11 (usabilidade): começava com "✓" mesmo com erro, em vermelho miúdo
+  st.innerHTML='<div class="ferr-info" style="font-size:14px;font-weight:600;color:'+(falhas?'var(--red)':'var(--green)')+'">'+(falhas?'⚠ '+ok+(ok===1?' cobrança emitida':' cobranças emitidas')+'. '+falhas+(falhas===1?' deu erro':' deram erro')+': abra a linha marcada "Erro ao emitir" para ver o que corrigir.':'✓ '+ok+(ok===1?' cobrança enviada':' cobranças enviadas')+' ao Asaas.')+' Acompanhando a autorização das notas…</div>';
+  try{ if(window.mgbAcao) mgbAcao('Emitiu o faturamento: '+ok+' cobrança(s)'+(falhas?', '+falhas+' com erro':'')); }catch(e){}
   btn.disabled=false; btn.style.opacity='1';
+  selecionados.forEach(r=>{ if(r.status==='erro') r.selecionado=false; }); // linha com erro não fica pronta para reenviar sem correção
+  try{ fFatLista(); }catch(e){}
   selecionados.filter(r=>r.invoiceId&&r.status!=='erro').forEach(r=>fFatAguardarAutorizacao(r.id));
 }
 /* ---- IMAGEM helpers ---- */
@@ -10323,7 +10364,7 @@ function buildLancRec(){
     return;
   }
 
-  g('lanc-rec-body').innerHTML=linhas.map((l,i)=>`<tr style="${l.pago?'opacity:.7':''}">
+  g('lanc-rec-body').innerHTML=linhas.map((l,i)=>`<tr data-pago="${l.pago?1:0}" data-busca="${(l.item+' '+l.modLabel+' '+(l.sub||'')).toLowerCase().replace(/"/g,'')}" style="${l.pago?'opacity:.7':''}">
     <td style="font-size:10px;color:var(--muted)">${l.modIcon} ${l.modLabel}</td>
     <td style="font-weight:500">${l.item}${l.sub?`<div style="font-size:9px;color:var(--hint);margin-top:2px">${l.sub}</div>`:''}</td>
     <td class="tr mono" style="color:var(--green);font-weight:700">${f(l.valor)}</td>
@@ -10417,10 +10458,12 @@ function recStatusAsaas(l){
     const ok=leoUnidades.filter(u=>u.status==='emitida'||u.status==='enviada').length;   // Léo: notas sem boleto, aba Nota Fiscal › Léo
     h=ok?chip('rgba(108,85,219,.12)','#6C55DB','Notas Léo: '+ok+' de '+leoUnidades.length,'Notas emitidas na aba Nota Fiscal › Léo (sem boleto no Asaas)'):chip('rgba(148,140,170,.12)','var(--hint)','Notas Léo não emitidas','Aba Nota Fiscal › Léo');
   }
+  else if(l.pago) h=chip('var(--gd)','var(--green)','✓ Recebido','Marcado como recebido');
   else if(l.fatId) h=chip('rgba(148,140,170,.12)','var(--hint)','Ainda não emitido','Está na planilha do dia 5 ('+l.fatId+'), mas a cobrança deste mês ainda não foi emitida no Asaas.');
   else h=chip('rgba(148,140,170,.12)','var(--hint)','Fora da planilha de faturamento','Este cliente não está na planilha "MGB Faturamento - Clientes", então não tem boleto/nota no dia 5. Se ele deve pagar por boleto, inclua na planilha (ou lance pelo Novo cliente).');
   if(a&&a.boletoUrl) h+=` <a href="${a.boletoUrl}" target="_blank" rel="noopener" style="font-size:10px">boleto</a>`;
-  if(!(a&&a.st==='pago')) h+=` <a href="#" onclick="event.preventDefault();recBaixaManual('${l.modId}','${it}','${l.key}')" style="font-size:9px;color:var(--hint);margin-left:4px">${l.fonte==='manual'&&l.pago?'desfazer':'baixa manual'}</a>`;
+  // 27/11 (usabilidade): era um link cinza de 9 px ("baixa manual") que a Karen não achava
+  if(!(a&&a.st==='pago') && !(l.pago&&l.fonte!=='manual')) h+=` <button type="button" class="usab-recebi${l.fonte==='manual'&&l.pago?' desfazer':''}" onclick="recBaixaManual('${l.modId}','${it}','${l.key}',${Number(l.valor)||0})">${l.fonte==='manual'&&l.pago?'Desfazer baixa':'Recebi (Pix/dinheiro)'}</button>`;
   return h;
 }
 function toggleRecPago(modId,item,key,idx){
@@ -11006,7 +11049,7 @@ function buildVisaoEmpresa(){
           <td style="font-weight:500">${mv.desc}</td>
           <td style="font-size:10px;color:var(--muted)">${mv.conta||'—'}</td>
           <td class="tr mono" style="color:${isRec?'var(--green)':'var(--red)'};font-weight:700">${isRec?'+':'−'}${f(mv.valor||0)}</td>
-          <td><button class="del" onclick="delEmpresaMov(${mv.id})" title="Remover">✕</button></td>
+          <td style="white-space:nowrap">${isRec&&window.MGBFluxos&&MGBFluxos.abrirBaixaPix?(mv.baixa&&mv.baixa.item?'<span style="font-size:11px;color:var(--green);font-weight:600">✓ '+mv.baixa.item+'</span> ':mv.baixa&&mv.baixa.ignorado?'':'<button type="button" class="anunc-btn" onclick="MGBFluxos.abrirBaixaPix('+mv.id+')">De quem é?</button> '):''}<button class="del" onclick="delEmpresaMov(${mv.id})" title="Remover">✕</button></td>
         </tr>`;
       }).join('');
     }
@@ -11339,7 +11382,9 @@ function toggleEmpresaDesp(id){
 }
 
 function delEmpresaDesp(id){
-  if(!confirm('Remover essa despesa?')) return;
+  const _d=empresaDespesas.find(x=>x.id===id);
+  if(!confirm(_d?'Remover a despesa fixa "'+_d.nome+'" ('+f(_d.valor)+'/mês)?':'Remover essa despesa?')) return;
+  if(_d&&window.mgbAcao) mgbAcao('Removeu a despesa fixa '+_d.nome);
   empresaDespesas=empresaDespesas.filter(x=>x.id!==id);
   buildVisaoEmpresa();
   buildSidebar();
@@ -11409,7 +11454,8 @@ function contratosLista(){
   };
   MODULES.forEach(m=>{
     if(m.id==='elev'||m.id==='taroba'||m.id==='radioops') return;
-    m.items.forEach(item=>{ const ro=recObj(m.id,item); if(ro.valor) push(m.label,item,ro.valor,ro.inicio,ro.meses); });
+    // 30/11 (Diego): "Expansão" e os "Pilotos" não são clientes — ficam de fora aqui, igual à tela Clientes (IGNORAR em clientes.js)
+    m.items.forEach(item=>{ if(/^(Outros|Expansão|Cliente Piloto|Franqueado Piloto)$/.test(item)) return; const ro=recObj(m.id,item); if(ro.valor) push(m.label,item,ro.valor,ro.inicio,ro.meses); });
   });
   (typeof anunciantes==='undefined'?[]:anunciantes).forEach(a=>{ if(a.valor) push('Tela Vertical',a.nome,a.valor,a.inicio,a.meses||1); });
   return out;
@@ -12156,6 +12202,8 @@ function tvCondosRender(){
   let h='<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px">'+
     '<div><div style="font:800 18px Syne,sans-serif;color:#16294F">Condomínios</div><div style="font-size:12px;color:#6b6380">'+linhas.filter(l=>!l.breve).length+' no ar · '+totT+' telas · clique no condomínio para ver e lançar as despesas dele</div></div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+      // 27/11 (usabilidade): os valores ficavam "••••" aqui sem botão para mostrar (só existia em "Mês e sócio")
+      '<button type="button" onclick="togglePrivate();tvCondosRender()" style="font:600 12px \'DM Sans\',sans-serif;padding:7px 10px;border-radius:8px;border:1px solid #E3D8BF;background:#fff;color:#16294F;cursor:pointer;min-height:36px">'+(vis?'🙈 Ocultar valores':'👁️ Mostrar valores')+'</button>'+
       '<label style="font-size:12px;color:#6b6380">Mês <input type="month" value="'+tvpMes+'" onchange="tvpMes=this.value;tvCondosRender()" style="margin-left:6px;padding:6px 8px;border:1px solid #E3D8BF;border-radius:8px;font:inherit"></label>'+
       (temNovo?'<button type="button" onclick="MGBNovo.escolher(\'condominio\')" style="'+btn+'background:linear-gradient(135deg,#16294F,#C0A062);color:#fff;border:0">＋ Novo condomínio</button>':'')+
     '</div></div>';
@@ -12381,8 +12429,8 @@ function buildElevInvest(){
   g('einvest-totais').innerHTML=`
     <div class="kpi"><div class="kpi-lbl">Investido até agora</div><div class="kpi-val">${f(t.total)}</div></div>
     <div class="kpi"><div class="kpi-lbl">Despesas pagas pelos sócios</div><div class="kpi-val">${f(t.despesas)}</div></div>
-    <div class="kpi"><div class="kpi-lbl">CC Jadson</div><div class="kpi-val">${f(t.jadson)}</div></div>
-    <div class="kpi"><div class="kpi-lbl">CC Eder</div><div class="kpi-val">${f(t.eder)}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Conta do sócio Jadson</div><div class="kpi-val">${f(t.jadson)}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Conta do sócio Eder</div><div class="kpi-val">${f(t.eder)}</div></div>
     <div class="kpi"><div class="kpi-lbl">Meta ${ELEV_TELAS_QTD} telas × ${f(ELEV_INVEST_POR_TELA)}</div><div class="kpi-val">${f(ELEV_TELAS_QTD*ELEV_INVEST_POR_TELA)}</div></div>
     <div class="kpi"><div class="kpi-lbl">Meses no vermelho (somados ao investido de quem cobriu)</div><div class="kpi-val" style="color:var(--red)">${f(exc.reduce((a,x)=>a+x.excedente,0))}</div></div>`;
   g('einvest-exc').innerHTML=exc.length?'<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:var(--muted);font-size:10.5px;text-transform:uppercase"><th style="text-align:left;padding:4px 6px">Mês</th><th style="text-align:right;padding:4px 6px">Receita</th><th style="text-align:right;padding:4px 6px">Despesa</th><th style="text-align:right;padding:4px 6px">Excedente (Eder)</th></tr>'+exc.map(x=>'<tr><td style="padding:5px 6px;border-top:1px solid var(--border2)">'+MESES[x.mes]+'/'+x.ano+'</td><td style="padding:5px 6px;border-top:1px solid var(--border2);text-align:right">'+f(x.rec)+'</td><td style="padding:5px 6px;border-top:1px solid var(--border2);text-align:right">'+f(x.desp)+'</td><td style="padding:5px 6px;border-top:1px solid var(--border2);text-align:right;color:'+(x.excedente>0?'var(--red)':'var(--muted)')+'">'+f(x.excedente)+'</td></tr>').join('')+'</table>':'';
@@ -12413,7 +12461,7 @@ function toggleElevInvestForm(){
   form.classList.toggle('open',!open);
   if(!open){
     buildElevInvest();
-    g('ei-desc').value='Instalação (telas, cabos, kits)'; g('ei-valor').value=''; g('ei-pagopor').value='jadson'; g('ei-tipo').value='investimento';
+    g('ei-desc').value=''; g('ei-valor').value=''; g('ei-pagopor').value=''; g('ei-tipo').value=''; // 27/11 (usabilidade): nada pré-escolhido — gasolina do Eder entrava como investimento do Jadson
     g('ei-data').value=diaLocal();
   }
 }
@@ -12427,17 +12475,19 @@ function editElevInvest(id){
   editElevInvestId=id;
   g('einvest-form').classList.add('open');
   buildElevInvest();
-  g('ei-item').value=x.item; g('ei-desc').value=x.descricao||''; g('ei-valor').value=x.valor;
+  g('ei-item').value=x.item; g('ei-desc').value=x.descricao||''; g('ei-valor').value=Number(x.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   g('ei-pagopor').value=x.pagoPor; g('ei-data').value=x.data||''; g('ei-tipo').value=x.tipo==='despesa'?'despesa':'investimento';
 }
 function saveElevInvest(){
   const item=g('ei-item').value;
   const descricao=g('ei-desc').value.trim();
-  const valor=parseFloat(g('ei-valor').value)||0;
+  const valor=(window.mgbNumBR?mgbNumBR(g('ei-valor').value):parseFloat(g('ei-valor').value))||0;
   const pagoPor=g('ei-pagopor').value;
   const data=g('ei-data').value;
-  const tipo=g('ei-tipo').value==='despesa'?'despesa':'investimento';
-  if(!item||!valor||!data){ alert('Preencha condomínio, valor e data.'); return; }
+  const tipo=g('ei-tipo').value;
+  const falta=[!item&&'condomínio',!(valor>0)&&'valor',!tipo&&'tipo',!pagoPor&&'quem pagou',!data&&'data'].filter(Boolean);
+  if(falta.length){ alert('Falta preencher: '+falta.join(', ')+'.'+(!(valor>0)&&g('ei-valor').value?'\nValor: use só números, por exemplo 85,50.':'')); return; }
+  if(window.mgbAcao) mgbAcao((tipo==='despesa'?'Despesa':'Investimento')+' '+f(valor)+' paga por '+(pagoPor==='jadson'?'Jadson':'Eder')+(descricao?' ('+descricao+')':'')+' · Tela Vertical');
   if(editElevInvestId){
     const x=elevInvestimentos.find(v=>v.id===editElevInvestId);
     if(x) Object.assign(x,{item,descricao,valor,pagoPor,data,tipo});
@@ -13436,21 +13486,29 @@ function leadsPeriodoChange(){
   buildLeads();
 }
 function leadsLimparFiltros(){
-  ['leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
+  ['leads-f-busca','leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
   buildLeads();
 }
+// Busca sem acento/caixa: "joao" acha "João"
+function leadNorm(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
 function leadsFiltrados(){
   const prod=g('leads-f-prod')?g('leads-f-prod').value:'';
   const estagio=g('leads-f-estagio')?g('leads-f-estagio').value:'';
   const origem=g('leads-f-origem')?g('leads-f-origem').value:'';
   const ini=g('leads-f-ini')?g('leads-f-ini').value:'';
   const fim=g('leads-f-fim')?g('leads-f-fim').value:'';
+  const busca=leadNorm(g('leads-f-busca')?g('leads-f-busca').value.trim():'');
   return leads.filter(l=>{
     if(prod && l.produto!==prod) return false;
     if(estagio && l.estagio!==estagio) return false;
     if(origem && l.origem!==origem) return false;
     if(ini && (!l.criado || l.criado<ini)) return false;
     if(fim && (!l.criado || l.criado>fim)) return false;
+    if(busca){
+      const m=leadModPor(l.produto);
+      const palheiro=leadNorm([l.nome,l.responsavel,l.funcao,l.tel,l.email,l.obs,l.origem,m&&m.label].filter(Boolean).join(' '));
+      for(const termo of busca.split(/\s+/)) if(!palheiro.includes(termo)) return false;
+    }
     return true;
   });
 }
@@ -13486,13 +13544,35 @@ function buildLeads(){
   }
   const board=g('leads-board');
   if(board){
+    // Regra da virada do mês (Eder, 30/11): fechado de mês anterior JÁ CADASTRADO sai do kanban;
+    // fica só o fechado do mês corrente e o antigo que ainda espera o cadastro/contrato do cliente.
+    // Os outros estágios não mudam. O lead não é apagado: filtro "Estágio: Fechado" mostra todos.
+    const _mesAtual=leadHoje().slice(0,7);
+    const _estFiltro=g('leads-f-estagio')?g('leads-f-estagio').value:'';
+    const leadQuandoFechou=l=>{
+      if(l.fechadoEm) return l.fechadoEm;
+      const h=(l.historico||[]).filter(x=>/→ Fechado$/.test(x.texto||'')).pop();
+      if(h&&h.data){ const m=h.data.match(/(\d{2})\/(\d{2})\/(\d{4})/); if(m) return `${m[3]}-${m[2]}-${m[1]}`; }
+      return l.criado||'';
+    };
+    const leadCadastroPendente=l=>{
+      const m=leadModPor(l.produto);
+      if(m&&m.extra) return false;          // Rádio Mercadão etc: cadastro manual, sem vínculo pra checar
+      return !l.itemCriado;                 // módulo: contrato/unidade ainda não gerado
+    };
     board.innerHTML=LEAD_STAGES.map(st=>{
-      const cards=filtrados.filter(l=>l.estagio===st.id);
+      let cards=filtrados.filter(l=>l.estagio===st.id);
+      let ocultos=0;
+      if(st.id==='fechado' && _estFiltro!=='fechado'){
+        const vis=cards.filter(l=>{ const q=leadQuandoFechou(l); return !q || q.slice(0,7)===_mesAtual || leadCadastroPendente(l); });
+        ocultos=cards.length-vis.length; cards=vis;
+      }
       const soma=cards.reduce((a,l)=>a+(l.valor||0),0);
       return `<div class="lead-col" data-stage="${st.id}" ondragover="leadColDragOver(event)" ondragleave="leadColDragLeave(event)" ondrop="leadColDrop(event,'${st.id}')">
         <div class="lead-col-hdr"><span class="lead-col-dot" style="background:${st.color}"></span>${st.label}<span class="lead-col-count">${cards.length}</span></div>
         ${soma?`<div style="font-size:11px;font-weight:700;color:var(--green);margin:-6px 4px 10px" title="${f(soma)}/mês somando os leads desta coluna">${fk(soma)}/mês</div>`:''}
         ${cards.map(l=>leadCardHtml(l)).join('')}
+        ${ocultos?`<div style="font-size:10px;color:var(--hint);margin:4px;cursor:pointer" title="Fechados de meses anteriores já cadastrados saem do quadro na virada do mês" onclick="g('leads-f-estagio').value='fechado';buildLeads()">＋ ${ocultos} de meses anteriores — clique pra ver</div>`:''}
       </div>`;
     }).join('');
   }
@@ -13542,8 +13622,10 @@ function leadChangeStage(id,novoEstagio){
   const agora=new Date(); if(!l.historico) l.historico=[];
   l.historico.push({data:agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:'Estágio: '+leadStage(antigo).label+' → '+leadStage(novoEstagio).label});
   if(novoEstagio==='fechado' && antigo!=='fechado'){
+    l.fechadoEm=leadHoje();   // base da regra "sai do kanban na virada do mês"
     leadFecharRegistrarCliente(l);
   }
+  if(antigo==='fechado' && novoEstagio!=='fechado') delete l.fechadoEm;
   if((novoEstagio==='fechado'||novoEstagio==='perdido') && l.calEventId){
     leadDeleteCalendarEvent(l).then(buildLeads); // não precisa mais do lembrete
   }
@@ -13594,6 +13676,37 @@ window.mgbCriarAnunciante=function(nome,valor,meses,inicio,telas,cliente){
   try{ if(curMod==='elev') buildAll(); }catch(e){}
   scheduleSave();
   return nome;
+};
+
+// Venda avulsa (30/11, pedido do Eder): venda pontual SEM contrato — lança a receita avulsa do mês,
+// deixa o tomador completo (endereço do CRM) pronto pra NFS-e na aba Nota Fiscal e conclui o lead
+// (itemCriado) pra ele sair do "esperando cadastro" e, na virada do mês, do kanban do Fechado.
+window.mgbVendaAvulsa=function(leadId,d){
+  const l=(typeof leads!=='undefined'?leads:[]).find(x=>String(x.id)===String(leadId))||null;
+  const quem=((d&&d.cliente)||(l&&l.nome)||'').trim();
+  if(!quem||!(d&&d.valor>0)) return null;
+  const _f=(l&&l.fiscal)||{};
+  const x={id:receitaAvulsaId++, cliente:quem, servico:'outro', servicoTxt:'Venda avulsa',
+    clienteInfo:{cnpj:(l&&l.cnpj)||'', razao:_f.razao||quem, email:(l&&l.email)||'', origem:'crm'},
+    desc:d.desc||'Venda avulsa', valor:Math.round(d.valor*100)/100, mes:d.mes||mesLocal(),
+    lancadoPor:((window.MGBAcesso&&MGBAcesso.usuario&&(MGBAcesso.usuario()||{}).nome)||''), criadoEm:new Date().toISOString()};
+  receitasAvulsas.push(x);
+  const item=MGBLancar.itemReceita(x);
+  clientesInfo._avulsa=clientesInfo._avulsa||{};
+  clientesInfo._avulsa[item]={cnpj:(l&&l.cnpj)||'',razao:_f.razao||quem,fantasia:quem,email:(l&&l.email)||'',
+    logradouro:_f.logradouro||'',numero:_f.numero||'',complemento:_f.complemento||'',bairro:_f.bairro||'',cidade:_f.cidade||'',uf:_f.uf||'',cep:_f.cep||''};
+  if(l){
+    l.itemCriado=item;
+    if(!l.historico) l.historico=[];
+    const ag=new Date();
+    l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
+      texto:'Venda avulsa lançada — '+(d.desc||'')+' ('+f(x.valor)+'), sem contrato; nota sai pela aba Nota Fiscal'});
+  }
+  try{ buildLancRec(); }catch(e){}
+  try{ buildLeads(); }catch(e){}
+  try{ if(window.mgbAcao) mgbAcao('Venda avulsa de '+f(x.valor)+' lançada pra '+quem); }catch(e){}
+  scheduleSave();
+  return item;
 };
 
 // Condomínio fechado no CRM → unidade no módulo Elevadores + custo fixo do Sistema TV + dados da rede (clientesInfo.elev).
@@ -13954,7 +14067,14 @@ function saveLeadModal(){
   const estagio=_leadEstagioSel||'novo';
   if(curLeadId!=null){
     l=leads.find(x=>x.id===curLeadId);
-    if(l){ l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); }
+    if(l){
+      // Observação mudou → vira registro no Histórico (pedido do Eder 30/11: "não apareceu o meu registro")
+      if(obs!==(l.obs||'').trim()){
+        if(!l.historico) l.historico=[];
+        const ag=new Date();
+        l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:obs?'📝 '+obs:'📝 Observações apagadas'});
+      }
+      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); }
   } else {
     l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};
     if(condo) l.condo=condo;
@@ -15394,8 +15514,8 @@ function relRefresh(){
     const onChg=isMan?`relSetManual(${c.manIdx},'valor',this.value)`:`relSetOverride('${nomeEsc}',this.value)`;
     return `<div style="display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:7px">
       <input type="checkbox" class="rel-cli-cb" data-i="${i}" checked onchange="relAtualizaResumo()" style="cursor:pointer;width:16px;height:16px;accent-color:#E879B0">
-      <div style="flex:1;display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div style="flex:1;min-width:0">${nomeCell}</div>
+      <div style="flex:1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;min-width:0">
+        <div style="flex:1 1 180px;min-width:0">${nomeCell}</div>
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:11px;color:var(--muted);white-space:nowrap">${isMan?'<span style="color:#D97706">manual</span>':((c.cotas)+(c.cotas===1?' cota':' cotas'))}</span>
           <span style="font-size:12px;color:var(--muted)">R$</span>
@@ -15826,6 +15946,8 @@ function fatAbrirFaturamento(comp){
   setTimeout(function(){ try{
     const t=[].slice.call(document.querySelectorAll('#page-contabilidade .ferr-tab')).find(x=>((x.getAttribute('onclick')||'').indexOf("'fat'")>-1));
     showContabTab('fat',t);
+    // 27/11 (usabilidade): a lista ficava ~900 px abaixo do topo; abre já na aba, e no celular a aba ativa aparece na fileira
+    if(t){ try{ t.scrollIntoView({block:'start',inline:'center'}); }catch(e){ t.scrollIntoView(); } }
     // Veio de um aviso da Home com mês marcado (ex.: pendência de 10/26): já abre naquela competência
     // e carrega a lista, pra pendência aparecer na tela com o link "💵 baixa" em cada linha.
     if(comp&&/^\d{4}-\d{2}$/.test(comp)){ const c=document.getElementById('f-fat-comp'); if(c) c.value=comp; fFatCarregar(); }
@@ -16553,20 +16675,22 @@ function renderRadioOps(data){
 }
 function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC+'?rel=1&chave='+encodeURIComponent(k)+'&mes='+mes,'_blank'); }
 </script>
-<script src="lancar.js?v=20261127f"></script>
-<script src="novo.js?v=20261127aud"></script>
-<script src="acesso.js?v=20261127aud"></script>
-<script src="inicio.js?v=20261127g"></script>
-<script src="faturamento.js?v=20261127aud"></script>
-<script src="financeiro.js?v=20261127aud"></script>
-<script src="funil.js?v=20261127d"></script>
-<script src="clientes.js?v=20261127e"></script>
-<script src="menu.js?v=20261124"></script>
-<script src="telas2.js?v=20261124"></script>
-<script src="painel.js?v=20261127d"></script>
+<script src="lancar.js?v=20261127q2"></script>
+<script src="dialogo.js?v=20261127za"></script>
+<script src="novo.js?v=20261130aud"></script>
+<script src="acesso.js?v=20261130aud"></script>
+<script src="inicio.js?v=20261127q2"></script>
+<script src="faturamento.js?v=20261130aud"></script>
+<script src="financeiro.js?v=20261130aud"></script>
+<script src="funil.js?v=20261130b"></script>
+<script src="clientes.js?v=20261127q2"></script>
+<script src="menu.js?v=20261127zb"></script>
+<script src="telas2.js?v=20261127q2"></script>
+<script src="painel.js?v=20261127q2"></script>
 <script src="historico.js?v=20261127"></script>
-<script src="fluxos.js?v=20261127aud"></script>
+<script src="fluxos.js?v=20261130aud"></script>
 <script src="assistente.js?v=20261029b"></script>
-<link rel="stylesheet" id="tema-v2" href="tema.css?v=20261123">
+<script src="usabilidade.js?v=20261130a"></script>
+<link rel="stylesheet" id="tema-v2" href="tema.css?v=20261127x">
 </body>
 </html>

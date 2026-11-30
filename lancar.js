@@ -72,11 +72,19 @@
   // Tela Vertical paga do bolso de um sócio (Diego, 27/11): um lançamento só, em elevInvestimentos (tipo despesa).
   // Ele entra como despesa do mês da Tela Vertical e como aporte na conta do sócio; sem linha em db.elev.
   var TV = 'elev';
+  var TV_GERAL = '__geral';   // "Geral (rateia entre os condomínios)" — despesasComp com todos os condomínios
+  // Despesa da Tela Vertical "geral", paga pela MGB: vira despesa compartilhada (rateio entre os condomínios).
+  // À vista = 1 mês; mensal = N meses com o valor do mês; parcelado = N meses com valor/N.
+  function despesaRateada(d, id, condominios) {
+    var v = Math.round(numero(d.valor) * 100) / 100, n = d.forma === 'parcelado' ? parseInt(d.parcelas, 10) || 2 : d.forma === 'mensal' ? parseInt(d.meses, 10) || 1 : 1;
+    return { id: id, nome: String(d.descricao).trim(), forn: String(d.fornecedor || '').trim(), valor: d.forma === 'parcelado' ? Math.round(v / n * 100) / 100 : v,
+      meses: n, inicio: mesDe(d.data), telas: (condominios || []).slice(), origem: 'lancar', criadoEm: d.criadoEm || new Date().toISOString(), lancadoPor: d.lancadoPor || '' };
+  }
   function pagaPeloSocio(d) { return !!d && d.destino === TV && (d.quemPagou === 'eder' || d.quemPagou === 'jadson'); }
   function lancamentoSocio(d, id) {
     var c = categoria(d.categoria) || { rotulo: '' };
     return {
-      id: id, item: d.item || 'Geral', descricao: String(d.descricao).trim() + (String(d.fornecedor || '').trim() ? ' · ' + String(d.fornecedor).trim() : ''),
+      id: id, item: d.item && d.item !== TV_GERAL ? d.item : 'Geral', descricao: String(d.descricao).trim() + (String(d.fornecedor || '').trim() ? ' · ' + String(d.fornecedor).trim() : ''),
       valor: Math.round(numero(d.valor) * 100) / 100, pagoPor: d.quemPagou, data: d.data, tipo: 'despesa',
       cat: d.categoria, catTxt: c.livre ? String(d.categoriaTxt || '').trim() : '', origem: 'lancar', lancadoPor: d.lancadoPor || '',
       criadoEm: d.criadoEm || new Date().toISOString()
@@ -212,7 +220,7 @@
     avulsasDoMes: avulsasDoMes, validarReceita: validarReceita, receitaAvulsa: receitaAvulsa,
     receitasDoMes: receitasDoMes, itemReceita: itemReceita, sugestoes: sugestoes,
     unirClientes: unirClientes, buscarClientes: buscarClientes, origemCliente: origemCliente,
-    pagaPeloSocio: pagaPeloSocio, lancamentoSocio: lancamentoSocio
+    pagaPeloSocio: pagaPeloSocio, lancamentoSocio: lancamentoSocio, despesaRateada: despesaRateada, TV_GERAL: TV_GERAL
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof document === 'undefined') return;
@@ -247,6 +255,11 @@
     var st = d.createElement('style'); st.id = 'mgb-lancar-css';
     st.textContent =
       '#mgb-novo [hidden]{display:none!important}' +
+      // 27/11 (design/usabilidade): no celular o resumo + "Lançar" ficavam lá no fim da página; agora numa barra fixa no rodapé
+      '@media (max-width:680px){#mgb-novo section.lz-pe{position:fixed;left:0;right:0;bottom:0;z-index:9700;margin:0;border-radius:16px 16px 0 0!important;box-shadow:0 -6px 24px rgba(42,23,96,.18);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))!important;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;max-height:60vh;overflow:auto;box-sizing:border-box}' +
+      '#mgb-novo section.lz-pe .sec{display:none}#mgb-novo section.lz-pe .resumo{font-size:13.5px;line-height:1.35;max-height:4.1em;overflow:hidden}#mgb-novo section.lz-pe .resumo .hint{font-size:13px}' +
+      '#mgb-novo section.lz-pe .erros{grid-column:1/-1;order:-1}#mgb-novo section.lz-pe .erros:empty{display:none}#mgb-novo section.lz-pe>.b.p{min-height:48px;padding:0 18px;white-space:nowrap}' +
+      '#mgb-novo section.lz-pe>div[id$="-feito"]{grid-column:1/-1}#mgb-novo section.lz-pe>div[id$="-feito"]:empty{display:none}#mgb-novo .duas:has(.lz-pe){padding-bottom:120px}}' +
       '#mgb-novo .chips{display:flex;flex-wrap:wrap;gap:8px}' +
       '#mgb-novo .chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #d9d1ea;background:#fff;font:600 14px "DM Sans",system-ui,sans-serif;color:#241a38;cursor:pointer}' +
       '#mgb-novo .chip[aria-pressed="true"]{background:#4E38B2;border-color:#4E38B2;color:#fff}' +
@@ -362,7 +375,7 @@
       '<label class="f" for="lz-cat-txt" id="lz-cat-txt-w" hidden>O que foi?<input id="lz-cat-txt" placeholder="ex.: Conserto do carro, curso, brinde de cliente" autocomplete="off"></label>' +
       '</section>' +
       '<section class="card"><div class="sec">3 · Detalhes</div><div class="campos">' +
-      '<label class="f" for="lz-desc">Descrição<input id="lz-desc" list="lz-desc-l" placeholder="ex.: Gasolina ida a Curitiba" autocomplete="off"></label>' +
+      '<label class="f" for="lz-desc">Descrição (se ficar em branco, usa a categoria)<input id="lz-desc" list="lz-desc-l" placeholder="ex.: Gasolina ida a Curitiba" autocomplete="off"></label>' +
       '<datalist id="lz-desc-l">' + Object.keys(sug.descricoes).sort().map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
       '<label class="f" for="lz-forn">Fornecedor ou lugar<input id="lz-forn" list="lz-forn-l" placeholder="ex.: Posto Graal" autocomplete="off"></label>' +
       '<datalist id="lz-forn-l">' + sug.fornecedores.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
@@ -377,7 +390,7 @@
       '<div class="chips" role="group" aria-label="Quem pagou" id="lz-quem"><button type="button" class="chip" data-quem="mgb" aria-pressed="true">Conta da MGB</button><button type="button" class="chip" data-quem="eder" aria-pressed="false" id="lz-quem-eder">Eder pagou (reembolso)</button><button type="button" class="chip" data-quem="jadson" aria-pressed="false" hidden>Jadson pagou (do bolso)</button></div>' +
       '<div class="grupo">Pago com</div><div class="chips" role="group" aria-label="Pago com"><button type="button" class="chip" data-pagto="credito" aria-pressed="false">💳 Crédito</button><button type="button" class="chip" data-pagto="debito" aria-pressed="false">💳 Débito</button><button type="button" class="chip" data-pagto="pix" aria-pressed="false">⚡ PIX</button><button type="button" class="chip" data-pagto="permuta" aria-pressed="false">🔄 Permuta</button></div>' +
       '<p class="sub" id="lz-quem-dica">Eder pagou: a MGB transfere para o Eder e a transferência fica marcada como reembolso, não como pró-labore.</p></section>' +
-      '</main><aside><section class="card"><div class="sec">Vai entrar assim</div><div class="resumo" id="lz-resumo">Escolha para quem é e o que foi.</div>' +
+      '</main><aside><section class="card lz-pe"><div class="sec">Vai entrar assim</div><div class="resumo" id="lz-resumo">Escolha para quem é e o que foi.</div>' +
       '<div class="erros" id="lz-erros" role="alert"></div>' +
       '<button type="button" class="b p" id="lz-ok">Lançar despesa</button><div id="lz-feito" aria-live="polite"></div></section>' +
       '<section class="card"><div class="sec">Últimos lançamentos</div><div id="lz-recentes"></div></section></aside></div>');
@@ -390,7 +403,8 @@
       if (area === MGB_DIA) { w.hidden = true; estado.item = ''; }
       else {
         var it = itensDe(area);
-        s.innerHTML = (it.length > 1 ? '<option value="">Escolha…</option>' : '') + it.map(function (i) { return '<option>' + esc(i) + '</option>'; }).join('');
+        s.innerHTML = (it.length > 1 ? '<option value="">Escolha…</option>' : '') + (area === TV ? '<option value="' + TV_GERAL + '">Geral (rateia entre os condomínios)</option>' : '') +
+          it.map(function (i) { return '<option>' + esc(i) + '</option>'; }).join('');
         if (estado.item && it.indexOf(estado.item) >= 0) s.value = estado.item;
         estado.item = s.value; w.hidden = false;
       }
@@ -410,6 +424,7 @@
     function origemUnidade() {
       var o = el.querySelector('#lz-origem'), area = estado.destino, it = el.querySelector('#lz-item').value;
       if (area === MGB_DIA || !area) { o.hidden = true; return; }
+      if (it === TV_GERAL) { o.hidden = false; o.innerHTML = 'Despesa de toda a Tela Vertical: o valor é dividido entre os ' + itensDe(TV).length + ' condomínios.'; return; }
       if (!it) { o.hidden = false; o.innerHTML = 'A lista mostra as unidades já cadastradas no hub. Cliente novo? Feche em <b>Novo cliente</b>, que puxa do CRM, e ele aparece aqui.'; return; }
       var info = {}; try { info = (clientesInfo[area] || {})[it] || {}; } catch (e) {}       // eslint-disable-line no-undef
       var c = clientesDoHub().filter(function (x) { return normaliza(x.nome) === normaliza(info.fantasia || it) || normaliza(x.nome) === normaliza(it); })[0];
@@ -425,9 +440,14 @@
         estado.forma === 'mensal' ? 'Todo mês: informe o valor de UM mês; repete a partir do mês da data.' : 'À vista: o valor cai no mês da data.';
       resumo();
     }
+    function descDaCategoria() {
+      var c = categoria(estado.categoria); if (!c) return '';
+      return c.livre ? el.querySelector('#lz-cat-txt').value.trim() : String(c.rotulo || '').replace(/^[^A-Za-zÀ-ú]+/, '').trim();
+    }
     function dados() {
       return { destino: estado.destino, item: estado.destino === MGB_DIA ? '' : el.querySelector('#lz-item').value, categoria: estado.categoria, categoriaTxt: el.querySelector('#lz-cat-txt').value,
-        descricao: el.querySelector('#lz-desc').value, fornecedor: el.querySelector('#lz-forn').value, valor: el.querySelector('#lz-valor').value,
+        // 27/11 (usabilidade): sem descrição, usa o nome da categoria (ex.: "Combustível") em vez de travar o lançamento
+        descricao: el.querySelector('#lz-desc').value.trim() || descDaCategoria(), fornecedor: el.querySelector('#lz-forn').value, valor: el.querySelector('#lz-valor').value,
         data: el.querySelector('#lz-data').value, forma: estado.forma, parcelas: el.querySelector('#lz-parc').value, meses: el.querySelector('#lz-meses').value,
         quemPagou: estado.quemPagou, jaPaga: estado.jaPaga, pagto: estado.pagto || '', lancadoPor: quem() };
     }
@@ -435,7 +455,7 @@
       var d = dados(), v = numero(d.valor), m = mesDe(d.data), alvo;
       if (!d.destino) { el.querySelector('#lz-resumo').textContent = 'Escolha para quem é e o que foi.'; return; }
       var mod = modulos().filter(function (x) { return x.id === d.destino; })[0];
-      alvo = d.destino === MGB_DIA ? 'MGB · dia a dia' : (mod ? rotMod(mod) : '') + (d.item ? ' › ' + d.item : '');
+      alvo = d.destino === MGB_DIA ? 'MGB · dia a dia' : (mod ? rotMod(mod) : '') + (d.item ? ' › ' + (d.item === TV_GERAL ? 'Geral (rateio)' : d.item) : '');
       var c = categoria(d.categoria), txt = '<b>' + esc(alvo) + '</b>' + (c ? '<br>' + esc(c.livre ? '✏️ ' + (d.categoriaTxt || 'Outro') : c.rotulo) : '');
       if (v > 0 && m) {
         if (d.forma === 'parcelado') { var n = parseInt(d.parcelas, 10) || 2; txt += '<br>' + n + 'x de ' + brl(v / n) + ' a partir de ' + fmtMes(m) + ' (total ' + brl(v) + ')'; }
@@ -516,6 +536,16 @@
         var ls = lancamentoSocio(d, elevInvestId++);                                         // eslint-disable-line no-undef
         elevInvestimentos.push(ls);                                                          // eslint-disable-line no-undef
         onde = 'Tela Vertical › ' + (d.item || 'Geral') + ', despesa de ' + fmtMes(mesDe(d.data)) + ', e aporte na conta do ' + (d.quemPagou === 'jadson' ? 'Jadson' : 'Eder');
+      } else if (d.destino === TV && d.item === TV_GERAL) {
+        var conds = modulos().filter(function (x) { return x.id === TV; })[0];
+        var dc = despesaRateada(d, despCompId++, conds ? conds.items : []);                       // eslint-disable-line no-undef
+        despesasComp.push(dc);                                                                     // eslint-disable-line no-undef
+        try {                                                                                       // mesmo efeito no fin que o formulário de despesas compartilhadas
+          var p0 = dc.inicio.split('-').map(Number);
+          for (var k = 0; k < dc.meses; k++) { var mm = (p0[1] - 1 + k) % 12, aa = p0[0] + Math.floor((p0[1] - 1 + k) / 12); if (!fin[aa]) finYear(aa); fin[aa][mm].despesa = (fin[aa][mm].despesa || 0) + dc.valor; } // eslint-disable-line no-undef
+        } catch (e) {}
+        if (d.jaPaga && d.forma === 'avista') marcarPaga(TV, 'Rateio ' + dc.telas.length + ' condomínio(s)', 'dc_' + dc.id, ano, mes0, obs);
+        onde = 'Tela Vertical · geral, rateada entre ' + dc.telas.length + ' condomínios, ' + fmtMes(dc.inicio) + (dc.meses > 1 ? ' (' + dc.meses + ' meses)' : '');
       } else {
         var r = linhaDespesa(d);
         if (!db[d.destino]) db[d.destino] = {};                                             // eslint-disable-line no-undef
@@ -546,6 +576,7 @@
         if (r && r.origem === 'lancar') out.push({ tipo: 'db', mod: m, item: it, lid: r.lid, desc: r.d, valor: r.u, em: r.criadoEm, onde: it }); }); }); });
     } catch (e) {}
     try { empresaAvulsas.forEach(function (a) { out.push({ tipo: 'emp', id: a.id, desc: a.desc, valor: a.valor, em: a.criadoEm, onde: 'MGB · dia a dia' }); }); } catch (e) {} // eslint-disable-line no-undef
+    try { despesasComp.forEach(function (x) { if (x && x.origem === 'lancar') out.push({ tipo: 'rateio', id: x.id, desc: x.nome, valor: x.valor, em: x.criadoEm, onde: 'Tela Vertical · geral (rateio)' }); }); } catch (e) {} // eslint-disable-line no-undef
     try { elevInvestimentos.forEach(function (x) { if (x && x.origem === 'lancar') out.push({ tipo: 'socio', id: x.id, desc: x.descricao, valor: x.valor, em: x.criadoEm, onde: 'Tela Vertical · conta do ' + (x.pagoPor === 'jadson' ? 'Jadson' : 'Eder') }); }); } catch (e) {} // eslint-disable-line no-undef
     return out.sort(function (a, b) { return String(b.em).localeCompare(String(a.em)); }).slice(0, 8);
   }
@@ -560,7 +591,11 @@
   }
   function remover(x) {
     if (!x || !global.confirm('Remover "' + x.desc + '"?')) return;
-    if (x.tipo === 'socio') {
+    if (x.tipo === 'rateio') {
+      var dc = despesasComp.filter(function (a) { return a.id === x.id; })[0];                    // eslint-disable-line no-undef
+      try { if (dc) { var p0 = dc.inicio.split('-').map(Number); for (var k = 0; k < dc.meses; k++) { var mm = (p0[1] - 1 + k) % 12, aa = p0[0] + Math.floor((p0[1] - 1 + k) / 12); if (fin[aa] && fin[aa][mm]) fin[aa][mm].despesa = Math.max(0, (fin[aa][mm].despesa || 0) - dc.valor); } } } catch (e) {} // eslint-disable-line no-undef
+      despesasComp = despesasComp.filter(function (a) { return a.id !== x.id; });                  // eslint-disable-line no-undef
+    } else if (x.tipo === 'socio') {
       elevInvestimentos = elevInvestimentos.filter(function (a) { return a.id !== x.id; });  // eslint-disable-line no-undef
     } else if (x.tipo === 'emp') {
       empresaAvulsas = empresaAvulsas.filter(function (a) { return a.id !== x.id; });       // eslint-disable-line no-undef
@@ -598,7 +633,7 @@
       '</div></section>' +
       '<section class="card"><div class="sec">4 · Recebimento</div><div class="chips"><button type="button" class="chip" data-rcb="0" aria-pressed="true">A receber</button><button type="button" class="chip" data-rcb="1" aria-pressed="false">✔ Já recebido</button></div>' +
       '<p class="sub">Entra na receita do mês e no imposto (Simples). Lembre de emitir a nota.</p></section>' +
-      '</main><aside><section class="card"><div class="sec">Vai entrar assim</div><div class="resumo" id="lr-resumo"></div><div class="erros" id="lr-erros" role="alert"></div>' +
+      '</main><aside><section class="card lz-pe"><div class="sec">Vai entrar assim</div><div class="resumo" id="lr-resumo"></div><div class="erros" id="lr-erros" role="alert"></div>' +
       '<button type="button" class="b p" id="lr-ok">Lançar receita</button><div id="lr-feito" aria-live="polite"></div></section>' +
       '<section class="card"><div class="sec">Últimas receitas avulsas</div><div id="lr-recentes"></div></section></aside></div>');
     function marcar(attr, val) { el.querySelectorAll('[' + attr + ']').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(val))); }); }
@@ -656,8 +691,11 @@
       }
       salvar();
       el.querySelector('#lr-feito').innerHTML = '<div class="ok-box" style="margin-top:10px">✔ ' + esc(x.desc) + ' · ' + esc(x.cliente) + ' · ' + brl(x.valor) + '<br>Entrou na receita de <b>' + fmtMes(x.mes) + '</b>.</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="b p" id="lr-outra">Lançar outra</button><button type="button" class="b" data-fechar>Pronto</button></div>';
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + (global.MGBFluxos && global.MGBFluxos.abrirNotaAvulsa ? '<button type="button" class="b p" id="lr-nota">Emitir a nota agora</button>' : '') +
+        '<button type="button" class="b' + (global.MGBFluxos && global.MGBFluxos.abrirNotaAvulsa ? '' : ' p') + '" id="lr-outra">Lançar outra</button><button type="button" class="b" data-fechar>Pronto</button></div>';
       el.querySelector('#lr-ok').disabled = true;
+      var bn = el.querySelector('#lr-nota');                                                   // 27/11: da receita direto para a nota, com o tomador preenchido
+      if (bn) bn.addEventListener('click', function () { fechar(); global.MGBFluxos.abrirNotaAvulsa(itemReceita(x)); });
       el.querySelector('#lr-outra').addEventListener('click', novaReceita);
       lista();
     });

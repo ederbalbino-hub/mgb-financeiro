@@ -127,7 +127,8 @@
 
   // ── Tela ─────────────────────────────────────────────────────────────────
   function ler(nome, padrao) { try { var v = global.eval('typeof ' + nome + "!=='undefined'?" + nome + ':undefined'); return v === undefined ? padrao : v; } catch (e) { return padrao; } }
-  var aberto = null, busca = '', filtro = 'todos';
+  var aberto = null, busca = '', filtro = 'todos', editContato = false;
+  function faltaAssinar(g) { return g.contratos.some(function (c) { return (c.assinafy && !c.assinadoEm) || c.aditivoPendente; }); }
   function dados() {
     var h = new Date();
     return montarClientes({
@@ -160,23 +161,26 @@
     var q = norm(busca);
     var vis = L.filter(function (g) {
       if (filtro === 'vencido' && g.situacao !== 'vencido') return false;
+      if (filtro === 'assinar' && !faltaAssinar(g)) return false;
       if (filtro.indexOf('mod:') === 0 && g.modulos.indexOf(filtro.slice(4)) === -1) return false;
       return !q || norm(g.nome + ' ' + g.razao).indexOf(q) !== -1 || (dig(busca).length >= 3 && dig(g.cnpj).indexOf(dig(busca)) !== -1);
     });
     var mods = {}; L.forEach(function (g) { g.modulos.forEach(function (m) { mods[m] = (mods[m] || 0) + 1; }); });
     var nVenc = L.filter(function (g) { return g.situacao === 'vencido'; }).length;
+    var nAss = L.filter(faltaAssinar).length; // 27/11 (usabilidade): quem espera assinatura aparecia só como "Em dia"
     var tabela = '<div class="cli2-rolar"><table class="cli2-tab"><thead><tr><th scope="col">Cliente</th><th scope="col">Produtos</th><th scope="col" class="cli2-n">Paga por mês</th><th scope="col">Situação</th></tr></thead><tbody>' +
       (vis.length ? vis.map(function (g) {
         return '<tr class="cli2-linha" tabindex="0" data-cli2="abrir:' + esc(g.chave) + '"><td><b>' + esc(g.nome) + '</b>' + (g.razao ? '<br><span class="cli2-sub">' + esc(g.razao) + '</span>' : '') + '</td>' +
           '<td>' + esc(g.modulos.join(', ')) + '</td><td class="cli2-n">' + (g.pagaPorMes ? brl(g.pagaPorMes) : '—') + '</td>' +
-          '<td>' + (g.situacao === 'vencido' ? pill(g.vencidos === 1 ? '1 mês vencido' : g.vencidos + ' meses vencidos', 'erro') : g.situacao === 'em dia' ? pill('Em dia', 'ok') : pill('Sem receita no mês', 'neutro')) + '</td></tr>';
+          '<td>' + (g.situacao === 'vencido' ? pill(g.vencidos === 1 ? '1 mês vencido' : g.vencidos + ' meses vencidos', 'erro') : g.situacao === 'em dia' ? pill('Em dia', 'ok') : pill('Sem receita no mês', 'neutro')) +
+            (faltaAssinar(g) ? ' ' + pill('Falta assinar', 'atencao') : '') + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="cli2-vazio">Nenhum cliente com esse filtro.</td></tr>') + '</tbody></table></div>';
     if (soTabela && doc.getElementById('cli2-lista')) { doc.getElementById('cli2-lista').innerHTML = tabela; return; }
     pg.innerHTML =
       '<header class="cli2-cab"><div><span class="cli2-sub">Clientes e contratos</span><h2>Clientes</h2></div>' +
-        '<div class="cli2-acoes"><button type="button" class="cli2-btn2" data-cli2="contratos">Gerar contrato</button><button type="button" class="cli2-btn" data-cli2="novo">Novo cliente</button></div></header>' +
+        '<div class="cli2-acoes"><button type="button" class="cli2-btn2" data-cli2="assinar-lista">Quem falta assinar</button><button type="button" class="cli2-btn2" data-cli2="contratos" aria-haspopup="menu">Gerar contrato</button><button type="button" class="cli2-btn" data-cli2="novo">Novo cliente</button></div></header>' +
       '<div class="cli2-filtros"><label class="cli2-oculto" for="cli2-busca">Buscar cliente</label><input id="cli2-busca" type="search" placeholder="Buscar por nome ou CNPJ" value="' + esc(busca) + '" autocomplete="off">' +
-        [['todos', 'Todos · ' + L.length], ['vencido', 'Com vencido · ' + nVenc]].concat(Object.keys(mods).sort().map(function (m) { return ['mod:' + m, m + ' · ' + mods[m]]; })).map(function (c) {
+        [['todos', 'Todos · ' + L.length], ['vencido', 'Com vencido · ' + nVenc], ['assinar', 'Aguardando assinatura · ' + nAss]].concat(Object.keys(mods).sort().map(function (m) { return ['mod:' + m, m + ' · ' + mods[m]]; })).map(function (c) {
           return '<button type="button" class="cli2-chip' + (filtro === c[0] ? ' cli2-on' : '') + '" aria-pressed="' + (filtro === c[0]) + '" data-cli2="filtro:' + esc(c[0]) + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>' +
       '<section class="cli2-bloco cli2-sem-pad" id="cli2-lista">' + tabela + '</section>';
   }
@@ -202,18 +206,18 @@
       '<header class="cli2-cab"><div><h2>' + esc(g.nome) + '</h2><span class="cli2-sub">' + esc([g.razao, g.cnpj ? 'CNPJ ' + g.cnpj : 'sem CNPJ no cadastro', g.origem ? 'veio por ' + g.origem.toLowerCase() : ''].filter(Boolean).join(' · ')) + '</span>' +
         '<div class="cli2-tags">' + g.modulos.map(function (m) { return pill(m, 'acao'); }).join('') + (g.vencidos ? pill(g.vencidos === 1 ? '1 mês vencido' : g.vencidos + ' meses vencidos', 'erro') : '') + '</div></div>' +
         '<div class="cli2-acoes">' + (tel ? '<a class="cli2-btn2" href="https://wa.me/55' + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
-          '<button type="button" class="cli2-btn2" data-cli2="contratos">Novo contrato</button>' + (g.leadId ? '<button type="button" class="cli2-btn2" data-cli2="lead:' + g.leadId + '">Ver no funil</button>' : '') + '</div></header>' +
+          '<button type="button" class="cli2-btn2" data-cli2="contrato-de:' + esc(g.contratos[0] ? g.contratos[0].mod + '|' + g.contratos[0].item : '') + '">Novo contrato</button>' + (g.leadId ? '<button type="button" class="cli2-btn2" data-cli2="lead:' + g.leadId + '">Ver no funil</button>' : '') + '</div></header>' +
       '<div class="cli2-nums">' +
         '<div><span>Paga por mês</span><b>' + brl(g.pagaPorMes) + '</b><small>' + esc(g.contratos.length === 1 ? g.contratos[0].modRot : g.contratos.length + ' contratos') + '</small></div>' +
         '<div><span>Em aberto</span><b class="' + (g.emAberto ? 'cli2-vermelho' : '') + '">' + brl(g.emAberto) + '</b><small>' + (g.vencidos ? 'boleto vencido' : 'nada vencido') + '</small></div>' +
-        '<div><span>Recebido em ' + anoAtual + '</span><b>' + brl(recebidoAno) + '</b><small>nos últimos 4 meses · ' + nCob + (nCob === 1 ? ' cobrança' : ' cobranças') + '</small></div></div>' +
+        '<div><span>Recebido nos últimos 4 meses</span><b>' + brl(recebidoAno) + '</b><small>' + nCob + (nCob === 1 ? ' cobrança paga' : ' cobranças pagas') + ' em ' + anoAtual + '</small></div></div>' +
       '<section class="cli2-bloco"><h3>Contratos</h3>' + g.contratos.map(function (c) {
         return '<div class="cli2-item"><div class="cli2-item-txt"><b>' + esc(c.modRot) + (c.item !== g.nome ? ' · ' + esc(c.item) : '') + '</b><span>' +
           esc([brl(c.valor) + '/mês', vigencia(c), c.telas.length ? c.telas.join(', ') : '', c.issRetido ? 'ISS retido pelo cliente' : ''].filter(Boolean).join(' · ')) + '</span></div>' +
           pillFim(c) +
           (c.assinadoEm ? pill('Assinado em ' + new Date(c.assinadoEm).toLocaleDateString('pt-BR'), 'ok') : c.assinafy ? pill('Aguardando assinatura', 'atencao') : pill('Sem assinatura no hub', 'neutro')) +
           (c.aditivoPendente ? pill('Aditivo aguardando assinatura', 'atencao') : podeRenovar(c) ? '<button type="button" class="cli2-btn cli2-peq" data-cli2="renovar:' + esc(c.mod) + '|' + esc(c.item) + '">Renovar (aditivo)</button>' : '') +
-          '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="modulo:' + esc(c.mod) + '">Abrir no módulo</button></div>';
+          '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="modulo:' + esc(c.mod) + '|' + esc(c.item) + '">Abrir no módulo</button></div>';
       }).join('') + '</section>' +
       '<section class="cli2-bloco"><h3>Faturamento</h3>' + g.contratos.map(function (c) {
         return (g.contratos.length > 1 ? '<h4>' + esc(c.modRot) + '</h4>' : '') + c.historico.map(function (x) {
@@ -224,7 +228,17 @@
         }).join('');
       }).join('') + '<div class="cli2-acoes"><button type="button" class="cli2-btn" data-cli2="faturamento:' + esc(g.contratos[0] ? g.contratos[0].item : g.nome) + '">Ver no Faturamento</button></div></section>' +
       '</main><aside>' +
-      '<section><h3>Contato</h3><dl><dt>Responsável</dt><dd>' + esc(g.responsavel || '—') + (g.cargo ? ' · ' + esc(g.cargo) : '') + '</dd><dt>WhatsApp</dt><dd>' + esc(g.tel || '—') + '</dd><dt>E-mail</dt><dd>' + esc(g.email || '—') + '</dd></dl></section>' +
+      (editContato
+        // 27/11 (usabilidade): o contato era só leitura; corrigir telefone ou e-mail obrigava a ir ao Faturamento
+        ? '<section><h3>Contato</h3><form class="cli2-contato" data-cli2-form="contato">' +
+            '<label>Responsável<input id="cli2-c-resp" value="' + esc(g.responsavel) + '" autocomplete="off"></label>' +
+            '<label>WhatsApp<input id="cli2-c-tel" type="tel" inputmode="tel" value="' + esc(g.tel) + '" placeholder="(43) 99999-0000" autocomplete="off"></label>' +
+            '<label>E-mail de cobrança<input id="cli2-c-email" type="email" inputmode="email" autocapitalize="none" value="' + esc(g.email) + '" autocomplete="off"></label>' +
+            '<p class="cli2-erro" id="cli2-c-erro" role="alert"></p>' +
+            '<div class="cli2-acoes"><button type="button" class="cli2-btn" data-cli2="salvar-contato">Salvar contato</button><button type="button" class="cli2-btn2" data-cli2="cancelar-contato">Cancelar</button></div>' +
+            '<p class="cli2-sub">Vale para a nota, o boleto e o WhatsApp de cobrança.</p></form></section>'
+        : '<section><h3>Contato</h3><dl><dt>Responsável</dt><dd>' + esc(g.responsavel || '—') + (g.cargo ? ' · ' + esc(g.cargo) : '') + '</dd><dt>WhatsApp</dt><dd>' + esc(g.tel || '—') + '</dd><dt>E-mail</dt><dd>' + esc(g.email || '—') + '</dd></dl>' +
+            '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="editar-contato">Editar contato</button></section>') +
       '<section><h3>Histórico</h3>' + (eventos.length ? eventos.slice(-12).reverse().map(function (e) { return '<div class="cli2-ev"><b>' + esc(e.t) + '</b><span>' + esc(e.em) + '</span></div>'; }).join('') : '<p class="cli2-sub">Sem eventos registrados.</p>') + '</section>' +
       '<section><h3><label for="cli2-obs">Observações</label></h3><textarea id="cli2-obs" placeholder="Ex.: prefere receber o boleto pelo WhatsApp">' + esc(obsC ? obsC.obs : '') + '</textarea>' +
         '<button type="button" class="cli2-btn2" data-cli2="salvar-obs">Salvar observação</button><span class="cli2-sub" id="cli2-obs-st" role="status"></span></section>' +
@@ -236,13 +250,19 @@
     if (!b) return;
     var a = b.getAttribute('data-cli2'), i = a.indexOf(':'), acao = i < 0 ? a : a.slice(0, i), arg = i < 0 ? '' : a.slice(i + 1);
     try {
-      if (acao === 'abrir') { aberto = arg; desenharFicha(); global.scrollTo(0, 0); }
-      else if (acao === 'voltar') { aberto = null; desenharLista(); }
+      if (acao === 'abrir') { aberto = arg; editContato = false; desenharFicha(); global.scrollTo(0, 0); }
+      else if (acao === 'voltar') { aberto = null; editContato = false; desenharLista(); }
+      else if (acao === 'editar-contato') { editContato = true; desenharFicha(); var ic = doc.getElementById('cli2-c-tel'); if (ic) ic.focus(); }
+      else if (acao === 'cancelar-contato') { editContato = false; desenharFicha(); }
+      else if (acao === 'salvar-contato') salvarContato();
       else if (acao === 'filtro') { filtro = arg; desenharLista(); }
-      else if (acao === 'contratos') global.goOperacional('contratos');
+      else if (acao === 'contratos') escolherContrato(b);
+      else if (acao === 'contrato-de') contratoDoCliente(arg);
+      else if (acao === 'gc') { var gc = doc.getElementById('cli2-gc'); if (gc) gc.remove(); abrirGerador(arg); }
+      else if (acao === 'assinar-lista') { if (global.MGBFluxos && global.MGBFluxos.abrirListaAssinaturas) global.MGBFluxos.abrirListaAssinaturas(); }
       else if (acao === 'novo') global.MGBNovo.abrir();
       else if (acao === 'lead') { global.goPage('leads'); setTimeout(function () { try { global.openLeadModal('edit', isNaN(+arg) ? arg : +arg); } catch (e) {} }, 150); }
-      else if (acao === 'modulo') global.drillMod(arg);
+      else if (acao === 'modulo') abrirNoModulo(arg);
       else if (acao === 'faturamento') { global.fatAbrirFaturamento(); buscarNoFaturamento(arg); }
       else if (acao === 'salvar-obs') salvarObs();
       else if (acao === 'renovar') renovar(arg);
@@ -260,6 +280,42 @@
     var d = diasAte(f.data), txt = f.data.split('-').reverse().join('/');
     if (d < 0) return pill('Terminou em ' + txt, 'erro');
     return pill('Termina em ' + txt, d <= 60 ? 'atencao' : 'neutro');
+  }
+  // Onde gerar o contrato de cada produto (27/11, Usabilidade item 6): antes "Gerar contrato" abria sempre no Mercadão
+  var GERADORES = [
+    ['mercadao', 'Loja do Mercadão', 'contratos|mercadao'],
+    ['vaapty', 'Unidade Vaapty', 'contratos|vaapty'],
+    ['anunciante', 'Anunciante Tela Vertical', 'telavertical|elevador'],
+    ['condominio', 'Condomínio (parceria)', 'telavertical|parceria'],
+    ['radio', 'Rádio interna', 'novo|radio'],
+    ['tv', 'TV interna', 'novo|tv']
+  ];
+  function abrirGerador(id) {
+    var x = GERADORES.filter(function (g) { return g[0] === id; })[0]; if (!x) return;
+    var p = x[2].split('|');
+    if (p[0] === 'novo') { if (global.MGBNovo && global.MGBNovo.escolher) global.MGBNovo.escolher(p[1]); else global.MGBNovo.abrir(); }   // rádio/TV: contrato sai no Novo cliente
+    else global.goOperacional(p[0], p[1]);
+  }
+  function escolherContrato(botao) {
+    var velho = doc.getElementById('cli2-gc'); if (velho) { velho.remove(); return; }
+    var m = doc.createElement('div'); m.id = 'cli2-gc'; m.className = 'cli2-gc'; m.setAttribute('role', 'menu');
+    m.innerHTML = '<b>Contrato de qual produto?</b>' + GERADORES.map(function (g) { return '<button type="button" role="menuitem" data-cli2="gc:' + g[0] + '">' + esc(g[1]) + (g[2].indexOf('novo|') === 0 ? ' <span>pelo Novo cliente</span>' : '') + '</button>'; }).join('');
+    botao.parentNode.appendChild(m);
+    var f = m.querySelector('button'); if (f) f.focus();
+  }
+  function contratoDoCliente(arg) {
+    var p = arg.split('|'), mod = p[0], item = p.slice(1).join('|'), ci = ler('clientesInfo', {}) || {};
+    var id = mod === 'vaapty' ? 'vaapty' : mod === 'elev' ? 'anunciante' : mod === 'tv' ? 'tv' : mod === 'radio' ? ((ci.mercadao || {})[item] ? 'mercadao' : 'radio') : null;
+    if (id) abrirGerador(id); else escolherContrato(doc.querySelector('[data-cli2^="contrato-de"]'));
+  }
+  // "Abrir no módulo" já no cliente (27/11): antes caía no painel do módulo, na primeira unidade
+  function abrirNoModulo(arg) {
+    var p = arg.split('|'), mod = p[0], item = p.slice(1).join('|');
+    if (mod === 'elev') { global.goOperacional('telavertical', 'tvanunc'); return; }    // anunciante: aba Anunciantes
+    global.drillMod(mod);
+    if (!item || mod === 'radioops') return;
+    try { if (typeof global.switchItem === 'function') global.switchItem(item); } catch (e) {}
+    setTimeout(function () { try { if (global.MGBFinanceiro && global.MGBFinanceiro.abrirCliente) global.MGBFinanceiro.abrirCliente(item); } catch (e) {} }, 150);
   }
   // Renovar pela ficha: contrato que termina em até 60 dias (ou terminou há menos de 30) gera o aditivo
   function podeRenovar(c) {
@@ -281,12 +337,28 @@
     var n = norm(nome), g = dados().filter(function (x) { return norm(x.nome) === n || x.contratos.some(function (c) { return norm(c.item) === n; }); })[0];
     aberto = g ? g.chave : null; global.goPage('clientes');
   }
+  function salvarContato() {
+    var g = dados().filter(function (x) { return x.chave === aberto; })[0], ci = ler('clientesInfo', null);
+    if (!g || !ci || !g.contratos.length) return;
+    var v = function (id) { return String((doc.getElementById(id) || {}).value || '').trim(); };
+    var resp = v('cli2-c-resp'), tel = v('cli2-c-tel'), email = v('cli2-c-email').toLowerCase(), erro = doc.getElementById('cli2-c-erro');
+    if (tel && dig(tel).length < 10) { erro.textContent = 'O WhatsApp precisa ter DDD e número, por exemplo (43) 99999-0000.'; return; }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { erro.textContent = 'O e-mail parece incompleto. Confira, por exemplo nome@empresa.com.br.'; return; }
+    g.contratos.forEach(function (c) {
+      ci[c.mod] = ci[c.mod] || {}; var i = ci[c.mod][c.item] = ci[c.mod][c.item] || {};
+      i.responsavel = resp; i.tel = tel; i.email = email;
+    });
+    if (typeof global.mgbAcao === 'function') global.mgbAcao('Contato de ' + g.nome + ' atualizado');
+    try { global.scheduleSave(); } catch (e) {}
+    editContato = false; desenharFicha();
+  }
   function salvarObs() {
     var g = dados().filter(function (x) { return x.chave === aberto; })[0], ci = ler('clientesInfo', null);
     if (!g || !ci || !g.contratos.length) return;
     var c = g.contratos[0], txt = (doc.getElementById('cli2-obs') || {}).value || '';
     ci[c.mod] = ci[c.mod] || {}; ci[c.mod][c.item] = ci[c.mod][c.item] || {};
     ci[c.mod][c.item].obsFicha = txt.slice(0, 2000);
+    if (typeof global.mgbAcao === 'function') global.mgbAcao('Observação de ' + g.nome + ' salva');
     try { global.scheduleSave(); } catch (e) {}
     var st = doc.getElementById('cli2-obs-st'); if (st) st.textContent = 'Salvo.';
   }
@@ -309,17 +381,17 @@
       '.cli2-chip{min-height:40px;padding:0 14px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#3A3446;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer}.cli2-chip.cli2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}' +
       '.cli2-bloco{background:#fff;border:1px solid #E4DFF0;border-radius:18px;padding:20px 22px}.cli2-sem-pad{padding:0;overflow:hidden}' +
       '.cli2-rolar{overflow-x:auto;position:relative}.cli2-tab{width:100%;border-collapse:collapse;min-width:620px;font-size:14.5px}' +
-      '.cli2-tab th{text-align:left;padding:12px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5D5868!important;background:#fff!important}.cli2-tab th:first-child,.cli2-tab td:first-child{padding-left:20px!important}' +
+      '.cli2-tab th{text-align:left;padding:12px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#5D5868!important;background:#fff!important}.cli2-tab th:first-child,.cli2-tab td:first-child{padding-left:20px!important}' +
       '.cli2-tab td{padding:12px!important;border-top:1px solid #EFEBF7;white-space:normal!important}.cli2-n{text-align:right!important;font-family:"DM Mono",ui-monospace,monospace;white-space:nowrap!important}' +
       '.cli2-linha{cursor:pointer}.cli2-linha:hover td{background:#FBFAFE}.cli2-linha:focus-visible{outline:3px solid #6C55DB;outline-offset:-3px}.cli2-vazio{padding:18px 20px!important;color:#5D5868}' +
-      '.cli2-pill{display:inline-block;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}' +
+      '.cli2-pill{display:inline-block;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}' +
       '.cli2-ok{color:#15803D;background:#E8F6EE}.cli2-erro{color:#B42318;background:#FDECEA}.cli2-atencao{color:#8A4B08;background:#FDF2E3}.cli2-acao{color:#4E38B2;background:#ECE8FA}.cli2-neutro{color:#5D5868;background:#EFEBF7}' +
       '.cli2-ficha{display:flex;flex-wrap:wrap;gap:0;max-width:1240px;margin:-28px auto 0}.cli2-ficha>main{flex:999 1 600px;min-width:0;padding:28px 24px 28px 0;display:flex;flex-direction:column;gap:16px}' +
       '.cli2-ficha>aside{flex:1 1 320px;max-width:100%;background:#fff;border-left:1px solid #E4DFF0;padding:28px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px;margin-right:-28px}' +
       '.cli2-voltar{align-self:flex-start;background:none;border:0;padding:0;color:#4E38B2;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer;min-height:32px}' +
       '.cli2-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}' +
       '.cli2-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.cli2-nums>div{background:#fff;border:1px solid #E4DFF0;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:4px}' +
-      '.cli2-nums span{font-size:14px;color:#5D5868}.cli2-nums b{font:600 26px "DM Mono",ui-monospace,monospace}.cli2-nums small{font-size:13.5px;color:#5D5868}.cli2-vermelho{color:#B42318}.cli2-laranja{color:#B45309;font-weight:700}' +
+      '.cli2-nums span{font-size:14px;color:#5D5868}.cli2-nums b{font:600 26px "DM Mono",ui-monospace,monospace}.cli2-nums small{font-size:13.5px;color:#5D5868}.cli2-vermelho{color:#B42318}.cli2-laranja{color:#B45309;font-weight:700}.cli2-acoes{position:relative}.cli2-gc{position:absolute;right:0;top:calc(100% + 6px);z-index:50;background:#fff;border:1px solid #E4DFF0;border-radius:12px;box-shadow:0 12px 30px rgba(36,26,56,.14);padding:10px;display:flex;flex-direction:column;gap:4px;min-width:250px}.cli2-gc b{font-size:13px;color:#5D5868;padding:4px 8px}.cli2-gc button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;font:600 14px "DM Sans",system-ui,sans-serif;color:#241A38}.cli2-gc button:hover,.cli2-gc button:focus-visible{background:#ECE8FA}.cli2-gc button span{font-weight:400;color:#7A7486;font-size:12px}' +
       '.cli2-item{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #EFEBF7}.cli2-item-txt{flex:1 1 320px;display:flex;flex-direction:column;gap:3px}.cli2-item-txt b{font-size:16px}.cli2-item-txt span{font-size:14px;color:#5D5868}' +
       '.cli2-mes{display:grid;grid-template-columns:10px 110px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #EFEBF7;font-size:15px}' +
       '.cli2-ponto{width:10px;height:10px;border-radius:50%}.cli2-mono{font-family:"DM Mono",ui-monospace,monospace;font-size:14px}.cli2-link{color:#4E38B2;font-weight:600;font-size:14px}' +
@@ -328,6 +400,14 @@
       '#cli2-obs{width:100%;min-height:90px;border:1px solid #CFC7E6;border-radius:10px;padding:10px 12px;font:14px "DM Sans",system-ui,sans-serif;box-sizing:border-box;margin-bottom:8px}' +
       '.cli2-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}' +
       '.cli2-btn:focus-visible,.cli2-btn2:focus-visible,.cli2-chip:focus-visible,.cli2-voltar:focus-visible{outline:3px solid #6C55DB;outline-offset:2px}' +
+      '.cli2-contato{display:flex;flex-direction:column;gap:10px}.cli2-contato label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#5D5868;font-weight:600}' +
+      '.cli2-contato input{height:44px;border:1px solid #CFC7E6;border-radius:10px;padding:0 12px;font:16px "DM Sans",system-ui,sans-serif;color:#241A38;box-sizing:border-box;width:100%}' +
+      '.cli2-erro:empty{display:none}.cli2-erro{margin:0;color:#B42318;background:#FDECEA;border-radius:8px;padding:8px 10px;font-size:14px}' +
+      // celular: cada cliente vira um cartão (a tabela de 620 px cortava "Paga por mês" e "Situação")
+      '@media (max-width:700px){.cli2-tab{min-width:0}.cli2-tab thead{display:none}.cli2-tab,.cli2-tab tbody,.cli2-tab tr,.cli2-tab td{display:block;width:auto}' +
+        '.cli2-tab tr.cli2-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;border-top:1px solid #EFEBF7}' +
+        '.cli2-tab tr.cli2-linha td{padding:0;border:0}.cli2-tab tr.cli2-linha td:nth-child(2){grid-column:1;color:#5D5868;font-size:13.5px}.cli2-tab tr.cli2-linha td:nth-child(3){grid-column:2;grid-row:1;text-align:right}' +
+        '.cli2-tab tr.cli2-linha td:nth-child(4){grid-column:1/-1}}' +
       '@media (max-width:760px){#page-clientes{padding:18px 16px 32px}.cli2-nums{grid-template-columns:1fr}.cli2-ficha{margin-top:-18px}.cli2-ficha>main{padding:18px 0}.cli2-ficha>aside{margin:0 -16px;border-left:0;border-top:1px solid #E4DFF0;padding:20px 16px}.cli2-mes{grid-template-columns:10px 90px minmax(0,1fr) auto;}.cli2-mes>a,.cli2-mes>span:nth-child(4){display:none}}';
     doc.head.appendChild(s);
   }

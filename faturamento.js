@@ -40,6 +40,7 @@
       var i = info(r);
       if (filtro === 'emitir') return !emitido(r);
       if (filtro === 'nota') return r.status === 'aguardando-nota' || r.status === 'boleto-emitido';
+      if (filtro === 'vencido') return r.statusPagamento === 'vencido' || !!(i.anterior && i.anterior.st === 'vencido');   // "Cobrar atrasados" (27/11)
       if (filtro === 'problema') return r.status === 'erro' || r.statusPagamento === 'vencido' || (i.anterior && i.anterior.st === 'vencido') || faltaValor(r, i.manual);
       return true;
     });
@@ -251,7 +252,7 @@
     var fi = doc.getElementById('fat2-abas');
     if (fi) {
       var n = function (f) { return filtrar(L, f, info).length; };
-      var abas = [['todos', 'Todos', L.length], ['emitir', 'A emitir', n('emitir')], ['nota', 'Aguardando nota', n('nota')], ['problema', 'Com problema', n('problema')]];
+      var abas = [['todos', 'Todos', L.length], ['emitir', 'A emitir', n('emitir')], ['nota', 'Aguardando nota', n('nota')], ['problema', 'Com problema', n('problema')], ['vencido', 'Vencidos', n('vencido')]];
       fi.innerHTML = abas.map(function (a) {
         return '<button type="button" role="tab" aria-selected="' + (filtro === a[0]) + '" class="fat2-aba' + (filtro === a[0] ? ' fat2-on' : '') + '" data-fat2="filtro:' + a[0] + '">' + a[1] + ' · ' + a[2] + '</button>';
       }).join('');
@@ -354,7 +355,7 @@
         '<button type="button" class="fat2-trava-txt" data-fat2="abrir:' + id + '"><b>' + esc(g.cliente) + ' · ' + esc(g.motivo) + '</b><span>' + esc(det) + '</span></button>' +
         '<div class="fat2-trava-acoes">' +
         (venc ? '<button type="button" class="fat2-btn" data-fat2="whats:' + esc(venc.id) + '">Cobrar por WhatsApp</button>' : '') +
-        (g.vencido && !g.semNumero && !g.erro ? '<button type="button" class="fat2-btn2" data-fat2="baixa:' + esc((venc || r0).id) + '">Dar baixa manual</button>' : '<button type="button" class="fat2-btn2" data-fat2="abrir:' + id + '">Abrir</button>') +
+        (g.vencido && !g.semNumero && !g.erro ? '<button type="button" class="fat2-btn2" data-fat2="baixa:' + esc((venc || r0).id) + '">Recebi (Pix/dinheiro)</button>' : '<button type="button" class="fat2-btn2" data-fat2="abrir:' + id + '">Abrir</button>') +
         '</div></div>';
     }).join('');
     var travados = {}; tr.forEach(function (g) { g.linhas.forEach(function (r) { travados[r.id] = 1; }); });
@@ -407,30 +408,97 @@
       if (!e) continue;
       var pago = e.pgManual || e.pg === 'pago';
       hist.push('<li><span class="fat2-ponto" style="background:' + (pago ? '#15803D' : e.pg === 'vencido' ? '#B42318' : '#E0A458') + '"></span><div><b>' +
-        esc(nomeMes(mc).charAt(0).toUpperCase() + nomeMes(mc).slice(1)) + ' · ' + (pago ? 'pago' : e.pg === 'vencido' ? 'vencido' : (e.pg || e.status || 'emitido')) + '</b>' +
-        '<span>' + (e.boleto ? 'Boleto R$ ' + brl(e.boleto) + ' · ' : '') + (e.nf ? 'NF ' + esc(e.nf) : (e.modo === 'boleto' ? 'sem nota' : 'nota sem número')) + (e.em ? ' · emitido em ' + new Date(e.em).toLocaleDateString('pt-BR') : '') + '</span></div></li>');
+        esc(nomeMes(mc).charAt(0).toUpperCase() + nomeMes(mc).slice(1)) + ' · ' + (pago ? 'pago' : e.pg === 'vencido' ? 'vencido' : (e.status === 'erro' ? 'erro ao emitir' : (e.pg || e.status || 'emitido'))) + '</b>' +
+        (e.status === 'erro' ? '<span>Deu erro em ' + (e.em ? new Date(e.em).toLocaleDateString('pt-BR') : '') + ': nada foi cobrado</span></div></li>' :
+        '<span>' + (e.boleto ? 'Boleto R$ ' + brl(e.boleto) + ' · ' : '') + (e.nf ? 'NF ' + esc(e.nf) : (e.modo === 'boleto' ? 'sem nota' : 'nota sem número')) + (e.em ? ' · emitido em ' + new Date(e.em).toLocaleDateString('pt-BR') : '') + '</span></div></li>'));
     }
     var a = i.anterior;
     p.innerHTML =
       '<div class="fat2-p-cab"><div><h3>' + esc(r.apelido || r.cliente) + '</h3><span class="fat2-sub">' + esc(r.modulo || '') + (r.issRetido ? ' · ISS retido pelo cliente' : '') + '</span></div>' +
         '<button type="button" class="fat2-icone" data-fat2="fechar" aria-label="Fechar painel">×</button></div>' +
-      (em && r.statusPagamento === 'vencido' && !baixaFeita(r) ? '<div class="fat2-aviso"><b>O boleto de ' + esc(nomeMes(c)) + ' venceu.</b> Cobre pelo WhatsApp ou dê baixa se o cliente pagou por fora.</div>' : '') +
-      (!em && a && a.st === 'vencido' ? '<div class="fat2-aviso"><b>' + esc(cap(a.mes || nomeMes(mesAnterior(c)))) + ' está em aberto.</b> ' + (em ? '' : 'Este mês sai normalmente; ') + 'cobre pelo WhatsApp ou dê baixa se pagou por fora.</div>' : '') +
+      (em && r.statusPagamento === 'vencido' && !baixaFeita(r) ? '<div class="fat2-aviso"><b>O boleto de ' + esc(nomeMes(c)) + ' venceu.</b> Cobre pelo WhatsApp ou dê baixa se o cliente pagou por fora.' + blocoPromessa(r, c) + '</div>' : '') +
+      (!em && a && a.st === 'vencido' ? '<div class="fat2-aviso"><b>' + esc(cap(a.mes || nomeMes(mesAnterior(c)))) + ' está em aberto.</b> ' + (em ? '' : 'Este mês sai normalmente; ') + 'cobre pelo WhatsApp ou dê baixa se pagou por fora.' + blocoPromessa(r, mesAnterior(c)) + '</div>' : '') +
       '<section><h4>' + esc(nomeMes(c).charAt(0).toUpperCase() + nomeMes(c).slice(1)) + ' · ' + esc(s.rotulo) + '</h4>' +
         (em ? '' : '<div class="fat2-seg" role="group" aria-label="Forma de cobrança">' + [['ambos', 'Nota + boleto'], ['boleto', 'Só boleto'], ['nota', 'Só nota']].map(function (o) {
           return '<button type="button" aria-pressed="' + (r.modo === o[0]) + '" data-fat2="modo:' + id + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>') +
         '<div class="fat2-p-num"><div><span>Nota</span><b>' + brl(r.valor) + '</b></div><div><span>Boleto</span><b>' + (r.modo === 'nota' ? '—' : brl(boleto(r))) + '</b></div>' +
         (r.modo === 'nota' || em ? '' : '<label>Vence dia<input data-fat2-venc="' + id + '" inputmode="numeric" value="' + esc((function () { try { return global.fFatVencDia(r); } catch (e2) { return ''; } })()) + '"></label>') + '</div>' +
-        (r.erro ? '<p class="fat2-msgerro">' + esc(r.erro) + '</p>' : '') + '</section>' +
+        // 27/11 (usabilidade): o valor do mês só dava para mudar na planilha; agora muda aqui enquanto não foi emitido
+        (em ? '' : '<label class="fat2-valor-mes">Valor deste mês (R$)<input data-fat2-valor="' + id + '" inputmode="decimal" autocomplete="off" value="' + (Number(r.valor) > 0 ? brl(r.valor) : '') + '" placeholder="0,00"></label>' +
+          '<p class="fat2-sub">Vale só para ' + esc(nomeMes(c)) + '. O valor do contrato continua o mesmo.</p>') +
+        (r.erro ? '<div class="fat2-msgerro" role="alert"><b>Não foi emitido.</b> ' + esc(erroClaro(r.erro)) +
+          '<div class="fat2-erro-acoes"><button type="button" class="fat2-btn2" data-fat2="editar:' + id + '">Corrigir dados</button><button type="button" class="fat2-btn" data-fat2="reemitir:' + id + '">Emitir de novo</button></div>' +
+          '<details><summary>Mensagem do Asaas</summary>' + esc(r.erro) + '</details></div>' : '') + '</section>' +
       (hist.length ? '<section><h4>Histórico</h4><ol class="fat2-hist">' + hist.join('') + '</ol></section>' : '') +
       '<section class="fat2-p-acoes"><h4>Ações</h4>' +
         (r.boletoUrl && r.modo !== 'nota' ? '<button type="button" class="fat2-btn" data-fat2="whats:' + id + '">Enviar boleto por WhatsApp</button><a class="fat2-btn2" href="' + esc(r.boletoUrl) + '" target="_blank" rel="noopener">Abrir boleto</a>' : '') +
-        '<button type="button" class="fat2-btn2" data-fat2="baixa:' + id + '">Dar baixa manual (pagou em dinheiro ou Pix)</button>' +
+        '<button type="button" class="fat2-btn2" data-fat2="baixa:' + id + '">Recebi (Pix/dinheiro)</button>' +
         '<button type="button" class="fat2-btn2" data-fat2="recibo:' + id + '">Gerar recibo</button>' +
         '<button type="button" class="fat2-btn2" data-fat2="editar:' + id + '">Editar dados para a nota</button>' +
         (r.paymentId || r.invoiceId ? '<button type="button" class="fat2-btn2 fat2-perigo" data-fat2="cancelar:' + id + '">Cancelar esta cobrança</button>' : '') +
       '</section>' +
       '<p class="fat2-sub">Último mês faturado na planilha: ' + esc(r.ultimoMesFaturado ? String(r.ultimoMesFaturado).slice(0, 7) : '—') + '</p>';
+  }
+
+  // ── Promessa de pagamento (aprovada pelo Diego em 27/11) ────────────────
+  // Fica em notaConfig.promessas['<id>|<AAAA-MM>'] = {data:'AAAA-MM-DD', por, em}. O Início lembra no dia (e depois, se não pagou).
+  function promessas() { var nc = ler('notaConfig', null); if (!nc) return null; nc.promessas = nc.promessas || {}; return nc.promessas; }
+  function dataBR(iso) { return String(iso || '').split('-').reverse().join('/'); }
+  function blocoPromessa(r, mesRef) {
+    var P = promessas() || {}, k = r.id + '|' + mesRef, p = P[k], id = esc(r.id) + ':' + esc(mesRef);
+    if (p && p.data && !editPromessa) return '<div class="fat2-promessa"><span>🤝 Prometeu pagar em <b>' + esc(dataBR(p.data)) + '</b>' + (p.por ? ' · anotado por ' + esc(p.por) : '') + '</span>' +
+      '<button type="button" class="fat2-btn2" data-fat2="promessa-mudar:' + id + '">Mudar</button><button type="button" class="fat2-btn2" data-fat2="promessa-apagar:' + id + '">Apagar</button></div>';
+    var hoje = new Date(), min = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
+    return '<div class="fat2-promessa"><label>Prometeu pagar em<input type="date" id="fat2-prom-data" min="' + min + '" value="' + esc(p && p.data || '') + '"></label>' +
+      '<button type="button" class="fat2-btn" data-fat2="promessa-salvar:' + id + '">Anotar promessa</button></div>';
+  }
+  var editPromessa = false;
+  function salvarPromessa(id, mesRef, apagar) {
+    var P = promessas(); if (!P) return;
+    var r = linhas().filter(function (x) { return x.id === id; })[0], nome = r ? (r.apelido || r.cliente) : id, k = id + '|' + mesRef;
+    if (apagar) {
+      if (!salvarPromessa.ok) { // 27/11 (design): janela do hub no lugar do confirm do navegador
+        return perguntar({ titulo: 'Apagar a promessa?', texto: 'A promessa de pagamento de ' + nome + ' some da lista.', botao: 'Apagar', perigo: true },
+          'Apagar a promessa de pagamento de ' + nome + '?').then(function (ok) { if (ok) { salvarPromessa.ok = true; try { salvarPromessa(id, mesRef, apagar); } finally { salvarPromessa.ok = false; } } });
+      }
+      delete P[k];
+      if (typeof global.mgbAcao === 'function') global.mgbAcao('Apagou a promessa de pagamento de ' + nome);
+    } else {
+      var d = (doc.getElementById('fat2-prom-data') || {}).value || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { (global.mgbAviso || global.alert)('Escolha a data em que o cliente prometeu pagar.'); return; }
+      var u = null; try { u = global.MGBAcesso && global.MGBAcesso.usuario && global.MGBAcesso.usuario(); } catch (e) {}
+      P[k] = { data: d, cliente: nome, por: (u && u.nome) || '', em: new Date().toISOString() };
+      if (typeof global.mgbAcao === 'function') global.mgbAcao('Promessa de pagamento de ' + nome + ' para ' + dataBR(d));
+    }
+    editPromessa = false;
+    try { global.scheduleSave(); } catch (e) {}
+    desenharPainel();
+  }
+
+  // Erro do Asaas em português simples (a mensagem original fica em "Mensagem do Asaas")
+  function erroClaro(m) {
+    m = String(m || '');
+    if (/cpf|cnpj/i.test(m)) return 'O CNPJ ou CPF do cliente está errado. Corrija em "Corrigir dados" e emita de novo.';
+    if (/e-?mail/i.test(m)) return 'O e-mail do cliente está errado. Corrija em "Corrigir dados" e emita de novo.';
+    if (/cep|endere|logradouro|bairro|munic/i.test(m)) return 'O endereço do cliente está incompleto. Corrija em "Corrigir dados" e emita de novo.';
+    if (/servi[cç]o|c[oó]digo/i.test(m)) return 'O código de serviço da nota está faltando. Fale com o Eder antes de emitir de novo.';
+    if (/failed to fetch|network|conex/i.test(m)) return 'Sem conexão com o Asaas. Confira a internet e emita de novo.';
+    return 'O Asaas recusou a cobrança. Confira os dados do cliente e emita de novo.';
+  }
+  function reemitir(id) {
+    var r = linhas().filter(function (x) { return x.id === id; })[0];
+    if (!r || typeof global.fFatEmitirUma !== 'function') return;
+    perguntar({ titulo: 'Emitir de novo?', texto: 'A cobrança volta para o Asaas com os dados corrigidos.', linhas: [['Cliente', r.apelido || r.cliente], ['Valor', 'R$ ' + brl(r.valor), 1]], botao: 'Emitir de novo' },
+      'Emitir de novo a cobrança de ' + (r.apelido || r.cliente) + ' (R$ ' + brl(r.valor) + ')?').then(function (ok) { if (ok) reemitirJa(r); });
+  }
+  // janela do hub (dialogo.js) quando existir; senão, o confirm do navegador
+  function perguntar(o, texto) { return typeof global.mgbConfirmar === 'function' ? global.mgbConfirmar(o) : Promise.resolve(global.confirm(texto)); }
+  function reemitirJa(r) {
+    if (typeof global.mgbAcao === 'function') global.mgbAcao('Emitiu de novo a cobrança de ' + (r.apelido || r.cliente));
+    Promise.resolve(global.fFatEmitirUma(r)).then(function (st) {
+      if (st === 'aguardando-nota' && typeof global.fFatAguardarAutorizacao === 'function') global.fFatAguardarAutorizacao(r.id);
+      desenharLista();
+    });
   }
 
   // ── Eventos ──────────────────────────────────────────────────────────────
@@ -459,7 +527,7 @@
       else if (partes[0] === 'vista') { vista = id; desenharLista(); }
       else if (acao === 'desmarcar') global.fFatLimparSelecao();
       else if (acao === 'emitir') { vista = null; global.fFatEmitirSelecionados(); }
-      else if (partes[0] === 'abrir') { aberto = id; desenharLista(); desenharPainel(); }
+      else if (partes[0] === 'abrir') { aberto = id; editPromessa = false; desenharLista(); desenharPainel(); }
       else if (acao === 'fechar') { aberto = null; var p = doc.getElementById('fat2-painel'); if (p) p.remove(); desenharLista(); }
       else if (partes[0] === 'modo') global.fFatModo(id, partes[2]);
       else if (partes[0] === 'whats') global.fFatEnviarWhats(id);
@@ -467,6 +535,10 @@
       else if (partes[0] === 'recibo') global.fFatRecibo(id);
       else if (partes[0] === 'editar') global.fFatEditar(id);
       else if (partes[0] === 'cancelar') global.fFatCancelar(id);
+      else if (partes[0] === 'reemitir') reemitir(id);
+      else if (partes[0] === 'promessa-salvar') salvarPromessa(id, partes[2]);
+      else if (partes[0] === 'promessa-apagar') salvarPromessa(id, partes[2], true);
+      else if (partes[0] === 'promessa-mudar') { editPromessa = true; desenharPainel(); }
     } catch (e) { console.error('faturamento:', acao, e); }
   }
 
@@ -506,7 +578,7 @@
       '.fat2-etapas b.fat2-verde{color:#15803D}.fat2-etapas span.fat2-laranja{color:#8A4B08;font-weight:600}' +
       '.fat2-receb{display:flex;flex-direction:column;gap:12px}.fat2-receb .fat2-progresso{height:10px}.fat2-receb-t{display:flex;justify-content:space-between;align-items:baseline}.fat2-receb-t b{font-size:17px}' +
       '.fat2-receb-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}.fat2-receb-n div{background:#F6F4FA;border-radius:10px;padding:10px 4px;display:flex;flex-direction:column}' +
-      '.fat2-receb-n b{font-size:20px}.fat2-receb-n span{font-size:12px;color:#5D5868}.fat2-receb-n .fat2-ruim{background:#FDECEA}.fat2-receb-n .fat2-ruim b{color:#B42318}.fat2-receb-n .fat2-ruim span{color:#7A1A12}' +
+      '.fat2-receb-n b{font-size:20px}.fat2-receb-n span{font-size:13px;color:#5D5868}.fat2-receb-n .fat2-ruim{background:#FDECEA}.fat2-receb-n .fat2-ruim b{color:#B42318}.fat2-receb-n .fat2-ruim span{color:#7A1A12}' +
       '@media (max-width:700px){.fat2-so-cel{display:flex!important}.fat2-so-pc,#ferr-fat .fat2-etapas,#ferr-fat .fat2-vistas{display:none!important}' +
         '.fat2-acoes [data-fat2=carregar],#fat2-amb{display:none}.fat2-mes{width:100%;justify-content:space-between}.fat2-mes>div{text-align:center}' +
         '.fat2-bloco{padding:16px}.fat2-bloco h3{font-size:18px}.fat2-trava{gap:10px}.fat2-trava-txt{flex-basis:calc(100% - 30px)}.fat2-trava-txt b{font-size:15px}.fat2-trava-acoes{width:100%}.fat2-trava-acoes>*{flex:1}' +
@@ -533,13 +605,13 @@
       '.fat2-aba.fat2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}.fat2-busca{margin-left:auto}.fat2-busca input{min-height:40px;width:220px;border:1px solid #CFC7E6;border-radius:999px;padding:0 16px;font:14px "DM Sans",system-ui,sans-serif}' +
       '.fat2-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}' +
       '.fat2-tabela{background:#fff;border:1px solid #E4DFF0;border-radius:16px;overflow-x:auto}.fat2-tabela table{width:100%;min-width:880px;border-collapse:collapse;font-size:14px}' +
-      '.fat2-tabela th{text-align:left;padding:12px 8px;color:#5D5868;font-size:12px;text-transform:uppercase;letter-spacing:.05em;position:sticky;top:0;background:#fff;z-index:1}' +
+      '.fat2-tabela th{text-align:left;padding:12px 8px;color:#5D5868;font-size:13px;text-transform:uppercase;letter-spacing:.05em;position:sticky;top:0;background:#fff;z-index:1}' +
       '.fat2-tabela td{padding:11px 8px;border-top:1px solid #EFEBF7;vertical-align:middle}.fat2-tabela td:first-child,.fat2-tabela th:first-child{padding-left:16px;width:36px}' +
       '.fat2-tabela tr[data-fat2-linha]{cursor:pointer}.fat2-tabela tr[data-fat2-linha]:hover td{background:#FBFAFE}.fat2-tabela tr.fat2-sel td{background:#F7F5FD}.fat2-tabela tr.fat2-aberta td{background:#ECE8FA}' +
       '.fat2-tabela input[type=checkbox]{width:18px;height:18px;accent-color:#4E38B2}.fat2-num{text-align:right}.fat2-mono{font-family:"DM Mono",ui-monospace,monospace}' +
       '.fat2-modo{min-height:36px;border:1px solid #CFC7E6;border-radius:8px;padding:0 8px;font:14px "DM Sans",system-ui,sans-serif;background:#fff;color:#241A38}' +
       '.fat2-valor{width:100px;height:36px;border:1px solid #CFC7E6;border-radius:8px;padding:0 8px;text-align:right;font:14px "DM Mono",ui-monospace,monospace}.fat2-falta{border-color:#E0A458;background:#FDF2E3}' +
-      '.fat2-sit{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fat2-chip{display:inline-block;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}' +
+      '.fat2-sit{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fat2-chip{display:inline-block;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}' +
       '.fat2-acao{color:#4E38B2;background:#ECE8FA}.fat2-ok{color:#15803D;background:#E8F6EE}.fat2-atencao{color:#8A4B08;background:#FDF2E3}.fat2-erro{color:#B42318;background:#FDECEA}' +
       '.fat2-mais{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#5D5868;font-size:22px;cursor:pointer}.fat2-mais:hover{background:#ECE8FA}' +
       '.fat2-vazio{padding:18px;color:#5D5868;font-size:15px}' +
@@ -554,7 +626,11 @@
       '.fat2-p-num b{font:600 16px "DM Mono",ui-monospace,monospace;color:#241A38}.fat2-p-num input{height:32px;border:1px solid #CFC7E6;border-radius:8px;padding:0 8px;font:15px "DM Mono",ui-monospace,monospace;width:100%;box-sizing:border-box}' +
       '.fat2-hist{list-style:none;margin:0;padding:0}.fat2-hist li{display:flex;gap:12px;padding:10px 0;border-top:1px solid #EFEBF7}.fat2-hist div{display:flex;flex-direction:column;gap:2px}.fat2-hist span{font-size:13.5px;color:#5D5868}' +
       '.fat2-ponto{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none}.fat2-p-acoes{display:flex;flex-direction:column;gap:8px}.fat2-p-acoes .fat2-btn,.fat2-p-acoes .fat2-btn2{justify-content:flex-start;text-align:left;padding-top:8px;padding-bottom:8px}' +
-      '.fat2-msgerro{margin:10px 0 0;color:#B42318;font-size:14px}' +
+      '.fat2-msgerro{margin:12px 0 0;color:#7A1A12;background:#FDECEA;border:1px solid #F5C2BC;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.45}' +
+      '.fat2-msgerro b{color:#B42318}.fat2-erro-acoes{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}.fat2-msgerro details{font-size:12.5px;color:#5D5868}.fat2-msgerro summary{cursor:pointer}' +
+      '.fat2-promessa{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed rgba(122,62,0,.25)}.fat2-promessa>span{flex:1 1 200px;font-size:14px}' +
+      '.fat2-promessa label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}.fat2-promessa input{height:40px;border:1px solid #CFC7E6;border-radius:8px;padding:0 10px;font:15px "DM Sans",system-ui,sans-serif}' +
+      '.fat2-valor-mes{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px;color:#5D5868}.fat2-valor-mes input{height:44px;border:1px solid #CFC7E6;border-radius:10px;padding:0 12px;font:16px "DM Mono",ui-monospace,monospace;color:#241A38;max-width:220px}' +
       '.fat2-btn:focus-visible,.fat2-btn2:focus-visible,.fat2-aba:focus-visible,.fat2-icone:focus-visible,.fat2-mais:focus-visible{outline:3px solid #6C55DB;outline-offset:2px}' +
       '@media (max-width:700px){.fat2-etapas{grid-template-columns:repeat(2,minmax(0,1fr))}.fat2-busca{margin-left:0;width:100%}.fat2-busca input{width:100%}.fat2-mes h2{font-size:23px}}';
     doc.head.appendChild(s);
@@ -607,6 +683,12 @@
     if (host) { host.addEventListener('change', mudou); host.addEventListener('click', clique); }
   }
 
-  global.MGBFaturamento = Object.assign({ desenhar: desenharLista }, regras);
+  // Abre o Faturamento num filtro (ex.: "Cobrar atrasados" → vencidos), esperando a lista nova aparecer
+  function abrirFiltro(f, comp, n) {
+    if (n == null) { try { global.fatAbrirFaturamento(comp); } catch (e) {} n = 25; }
+    if (doc.getElementById('fat2-abas')) { filtro = f; desenharLista(); return; }
+    if (n > 0) setTimeout(function () { abrirFiltro(f, comp, n - 1); }, 200);
+  }
+  global.MGBFaturamento = Object.assign({ desenhar: desenharLista, abrirFiltro: abrirFiltro }, regras);
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ligar); else ligar();
 })(typeof window !== 'undefined' ? window : globalThis);
