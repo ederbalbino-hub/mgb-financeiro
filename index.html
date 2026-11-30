@@ -13527,13 +13527,35 @@ function buildLeads(){
   }
   const board=g('leads-board');
   if(board){
+    // Regra da virada do mês (Eder, 30/11): fechado de mês anterior JÁ CADASTRADO sai do kanban;
+    // fica só o fechado do mês corrente e o antigo que ainda espera o cadastro/contrato do cliente.
+    // Os outros estágios não mudam. O lead não é apagado: filtro "Estágio: Fechado" mostra todos.
+    const _mesAtual=leadHoje().slice(0,7);
+    const _estFiltro=g('leads-f-estagio')?g('leads-f-estagio').value:'';
+    const leadQuandoFechou=l=>{
+      if(l.fechadoEm) return l.fechadoEm;
+      const h=(l.historico||[]).filter(x=>/→ Fechado$/.test(x.texto||'')).pop();
+      if(h&&h.data){ const m=h.data.match(/(\d{2})\/(\d{2})\/(\d{4})/); if(m) return `${m[3]}-${m[2]}-${m[1]}`; }
+      return l.criado||'';
+    };
+    const leadCadastroPendente=l=>{
+      const m=leadModPor(l.produto);
+      if(m&&m.extra) return false;          // Rádio Mercadão etc: cadastro manual, sem vínculo pra checar
+      return !l.itemCriado;                 // módulo: contrato/unidade ainda não gerado
+    };
     board.innerHTML=LEAD_STAGES.map(st=>{
-      const cards=filtrados.filter(l=>l.estagio===st.id);
+      let cards=filtrados.filter(l=>l.estagio===st.id);
+      let ocultos=0;
+      if(st.id==='fechado' && _estFiltro!=='fechado'){
+        const vis=cards.filter(l=>{ const q=leadQuandoFechou(l); return !q || q.slice(0,7)===_mesAtual || leadCadastroPendente(l); });
+        ocultos=cards.length-vis.length; cards=vis;
+      }
       const soma=cards.reduce((a,l)=>a+(l.valor||0),0);
       return `<div class="lead-col" data-stage="${st.id}" ondragover="leadColDragOver(event)" ondragleave="leadColDragLeave(event)" ondrop="leadColDrop(event,'${st.id}')">
         <div class="lead-col-hdr"><span class="lead-col-dot" style="background:${st.color}"></span>${st.label}<span class="lead-col-count">${cards.length}</span></div>
         ${soma?`<div style="font-size:11px;font-weight:700;color:var(--green);margin:-6px 4px 10px" title="${f(soma)}/mês somando os leads desta coluna">${fk(soma)}/mês</div>`:''}
         ${cards.map(l=>leadCardHtml(l)).join('')}
+        ${ocultos?`<div style="font-size:10px;color:var(--hint);margin:4px;cursor:pointer" title="Fechados de meses anteriores já cadastrados saem do quadro na virada do mês" onclick="g('leads-f-estagio').value='fechado';buildLeads()">＋ ${ocultos} de meses anteriores — clique pra ver</div>`:''}
       </div>`;
     }).join('');
   }
@@ -13583,8 +13605,10 @@ function leadChangeStage(id,novoEstagio){
   const agora=new Date(); if(!l.historico) l.historico=[];
   l.historico.push({data:agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:'Estágio: '+leadStage(antigo).label+' → '+leadStage(novoEstagio).label});
   if(novoEstagio==='fechado' && antigo!=='fechado'){
+    l.fechadoEm=leadHoje();   // base da regra "sai do kanban na virada do mês"
     leadFecharRegistrarCliente(l);
   }
+  if(antigo==='fechado' && novoEstagio!=='fechado') delete l.fechadoEm;
   if((novoEstagio==='fechado'||novoEstagio==='perdido') && l.calEventId){
     leadDeleteCalendarEvent(l).then(buildLeads); // não precisa mais do lembrete
   }
@@ -13995,7 +14019,14 @@ function saveLeadModal(){
   const estagio=_leadEstagioSel||'novo';
   if(curLeadId!=null){
     l=leads.find(x=>x.id===curLeadId);
-    if(l){ l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); }
+    if(l){
+      // Observação mudou → vira registro no Histórico (pedido do Eder 30/11: "não apareceu o meu registro")
+      if(obs!==(l.obs||'').trim()){
+        if(!l.historico) l.historico=[];
+        const ag=new Date();
+        l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:obs?'📝 '+obs:'📝 Observações apagadas'});
+      }
+      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); }
   } else {
     l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};
     if(condo) l.condo=condo;
