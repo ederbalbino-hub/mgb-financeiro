@@ -8535,10 +8535,12 @@ async function fFatEmitirSelecionados(){
   const _totBol=selecionados.filter(r=>r.modo!=='nota').reduce((a,r)=>a+fFatBoleto(r),0);
   // 27/11 (design): resumo numa janela do hub (dialogo.js); sem ela, cai no confirm antigo
   const _ok=typeof mgbConfirmar==='function'
-    ? await mgbConfirmar({titulo:'Emitir '+selecionados.length+(selecionados.length===1?' cobrança':' cobranças')+(ambiente==='producao'?' de verdade?':' de teste?'),
+    ? await mgbConfirmar({titulo:(ambiente==='producao'?'Passo 1 de 2 · ':'')+'Emitir '+selecionados.length+(selecionados.length===1?' cobrança':' cobranças')+(ambiente==='producao'?' de verdade?':' de teste?'),
         texto:ambiente==='producao'?'Vai para o Asaas em PRODUÇÃO: os clientes recebem nota e boleto.':'Ambiente de teste (sandbox): nada chega aos clientes.',
         linhas:[['Nota + boleto',nAmbos],['Só nota (sem boleto)',nNota],['Só boleto (sem nota)',nBol]].filter(x=>x[1]).concat(Object.keys(_vc).map(v=>['Vence '+v,_vc[v].join(', ')]),[['Total em boletos',f(_totBol),1]]),
-        nota:'O total é líquido do ISS retido (só nos que têm nota).',botao:ambiente==='producao'?'Emitir agora':'Emitir teste',focoCancelar:ambiente==='producao'})
+        nota:'O total é líquido do ISS retido (só nos que têm nota).',botao:ambiente==='producao'?'Continuar':'Emitir teste'})
+      && (ambiente!=='producao' || await mgbConfirmar({titulo:'Passo 2 de 2 · Confirmar a emissão',texto:'Depois de emitir, as notas vão para a prefeitura e os boletos para os clientes. Não dá para desfazer por aqui.',
+        linhas:[['Cobranças',selecionados.length],['Total em boletos',f(_totBol),1]],botao:'Sim, emitir agora',focoCancelar:true}))
     : confirm('Emitir em '+(ambiente==='producao'?'PRODUÇÃO (de verdade)':'sandbox (teste)')+' as cobranças de '+selecionados.length+(selecionados.length===1?' cliente':' clientes')+':\n• '+nAmbos+' nota + boleto\n• '+nNota+' só nota (sem boleto)\n• '+nBol+' só boleto (sem nota)\n\nVencimentos:\n'+_vtxt+'\n\nTotal em boletos: '+f(_totBol)+' (líquido do ISS retido, só nos que têm nota)\n\nConfirma?');
   if(!_ok) return;
   const btn=document.getElementById('f-fat-btn-emitir'); const st=document.getElementById('f-fat-status');
@@ -16679,7 +16681,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="dialogo.js?v=20261127za"></script>
 <script src="novo.js?v=20261130aud"></script>
 <script src="acesso.js?v=20261130aud"></script>
-<script src="inicio.js?v=20261127q2"></script>
+<script src="inicio.js?v=20261130a"></script>
 <script src="faturamento.js?v=20261130aud"></script>
 <script src="financeiro.js?v=20261130aud"></script>
 <script src="funil.js?v=20261130b"></script>

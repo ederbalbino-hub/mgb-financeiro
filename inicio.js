@@ -116,10 +116,13 @@
   if (!doc) return;
 
   // ── Montagem ─────────────────────────────────────────────────────────────
-  function item(cor, titulo, detalhe, botao, acao, primario) {
+  // 30/11 (Eder, referência do TikTok): cada pendência traz as ações na própria linha
+  function item(cor, titulo, detalhe, botao, acao, primario, extras) {
+    var bts = (botao ? '<button type="button" class="' + (primario ? 'ini-btn' : 'ini-btn ini-btn2') + '" data-ini="' + acao + '">' + botao + '</button>' : '') +
+      (extras || []).map(function (x) { return '<button type="button" class="ini-btn ini-btn2" data-ini="' + x[1] + '">' + x[0] + '</button>'; }).join('');
     return '<div class="ini-item"><span class="ini-ponto" style="background:' + cor + '"></span>' +
       '<div class="ini-txt"><b>' + titulo + '</b>' + (detalhe ? '<span>' + detalhe + '</span>' : '') + '</div>' +
-      (botao ? '<button type="button" class="' + (primario ? 'ini-btn' : 'ini-btn ini-btn2') + '" data-ini="' + acao + '">' + botao + '</button>' : '') + '</div>';
+      (bts ? '<div class="ini-acoes">' + bts + '</div>' : '') + '</div>';
   }
 
   function montar() {
@@ -153,7 +156,7 @@
     // Precisa de você hoje
     var itens = [];
     if (fat.vencidos) itens.push(item('#B42318', plural(fat.vencidos, 'boleto de ' + nomeMes + ' vencido', 'boletos de ' + nomeMes + ' vencidos'),
-      'Cobrar ou dar baixa se o cliente pagou por fora · ' + esc(fat.vencidosNomes.slice(0, 4).join(', ')) + (fat.vencidosNomes.length > 4 ? '…' : ''), 'Cobrar', 'atrasados', true));
+      'Cobrar ou dar baixa se o cliente pagou por fora · ' + esc(fat.vencidosNomes.slice(0, 4).join(', ')) + (fat.vencidosNomes.length > 4 ? '…' : ''), 'Cobrar', 'atrasados', true, [['Caiu um Pix', 'ir:pix']]));
     if (fat.erros.length) itens.push(item('#B42318', plural(fat.erros.length, 'cobrança de ' + nomeMes + ' deu erro', 'cobranças de ' + nomeMes + ' deram erro'),
       esc(fat.erros.slice(0, 4).join(', ')) + (fat.erros.length > 4 ? '…' : '') + ' · não foi cobrado; corrija os dados e emita de novo', 'Ver', 'fat', !fat.vencidos));
     var hISO = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
@@ -162,16 +165,16 @@
       var promAtr = prom.filter(function (p) { return p.atrasada; }).length;
       itens.push(item(promAtr ? '#B42318' : '#B45309', plural(prom.length, 'promessa de pagamento para conferir', 'promessas de pagamento para conferir'),
         esc(prom.slice(0, 4).map(function (p) { return p.cliente + ' (' + (p.atrasada ? 'prometeu ' + p.data.slice(8, 10) + '/' + p.data.slice(5, 7) : 'hoje') + ')'; }).join(', ')) + (prom.length > 4 ? '…' : '') +
-        ' · veja se o dinheiro caiu e dê baixa, ou cobre de novo', 'Ver boletos', 'fat:' + prom[0].comp));
+        ' · veja se o dinheiro caiu e dê baixa, ou cobre de novo', 'Ver boletos', 'fat:' + prom[0].comp, false, [['Caiu um Pix', 'ir:pix']]));
     }
     var antes = vencidosAnteriores(emissoes, comp, 3);
     if (antes.length) itens.push(item('#B42318', plural(antes.length, 'boleto vencido de mês anterior', 'boletos vencidos de meses anteriores'),
       esc(antes.slice(0, 4).map(function (v) { return v.cliente + ' (' + MESES[+v.comp.slice(5) - 1] + ')'; }).join(', ')) + (antes.length > 4 ? '…' : '') + ' · ainda sem pagamento no Asaas',
-      'Cobrar', 'fatv:' + antes[0].comp, !fat.vencidos));
+      'Cobrar', 'fatv:' + antes[0].comp, !fat.vencidos, [['Caiu um Pix', 'ir:pix']]));
     var assin = aguardandoAssinatura(ler('clientesInfo', {}), hoje);
     if (assin.length) itens.push(item('#B45309', plural(assin.length, 'contrato aguardando assinatura', 'contratos aguardando assinatura'),
       esc(assin.slice(0, 4).map(function (a) { return a.nome + (a.tipo === 'aditivo' ? ' (aditivo)' : '') + (a.dias != null ? ' · ' + (a.dias === 1 ? '1 dia' : a.dias + ' dias') : ''); }).join(', ')) + (assin.length > 4 ? '…' : '') +
-      ' · o hub confere sozinho de tempos em tempos', 'Ver lista', 'assinlista'));
+      ' · o hub confere sozinho de tempos em tempos', 'Ver lista', 'assinlista', false, [['Conferir agora', 'assin']]));
     var contas = []; try { contas = global.MGBFinanceiro && global.MGBFinanceiro.contasAvisar ? global.MGBFinanceiro.contasAvisar(hoje) : []; } catch (e) { contas = []; }
     var contasVenc = contas.filter(function (c) { return c.venc.dias <= 0; });
     if (contas.length) itens.push(item(contasVenc.length ? '#B42318' : '#B45309',
@@ -192,71 +195,65 @@
     if (retornos) itens.push(item('#4E38B2', plural(retornos, 'retorno do funil para hoje ou atrasado', 'retornos do funil para hoje ou atrasados'), 'Contatos com retorno marcado até hoje', 'Abrir funil', 'funil', !fat.vencidos));
 
     var h = '';
+    var podeDesp = !!(global.MGBLancar && global.MGBLancar.despesa);
     h += '<header class="ini-topo"><div><span class="ini-data">' + esc(hoje.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span>' +
-      '<h1>' + saudacao(hoje.getHours()) + (u.nome ? ', ' + esc(u.nome) : '') + '</h1></div>' +
-      '<button type="button" class="ini-btn ini-btn2" data-ini="valores">' + (ver ? 'Ocultar valores' : 'Mostrar valores') + '</button></header>';
+      '<h1>' + saudacao(hoje.getHours()) + (u.nome ? ', ' + esc(u.nome) : '') + '</h1></div><div class="ini-topo-bt">' +
+      (eder ? '<button type="button" class="ini-btn" data-ini="lead">+ Novo lead</button>' : '<button type="button" class="ini-btn" data-ini="novo">+ Novo cliente</button>') +
+      (podeDesp ? '<button type="button" class="ini-btn ini-btn2" data-ini="despesa">+ Despesa</button><button type="button" class="ini-btn ini-btn2" data-ini="receita">+ Receita</button>' : '') +
+      '<button type="button" class="ini-btn ini-btn2" data-ini="valores">' + (ver ? 'Ocultar valores' : 'Mostrar valores') + '</button></div></header>';
 
-    // Acesso rápido (pedido do Eder, 23/11): um cartão por área que o perfil vê, como atalho.
+    // Resumo de tudo (cartões pequenos; só os números principais grandes)
+    var v = function (x) { return ver ? esc(reais(x)) : 'R$ ••••'; };
+    var cards = [];
+    var barra = fat.total
+      ? '<div class="ini-barra" role="img" aria-label="' + fat.pagos + ' pagos, ' + fat.pendentes + ' pendentes, ' + fat.vencidos + ' vencidos, ' + fat.semStatus + ' sem status">' +
+        '<span style="flex:' + fat.pagos + ';background:#15803D"></span><span style="flex:' + fat.pendentes + ';background:#E0A458"></span>' +
+        '<span style="flex:' + fat.vencidos + ';background:#B42318"></span><span style="flex:' + fat.semStatus + ';background:#CFC7E6"></span></div>' +
+        '<small>' + fat.pagos + ' pagos · ' + fat.pendentes + ' abertos · ' + fat.vencidos + ' vencidos</small>'
+      : '<small>nada emitido ainda</small>';
+    cards.push('<button type="button" class="ini-mini" data-ini="fat"><span>Faturamento de ' + nomeMes + '</span><b>' + (ver ? esc(reais(fat.valor)) : 'R$ ••••') + '</b>' + barra + '</button>');
+    cards.push('<button type="button" class="ini-mini ini-escuro" data-ini="fatprox"><span>Próximo faturamento</span><b>' + prox.data.getDate() + ' de ' + MESES[prox.data.getMonth()] + '</b><small>' +
+      (prox.dias === 0 ? 'é hoje' : prox.dias === 1 ? 'amanhã' : 'daqui a ' + prox.dias + ' dias') + ' · preparar</small></button>');
+    if (eder) {
+      var a = hoje.getFullYear(), m = hoje.getMonth(), rec = 0, desp = 0, pes = null;
+      try { rec = global.finGetRec(a, m) || 0; desp = global.finGetDesp(a, m) || 0; } catch (e) {}
+      try { pes = (global.pessoalRecMes(a, m) || 0) - (global.pessoalDespMes(a, m) || 0); } catch (e) { pes = null; }
+      cards.push('<button type="button" class="ini-mini" data-ini="ir:fin"><span>Receita · ' + nomeMes + '</span><b>' + v(rec) + '</b><small>até agora</small></button>');
+      cards.push('<button type="button" class="ini-mini" data-ini="ir:contas"><span>Despesa · ' + nomeMes + '</span><b>' + v(desp) + '</b><small>até agora</small></button>');
+      cards.push('<button type="button" class="ini-mini" data-ini="ir:fin"><span>Lucro · ' + nomeMes + '</span><b' + (ver && rec - desp < 0 ? ' class="ini-neg"' : '') + '>' + v(rec - desp) + '</b><small>receita − despesa</small></button>');
+      if (pes !== null) cards.push('<button type="button" class="ini-mini" data-ini="ir:caixa"><span>Saldo pessoal (só você)</span><b>' + v(pes) + '</b><small>Plano de Caixa</small></button>');
+    } else {
+      cards.push('<button type="button" class="ini-mini" data-ini="atrasados"><span>Boletos vencidos</span><b' + (fat.vencidos ? ' class="ini-neg"' : '') + '>' + fat.vencidos + '</b><small>de ' + nomeMes + '</small></button>');
+      cards.push('<button type="button" class="ini-mini" data-ini="ir:contas"><span>Contas da semana</span><b>' + contas.length + '</b><small>' + (contasVenc.length ? contasVenc.length + ' vencida(s)' : 'em dia') + '</small></button>');
+    }
+    h += '<section class="ini-resumo" aria-label="Resumo">' + cards.join('') + '</section>';
+    if (eder) {
+      var est = [['Novo', funil.novo, '#8C7BD6'], ['Contatado', funil.contatado, '#6C55DB'], ['Negociando', funil.negociando, '#4E38B2'], ['Fechado', funil.fechado, '#15803D'], ['Perdido', funil.perdido, '#CFC7E6']];
+      h += '<button type="button" class="ini-funil-faixa" data-ini="funil"><span class="ini-funil-t">Funil de vendas</span>' +
+        est.map(function (e) { return '<span class="ini-funil-e"><i style="background:' + e[2] + '"></i>' + e[0] + ' <b>' + e[1] + '</b></span>'; }).join('') + '<span class="ini-funil-ir">Abrir ›</span></button>';
+    }
+
+    // Esperando por você
+    h += '<section class="ini-card" aria-labelledby="ini-pend"><div class="ini-cab"><h2 id="ini-pend">Esperando por você</h2><span>' +
+      (itens.length ? plural(itens.length, 'assunto', 'assuntos') : 'tudo em dia') + '</span></div>' +
+      (itens.length ? itens.join('') : '<p class="ini-vazio">Nada pendente agora.</p>') +
+      (eder && funil.semCadastro ? '<p class="ini-nota">' + (funil.semCadastro === funil.fechado ? (funil.fechado === 1 ? 'O cliente fechado ainda espera' : 'Os ' + funil.fechado + ' clientes fechados ainda esperam') : funil.semCadastro + ' dos ' + funil.fechado + ' clientes fechados ainda ' + (funil.semCadastro === 1 ? 'espera' : 'esperam')) + ' a Karen cadastrar.</p>' : '') +
+      '<div id="ini-renov"></div><div id="ini-outros"></div></section>';
+
+    // Acesso rápido (compacto: ícone e nome)
     var atalhos = ATALHOS.filter(function (a) { var n = doc.getElementById(a.nav); return n && !n.hasAttribute('data-mgb-bloq'); });
     if (atalhos.length) {
       h += '<section aria-labelledby="ini-rapido"><h2 class="ini-h2" id="ini-rapido">Acesso rápido</h2><div class="ini-rapido">' +
         atalhos.map(function (a) {
           var n = doc.getElementById(a.nav), ico = n && n.querySelector('svg') ? n.querySelector('svg').outerHTML : '';
-          return '<button type="button" data-ini="ir:' + a.id + '"><span class="ini-rapido-ico" aria-hidden="true">' + ico + '</span><b>' + a.nome + '</b><span>' + a.desc + '</span></button>';
+          return '<button type="button" data-ini="ir:' + a.id + '" title="' + esc(a.desc) + '"><span class="ini-rapido-ico" aria-hidden="true">' + ico + '</span><b>' + a.nome + '</b></button>';
         }).join('') + '</div></section>';
     }
 
-    h += '<section class="ini-card" aria-labelledby="ini-pend"><div class="ini-cab"><h2 id="ini-pend">Precisa de você hoje</h2><span>' +
-      (itens.length ? plural(itens.length, 'assunto', 'assuntos') : 'tudo em dia') + '</span></div>' +
-      (itens.length ? itens.join('') : '<p class="ini-vazio">Nada pendente agora.</p>') +
-      '<div id="ini-renov"></div><div id="ini-outros"></div></section>';
-
-    // Faturamento + próximo faturamento
-    var barra = fat.total
-      ? '<div class="ini-barra" role="img" aria-label="' + fat.pagos + ' pagos, ' + fat.pendentes + ' pendentes, ' + fat.vencidos + ' vencidos, ' + fat.semStatus + ' sem status">' +
-        '<span style="flex:' + fat.pagos + ';background:#15803D"></span><span style="flex:' + fat.pendentes + ';background:#E0A458"></span>' +
-        '<span style="flex:' + fat.vencidos + ';background:#B42318"></span><span style="flex:' + fat.semStatus + ';background:#CFC7E6"></span></div>' +
-        '<div class="ini-legenda"><span><i style="background:#15803D"></i>' + fat.pagos + ' pagos</span><span><i style="background:#E0A458"></i>' + fat.pendentes + ' pendentes</span>' +
-        '<span><i style="background:#B42318"></i>' + fat.vencidos + ' vencidos</span><span><i style="background:#CFC7E6"></i>' + fat.semStatus + ' sem status</span></div>'
-      : '<p class="ini-vazio">Nada emitido em ' + nomeMes + ' ainda.</p>';
-    h += '<section class="ini-duas">' +
-      '<div class="ini-card"><div class="ini-cab"><h2>Faturamento de ' + nomeMes + '</h2><span>' + plural(fat.total, 'cobrança', 'cobranças') + '</span></div>' +
-      '<div class="ini-valor">' + (ver ? esc(reais(fat.valor)) : 'R$ ••••••') + '</div><span class="ini-sub">Total emitido' + (ver ? '' : ' · toque em Mostrar valores') + '</span>' + barra + '</div>' +
-      '<div class="ini-card ini-escuro"><span class="ini-sub">Próximo faturamento</span><div class="ini-valor">' + prox.data.getDate() + ' de ' + MESES[prox.data.getMonth()] + '</div>' +
-      '<span class="ini-sub">' + (prox.dias === 0 ? 'é hoje' : prox.dias === 1 ? 'amanhã' : 'daqui a ' + prox.dias + ' dias') + '</span>' +
-      '<button type="button" class="ini-btn ini-btn-claro" data-ini="fatprox">Preparar faturamento</button></div></section>';
-
-    // Funil (Eder)
-    if (eder) {
-      var est = [['Novo', funil.novo, '#8C7BD6'], ['Contatado', funil.contatado, '#6C55DB'], ['Negociando', funil.negociando, '#4E38B2'], ['Fechado', funil.fechado, '#15803D'], ['Perdido', funil.perdido, '#CFC7E6']];
-      h += '<section class="ini-card"><div class="ini-cab"><h2>Funil de vendas</h2><button type="button" class="ini-link" data-ini="funil">Abrir o funil</button></div>' +
-        '<div class="ini-funil">' + est.map(function (e) { return '<div><span>' + e[0] + '</span><b>' + e[1] + '</b><i style="background:' + e[2] + '"></i></div>'; }).join('') + '</div>' +
-        (funil.semCadastro ? '<p class="ini-nota">' + (funil.semCadastro === funil.fechado ? (funil.fechado === 1 ? 'O cliente fechado ainda espera' : 'Os ' + funil.fechado + ' clientes fechados ainda esperam') : funil.semCadastro + ' dos ' + funil.fechado + ' clientes fechados ainda ' + (funil.semCadastro === 1 ? 'espera' : 'esperam')) + ' a Karen cadastrar. Ao marcar um lead como Fechado, a Karen e você recebem e-mail com os dados de contato.</p>' : '') +
-        '</section>';
-
-      var a = hoje.getFullYear(), m = hoje.getMonth(), rec = 0, desp = 0, pes = null;
-      try { rec = global.finGetRec(a, m) || 0; desp = global.finGetDesp(a, m) || 0; } catch (e) {}
-      try { pes = (global.pessoalRecMes(a, m) || 0) - (global.pessoalDespMes(a, m) || 0); } catch (e) { pes = null; }
-      var v = function (x) { return ver ? esc(reais(x)) : 'R$ ••••'; };
-      h += '<section><h2 class="ini-h2">' + nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1) + ' até agora</h2><div class="ini-numeros">' +
-        '<div class="ini-card"><span class="ini-sub">Receita</span><b>' + v(rec) + '</b></div>' +
-        '<div class="ini-card"><span class="ini-sub">Despesa</span><b>' + v(desp) + '</b></div>' +
-        '<div class="ini-card"><span class="ini-sub">Lucro</span><b>' + v(rec - desp) + '</b></div>' +
-        (pes === null ? '' : '<div class="ini-card ini-escuro"><span class="ini-sub">Saldo pessoal (só você)</span><b>' + v(pes) + '</b></div>') +
-        '</div></section>';
-    }
-
-    // Lançar
-    h += '<section><h2 class="ini-h2">Lançar</h2><div class="ini-atalhos">' +
-      (eder ? '<button type="button" class="ini-atalho ini-atalho1" data-ini="lead"><b>Novo lead</b><span>entra no funil como Novo</span></button>'
-            : '<button type="button" class="ini-atalho ini-atalho1" data-ini="novo"><b>Novo cliente</b><span>fechado no CRM</span></button>') +
-      '<button type="button" class="ini-atalho" data-ini="despesa"><b>Nova despesa</b><span>viagem, instalação, sistema</span></button>' +
-      '<button type="button" class="ini-atalho" data-ini="receita"><b>Nova receita</b><span>locução e serviço avulso</span></button></div></section>';
-
-    // Carteira
+    // Carteira (linha de chips)
     var mods = ler('MODULES', []) || [];
     if (mods.length) {
-      h += '<section><h2 class="ini-h2">Carteira</h2><div class="ini-card ini-carteira">' +
+      h += '<section aria-labelledby="ini-cart"><h2 class="ini-h2" id="ini-cart">Carteira</h2><div class="ini-carteira">' +
         mods.filter(function (md) { return (md.items || []).length; }).map(function (md) {
           return '<button type="button" data-ini="mod:' + esc(md.id) + '"><b>' + md.items.length + '</b><span>' + esc(md.label) + '</span></button>';
         }).join('') + '</div></section>';
@@ -370,7 +367,28 @@
       '#ini-outros>div,#ini-renov>section{margin:10px 0 0!important;background:#fff!important;border:1px solid #E4DFF0!important;border-left:0!important;border-radius:12px!important;color:#241A38!important;box-shadow:none!important;font-family:"DM Sans",system-ui,sans-serif!important}' +
       // 27/11 (usabilidade): no celular, "Precisa de você hoje" e o faturamento vêm antes dos atalhos (antes ficavam abaixo da primeira tela)
       '@media (max-width:640px){#inicio{display:flex;flex-direction:column}#inicio>*{order:4}#inicio>.ini-topo{order:0}#inicio>[aria-labelledby="ini-pend"]{order:1}#inicio>.ini-duas{order:2}#inicio>[aria-labelledby="ini-rapido"]{order:3}}' +
-      '@media (max-width:640px){#inicio{padding:22px 16px 48px}#inicio h1{font-size:27px}.ini-item{flex-wrap:wrap}.ini-item .ini-btn{width:100%}.ini-funil{grid-template-columns:repeat(3,minmax(0,1fr))}}';
+      // 30/11 (Eder): compacto, resumo de tudo no topo e ações na própria linha
+      '#inicio{max-width:1180px;padding:18px 24px 40px;gap:14px}#inicio h1{font-size:22px}#inicio h2{font-size:16px}#inicio .ini-h2{font-size:14px;margin:0 0 8px;color:#5D5868;text-transform:uppercase;letter-spacing:.05em}' +
+      '.ini-data{font-size:13px}.ini-topo{align-items:center}.ini-topo-bt{display:flex;flex-wrap:wrap;gap:6px}.ini-topo-bt .ini-btn{min-height:36px;padding:0 12px;font-size:13px}' +
+      '.ini-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}' +
+      '.ini-mini{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid #E4DFF0;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-family:"DM Sans",system-ui,sans-serif;color:#241A38;min-width:0}' +
+      '.ini-mini:hover{border-color:#CFC7E6}.ini-mini:focus-visible,.ini-funil-faixa:focus-visible{outline:3px solid #6C55DB;outline-offset:2px}' +
+      '.ini-mini>span{font-size:12.5px;color:#5D5868;font-weight:600}.ini-mini>b{font:600 19px "DM Mono",ui-monospace,monospace;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ini-mini>small{font-size:12px;color:#5D5868}' +
+      '.ini-mini.ini-escuro{background:#2A1760;border-color:#2A1760;color:#fff}.ini-mini.ini-escuro>span,.ini-mini.ini-escuro>small{color:#D9D2F2}.ini-mini.ini-escuro>b{font-family:"DM Sans",system-ui,sans-serif;font-weight:700}' +
+      '.ini-mini .ini-barra{height:6px;margin:2px 0 0}.ini-neg{color:#B42318}' +
+      '.ini-funil-faixa{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;background:#fff;border:1px solid #E4DFF0;border-radius:12px;padding:9px 14px;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#3A3446}' +
+      '.ini-funil-t{font-weight:700;color:#241A38}.ini-funil-e{display:inline-flex;align-items:center;gap:6px}.ini-funil-e i{width:8px;height:8px;border-radius:50%}.ini-funil-e b{font-family:"DM Mono",ui-monospace,monospace}.ini-funil-ir{margin-left:auto;color:#4E38B2;font-weight:700}' +
+      '#inicio .ini-card{padding:12px 16px;border-radius:14px;gap:4px}' +
+      '.ini-item{padding:9px 0;gap:12px}.ini-txt b{font-size:14.5px}.ini-txt span{font-size:13px}' +
+      '.ini-acoes{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:none}.ini-acoes .ini-btn{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px}' +
+      '.ini-rapido{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}' +
+      '.ini-rapido button{min-height:0;padding:8px 10px;border-radius:12px;flex-direction:row;align-items:center;gap:8px}.ini-rapido b{font-size:13.5px;line-height:1.2}' +
+      '.ini-rapido-ico{width:30px;height:30px;border-radius:9px;margin:0;flex:none}.ini-rapido-ico svg{width:17px;height:17px}' +
+      '.ini-carteira{display:flex;flex-wrap:wrap;gap:8px;background:none;border:0}.ini-carteira button{padding:6px 12px;border:1px solid #E4DFF0;border-radius:999px;background:#fff;flex-direction:row;align-items:baseline;gap:6px}' +
+      '.ini-carteira b{font-size:15px}.ini-carteira span{font-size:13px}' +
+      '.ini-nota{font-size:13px;padding:8px 12px}' +
+      '@media (max-width:640px){#inicio>.ini-resumo{order:1}#inicio>.ini-funil-faixa{order:3}#inicio>[aria-labelledby="ini-pend"]{order:2}.ini-resumo{grid-template-columns:repeat(2,minmax(0,1fr))}.ini-acoes{width:100%;justify-content:stretch}.ini-acoes .ini-btn{flex:1}}' +
+      '@media (max-width:640px){#inicio{padding:22px 16px 48px}#inicio h1{font-size:20px}.ini-item{flex-wrap:wrap}.ini-item .ini-btn{width:100%}.ini-funil{grid-template-columns:repeat(3,minmax(0,1fr))}}';
     doc.head.appendChild(s);
   }
 
