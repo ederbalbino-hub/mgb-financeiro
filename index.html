@@ -11446,7 +11446,8 @@ function contratosLista(){
   };
   MODULES.forEach(m=>{
     if(m.id==='elev'||m.id==='taroba'||m.id==='radioops') return;
-    m.items.forEach(item=>{ const ro=recObj(m.id,item); if(ro.valor) push(m.label,item,ro.valor,ro.inicio,ro.meses); });
+    // 30/11 (Diego): "Expansão" e os "Pilotos" não são clientes — ficam de fora aqui, igual à tela Clientes (IGNORAR em clientes.js)
+    m.items.forEach(item=>{ if(/^(Outros|Expansão|Cliente Piloto|Franqueado Piloto)$/.test(item)) return; const ro=recObj(m.id,item); if(ro.valor) push(m.label,item,ro.valor,ro.inicio,ro.meses); });
   });
   (typeof anunciantes==='undefined'?[]:anunciantes).forEach(a=>{ if(a.valor) push('Tela Vertical',a.nome,a.valor,a.inicio,a.meses||1); });
   return out;
