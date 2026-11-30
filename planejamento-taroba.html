@@ -930,7 +930,8 @@ function buildDoc(forPrint){
     return h;
   };
   slides.push('<div class="section-light">'+hdr('Investimento'+(sp.txt?' · '+esc(sp.txt):''),'Resumo modular.',false)
-    + '<div class="fim-row" style="margin-top:0'+(A.length===1?';grid-template-columns:1fr;max-width:760px;margin-left:auto;margin-right:auto':'')+'">'+A.map(tabelaInv).join('')+'</div></div>');
+    + '<div class="fim-row" style="margin-top:0'+(A.length===1?';grid-template-columns:1fr;max-width:760px;margin-left:auto;margin-right:auto':'')+'">'+A.map(tabelaInv).join('')+'</div>'
+    + '<p style="text-align:center;font-size:14px;color:var(--gray);margin-top:26px;letter-spacing:.04em"><b>'+esc(S.nota)+'</b></p></div>');
 
   /* Página "Investimento · Consolidado" removida a pedido do Eder (30/11/2026):
      o total geral somado estava assustando o cliente. Os totais seguem por praça
