@@ -299,6 +299,7 @@
 
   // Leads fechados e não cadastrados, com os do produto certo primeiro.
   function leadsParaProduto(lista, produto) {
+    if (produto === 'avulsa') return { certos: leadsPendentes(lista), outros: [] };   // venda pontual: qualquer produto
     var alvo = [].concat(PRODUTO_LEAD[produto]);
     if (produto === 'mercadao') alvo.push('radio');                 // leads antigos de Mercadão foram cadastrados como Rádio Interna
     var pend = leadsPendentes(lista);
@@ -466,7 +467,7 @@
   // ── Início: CRM + produtos ─────────────────────────────────────────────
   var ROTULO_ACAO = {
     condominio: 'Condomínio', anunciante: 'Anunciante Tela Vertical', vaapty: 'Unidade Vaapty',
-    radio: 'Rádio interna', mercadao: 'Anunciante Mercadão', tv: 'TV interna'
+    radio: 'Rádio interna', mercadao: 'Anunciante Mercadão', tv: 'TV interna', avulsa: 'Venda avulsa'
   };
   var ACOES_DO_LEAD = { elev: ['condominio', 'anunciante'], radio: ['radio', 'mercadao'], mercadao: ['mercadao'], vaapty: ['vaapty'], tv: ['tv'] };
 
@@ -481,6 +482,7 @@
     if (acao === 'mercadao') return formMercadao(lead);
     if (acao === 'anunciante') return formAnuncianteElev(lead);
     if (acao === 'vaapty') return formVaapty(lead);
+    if (acao === 'avulsa') return formAvulsa(lead);
   }
 
   function linhaLead(l, acoes) {
@@ -518,6 +520,7 @@
       ['radio', 'Rádio interna', 'Uma unidade (loja) por vez, com o contrato padrão. Licença ListenX de R$ 64,87 ao mês.'],
       ['mercadao', 'Anunciante · Rádio Mercadão', 'Loja no Mercadão Prochet. Cotas nos Blocos, cobrança mensal e contrato.'],
       ['tv', 'TV interna', 'TV corporativa em empresa ou loja, uma unidade por vez, com contrato padrão.'],
+      ['avulsa', 'Venda avulsa · Nota única', 'Venda pontual, sem contrato: lança a receita do mês, conclui o cliente e ele aparece na Nota Fiscal pra emitir a NFS-e.'],
       ['taroba', 'Comissão Tarobá', 'Rádio ou TV Tarobá, Londrina ou Cascavel. Lança o valor do mês.']
     ].map(function (p) {
       return '<button type="button" class="prod" data-acao="' + p[0] + '"><b>' + p[1] + '</b><span>' + p[2] + '</span></button>';
@@ -1616,6 +1619,41 @@
         marcar(1, 'ok', 'Comissão de <b>' + brl(v) + '</b> lançada em ' + esc(val('veic')) + ', ' + val('mes').split('-').reverse().join('/') + '.');
         atual();
       } catch (e) { marcar(1, 'erro', 'Não consegui lançar: ' + esc(e.message) + '.'); }
+    });
+  }
+
+  // ── Venda avulsa (30/11, pedido do Eder): venda pontual sem contrato ──
+  function formAvulsa(lead) {
+    injetarEstilos();
+    leadAtual = lead;
+    var mesAtual = new Date().toISOString().slice(0, 7);
+    var el = moldura('Venda avulsa — ' + lead.nome,
+      '<div class="duas"><main>' +
+      '<p class="sub">Venda pontual, sem contrato: a receita entra no mês escolhido e o cliente fica pronto na aba <b>Nota Fiscal</b> do Faturamento (grupo "Receitas avulsas") pra emitir a NFS-e com os dados do CRM.</p>' +
+      '<section class="card"><div class="sec">Venda</div><div class="campos">' +
+      campoNv('desc', 'O que foi vendido *', '', 'text', ' placeholder="Ex.: locução de campanha, ação no PDV, produção de vídeo…"') +
+      campoNv('valor', 'Valor (R$) *', lead.valor ? String(lead.valor).replace('.', ',') : '', 'text', ' inputmode="decimal" placeholder="0,00"', !!lead.valor) +
+      campoNv('mes', 'Mês da receita', mesAtual, 'month') +
+      '</div></section></main>' +
+      '<aside><section class="card"><div class="sec">Ao lançar, o hub faz</div>' +
+      '<div class="passo" id="nv-p1"><i>1</i><span>Grava a venda como receita avulsa do mês.</span></div>' +
+      '<div class="passo" id="nv-p2"><i>2</i><span>Deixa o tomador pronto na Nota Fiscal, com CNPJ e endereço vindos do CRM.</span></div>' +
+      '<div class="passo" id="nv-p3"><i>3</i><span>Conclui o cliente no CRM — sem contrato, por ser venda pontual.</span></div>' +
+      '<div class="erros" id="nv-erros" role="alert"></div>' +
+      '<button type="button" class="b p" id="nv-criar">Lançar venda</button></section></aside></div>', true);
+    el.querySelector('#nv-criar').addEventListener('click', function () {
+      var errosEl = doc.getElementById('nv-erros');
+      var d = { desc: val('desc'), valor: numero(val('valor')), mes: val('mes') || mesAtual };
+      if (!d.desc) { errosEl.textContent = 'Descreva o que foi vendido.'; return; }
+      if (!(d.valor > 0)) { errosEl.textContent = 'Informe o valor.'; return; }
+      errosEl.textContent = '';
+      var item = null;
+      try { item = global.mgbVendaAvulsa(lead.id, d); } catch (e) { errosEl.textContent = 'Não consegui lançar: ' + e.message; return; }
+      if (!item) { errosEl.textContent = 'Não consegui lançar a venda — confira o valor.'; return; }
+      marcar(1, 'ok', 'Receita avulsa de <b>' + brl(d.valor) + '</b> lançada em ' + d.mes.split('-').reverse().join('/') + '.');
+      marcar(2, 'ok', 'Tomador pronto: emita a nota em <b>Faturamento › Nota Fiscal</b>, escolhendo a venda no grupo "Receitas avulsas".');
+      marcar(3, 'ok', '"' + esc(lead.nome) + '" concluído no CRM, sem contrato.');
+      el.querySelector('#nv-criar').style.display = 'none';
     });
   }
 

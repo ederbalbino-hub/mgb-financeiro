@@ -13661,6 +13661,37 @@ window.mgbCriarAnunciante=function(nome,valor,meses,inicio,telas,cliente){
   return nome;
 };
 
+// Venda avulsa (30/11, pedido do Eder): venda pontual SEM contrato — lança a receita avulsa do mês,
+// deixa o tomador completo (endereço do CRM) pronto pra NFS-e na aba Nota Fiscal e conclui o lead
+// (itemCriado) pra ele sair do "esperando cadastro" e, na virada do mês, do kanban do Fechado.
+window.mgbVendaAvulsa=function(leadId,d){
+  const l=(typeof leads!=='undefined'?leads:[]).find(x=>String(x.id)===String(leadId))||null;
+  const quem=((d&&d.cliente)||(l&&l.nome)||'').trim();
+  if(!quem||!(d&&d.valor>0)) return null;
+  const _f=(l&&l.fiscal)||{};
+  const x={id:receitaAvulsaId++, cliente:quem, servico:'outro', servicoTxt:'Venda avulsa',
+    clienteInfo:{cnpj:(l&&l.cnpj)||'', razao:_f.razao||quem, email:(l&&l.email)||'', origem:'crm'},
+    desc:d.desc||'Venda avulsa', valor:Math.round(d.valor*100)/100, mes:d.mes||new Date().toISOString().slice(0,7),
+    lancadoPor:((window.MGBAcesso&&MGBAcesso.usuario&&(MGBAcesso.usuario()||{}).nome)||''), criadoEm:new Date().toISOString()};
+  receitasAvulsas.push(x);
+  const item=MGBLancar.itemReceita(x);
+  clientesInfo._avulsa=clientesInfo._avulsa||{};
+  clientesInfo._avulsa[item]={cnpj:(l&&l.cnpj)||'',razao:_f.razao||quem,fantasia:quem,email:(l&&l.email)||'',
+    logradouro:_f.logradouro||'',numero:_f.numero||'',complemento:_f.complemento||'',bairro:_f.bairro||'',cidade:_f.cidade||'',uf:_f.uf||'',cep:_f.cep||''};
+  if(l){
+    l.itemCriado=item;
+    if(!l.historico) l.historico=[];
+    const ag=new Date();
+    l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
+      texto:'Venda avulsa lançada — '+(d.desc||'')+' ('+f(x.valor)+'), sem contrato; nota sai pela aba Nota Fiscal'});
+  }
+  try{ buildLancRec(); }catch(e){}
+  try{ buildLeads(); }catch(e){}
+  try{ if(window.mgbAcao) mgbAcao('Venda avulsa de '+f(x.valor)+' lançada pra '+quem); }catch(e){}
+  scheduleSave();
+  return item;
+};
+
 // Condomínio fechado no CRM → unidade no módulo Elevadores + custo fixo do Sistema TV + dados da rede (clientesInfo.elev).
 // Idempotente: se a unidade já existe só completa os dados; a linha de custo só é criada se ainda não houver uma.
 function leadCondoFechar(l){
