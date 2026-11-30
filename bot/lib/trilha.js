@@ -1,14 +1,11 @@
-// Trilha de auditoria legível do estado do hub (PROTÓTIPO — ainda não ligado em api/estado.js).
+// Trilha de auditoria legível do estado do hub — ligada em api/estado.js (30/11/2026, pedido do Diego).
 //
-// Hoje cada gravação guarda uma cópia inteira do estado em hub_estado_historico (~125 KB), e depois de
-// 30 dias só sobra 1 cópia por dia. Para saber "quem mudou o quê" é preciso comparar duas cópias à mão.
-// Esta função compara o estado ANTES e DEPOIS de uma gravação e devolve frases curtas, do tipo
-// "Karen marcou Listen (Rádio Interna) como paga em Nov/2026", para guardar numa tabela pequena
-// (proposta em docs/auditoria/trilha.sql) que não é podada.
+// Cada gravação do estado já guarda uma cópia inteira em hub_estado_historico (~125 KB; depois de 30 dias
+// sobra 1 por dia) e uma linha em hub_log com as seções que mudaram. Esta função compara o estado ANTES e
+// DEPOIS da gravação e devolve frases curtas, do tipo "marcou Listen (Rádio Interna) como paga em Nov/2026",
+// que vão para a linha do hub_log (resumo em `acao`, lista em `detalhe.mudancas`). hub_log não é podado.
 //
-// Uso previsto em api/estado.js, logo depois de gravarEstado():
-//   const linhas = descreverMudancas(atual.estado, doc);   // [{secao, texto, ref}]
-//   gravar em hub_alteracoes com login, nome, versão e data.
+//   descreverMudancas(antes, depois, { limite }) -> [{secao, ref, texto}]
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const MODULOS = {
@@ -78,6 +75,13 @@ function difRec(antes, depois, out) {
       const a = obj(am[item]), d = obj(dm[item]);
       if (igual(a, d)) continue;
       const ref = `rec.${mod}.${item}`;
+      if (!("valor" in a) && !("valor" in d) && !("inicio" in a) && !("inicio" in d)) { // Tarobá: valor por mês
+        for (const k of new Set([...Object.keys(a), ...Object.keys(d)])) {
+          if (a[k] === d[k]) continue;
+          out.push({ secao: "rec", ref: `${ref}.${k}`, texto: `lançou ${brl(d[k])} para ${item} (${nomeMod(mod)}) em ${mesIso(k)}${a[k] != null ? ` (antes ${brl(a[k])})` : ""}` });
+        }
+        continue;
+      }
       if ((a.valor || 0) !== (d.valor || 0)) {
         out.push({ secao: "rec", ref, texto: `mudou o valor de ${item} (${nomeMod(mod)}): ${brl(a.valor)} → ${brl(d.valor)}` });
       } else {
@@ -128,7 +132,55 @@ function difEmissoes(antes, depois, out) {
   }
 }
 
+// db[mod][item] = [linhas de custo] (sem id): conta e soma antes/depois.
+function difCustos(antes, depois, out) {
+  const A = obj(antes), D = obj(depois);
+  const soma = (l) => (Array.isArray(l) ? l : []).reduce((t, x) => t + (Number(x && (x.u != null ? x.u * (x.q || 1) : x.valor)) || 0), 0);
+  for (const mod of new Set([...Object.keys(A), ...Object.keys(D)])) {
+    const am = obj(A[mod]), dm = obj(D[mod]);
+    for (const item of new Set([...Object.keys(am), ...Object.keys(dm)])) {
+      const a = Array.isArray(am[item]) ? am[item] : [], d = Array.isArray(dm[item]) ? dm[item] : [];
+      if (igual(a, d)) continue;
+      const det = a.length !== d.length ? `${a.length} → ${d.length} lançamento(s)` : "valores alterados";
+      out.push({ secao: "db", ref: `db.${mod}.${item}`, texto: `alterou os custos de ${item} (${nomeMod(mod)}): ${det}, total ${brl(soma(a))} → ${brl(soma(d))}` });
+    }
+  }
+}
+
+// despPagamentos[mod][item][idx][chave 'AAAA-M', mês começando em zero] = {pago, dataPago, obs}
+function nomeDespesa(estado, mod, item, idx) {
+  const fixos = { _imposto: "imposto Simples", _prolabore: "pró-labore" };
+  if (fixos[idx]) return fixos[idx];
+  const l = obj(obj(obj(estado).db)[mod])[item];
+  if (Array.isArray(l) && l[idx] && (l[idx].d || l[idx].desc)) return l[idx].d || l[idx].desc;
+  if (/^_emp_/.test(idx)) { const e = (obj(estado).empresaDespesas || []).find((x) => "_emp_" + x.id === idx); if (e) return e.nome; }
+  if (/^dc_/.test(idx)) { const c = (obj(estado).despesasComp || []).find((x) => "dc_" + x.id === idx); if (c) return c.nome; }
+  return `lançamento ${idx}`;
+}
+function difDespPagas(antes, depois, out, estado) {
+  const A = obj(antes), D = obj(depois);
+  for (const mod of new Set([...Object.keys(A), ...Object.keys(D)])) {
+    const am = obj(A[mod]), dm = obj(D[mod]);
+    for (const item of new Set([...Object.keys(am), ...Object.keys(dm)])) {
+      if (item === "_contas") continue; // dia de vencimento das contas (financeiro.js)
+      const ai = obj(am[item]), di = obj(dm[item]);
+      for (const idx of new Set([...Object.keys(ai), ...Object.keys(di)])) {
+        const ax = obj(ai[idx]), dx = obj(di[idx]);
+        for (const k of new Set([...Object.keys(ax), ...Object.keys(dx)])) {
+          const a = obj(ax[k]), d = obj(dx[k]);
+          if (igual(a, d)) continue;
+          const quem = `${nomeDespesa(estado, mod, item, idx)} de ${item === "Empresa" ? "Empresa" : `${item} (${nomeMod(mod)})`}`;
+          const ref = `despPagamentos.${mod}.${item}.${idx}.${k}`;
+          if (!!a.pago !== !!d.pago) out.push({ secao: "despPagamentos", ref, texto: `${d.pago ? "marcou como paga" : "desmarcou o pagamento de"} ${quem} em ${mesPag(k)}` });
+          else out.push({ secao: "despPagamentos", ref, texto: `alterou a observação de ${quem} em ${mesPag(k)}` });
+        }
+      }
+    }
+  }
+}
+
 const ESPECIAIS = {
+  db: difCustos,
   pagamentos: (a, d, o) => difPagamentos("pagamentos", a, d, o),
   recPagamentos: (a, d, o) => difPagamentos("recPagamentos", a, d, o),
   rec: difRec,
@@ -141,7 +193,8 @@ export function descreverMudancas(antes, depois, { limite = 200 } = {}) {
   for (const secao of new Set([...Object.keys(A), ...Object.keys(D)])) {
     if (secao.startsWith("_") || secao === "migracoes") continue;
     if (igual(A[secao], D[secao])) continue;
-    if (ESPECIAIS[secao]) ESPECIAIS[secao](A[secao], D[secao], out);
+    if (secao === "despPagamentos") difDespPagas(A[secao], D[secao], out, D);
+    else if (ESPECIAIS[secao]) ESPECIAIS[secao](A[secao], D[secao], out);
     else if (Array.isArray(A[secao]) || Array.isArray(D[secao])) difLista(secao, A[secao], D[secao], out);
     else out.push({ secao, ref: secao, texto: `alterou ${NOMES_SECAO[secao] || secao}` });
   }
