@@ -110,7 +110,7 @@ button.add:disabled{opacity:.6;cursor:wait}
   <div class="acts">
     <button id="bHtml" class="pri" title="Baixa o planejamento como um HTML único, pronto para enviar ao cliente">⬇ Baixar HTML</button>
     <button id="bLimpa" title="Apaga tudo o que é do cliente anterior (nome, textos, fotos, logo, projetos marcados, valores negociados). Mantém seus valores de tabela e seus dados de contato.">🧹 Limpar cliente</button>
-    <button id="bPdf" class="pri" title="Salva o PDF direto na pasta Propostas Taroba/(cliente) do Mac — se o serviço local não estiver aberto, abre a janela de impressão (escolha 'Salvar como PDF')">⎙ PDF / Imprimir</button>
+    <button id="bPdf" class="pri" title="Salva o PDF e o HTML na pasta MGB Mídia/(cliente) do Mac, como Planejamento Grupo Tarobá_(cliente) — se o serviço local não estiver aberto, abre a janela de impressão (escolha 'Salvar como PDF')">⎙ PDF / Imprimir</button>
     <details class="mais"><summary>⋯ Mais</summary><div class="menu">
       <button id="bSalvar" title="Gera um arquivo com este planejamento para enviar a outra pessoa">💾 Enviar este planejamento (arquivo)</button>
       <button id="bAbrir" title="Abre um arquivo de planejamento que outra pessoa enviou">📂 Abrir planejamento recebido</button>
@@ -1037,7 +1037,7 @@ function aviso(txt, ok){
 }
 const PDF_SRV = 'http://127.0.0.1:8766';
 function imprimir(){ mostra('previa'); setTimeout(()=>{ const w=$('#fr').contentWindow; w.focus(); w.print(); }, 900); }
-/* serviço local (Propostas Taroba/servidor-pdf): gera o PDF e grava em Propostas Taroba/<cliente>/ */
+/* serviço local (Propostas Taroba/servidor-pdf): gera o PDF+HTML e grava em MGB Mídia/<cliente>/ como "Planejamento Grupo Tarobá_<cliente>" */
 $('#bPdf').addEventListener('click', async ()=>{
   if(!S.cli.nome.trim()){ aviso('Preencha o nome do cliente para salvar na pasta dele.', false); return imprimir(); }
   leadCRM('pdf');
