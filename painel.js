@@ -527,11 +527,14 @@
     var box = pg.querySelector('.pnl-secoes');
     if (!box) { box = doc.createElement('div'); box.className = 'pnl-secoes'; abas.parentNode.insertBefore(box, abas); }
     abas.classList.add('pnl-abas-ocultas');
-    box.innerHTML = '<div class="pnl-sec-grupo"><span class="pnl-sec-rot">Fluxos de repasse · ' + MESES_N[H.mes] + '</span><div class="pnl-sec-grade pnl-sec-3">' + L.map(function (c) {
+    // 30/11 (Eder): total primeiro; cartões só para ver (o fluxo abre pelo submenu do menu lateral)
+    var total = [vm.valor, vv.valor, ve.valor].reduce(function (a, v) { return a + (v > 0 ? v : 0); }, 0);
+    box.innerHTML = '<div class="pnl-rep-total"><div><span>Total a repassar · ' + MESES_N[H.mes] + '</span><b class="pnl-mono">R$ ' + brl(total) + '</b></div><small>Repasse todo dia 10</small></div>' +
+      '<div class="pnl-sec-grupo"><div class="pnl-sec-grade pnl-sec-3">' + L.map(function (c) {
       var on = c.tab === ativa, ok = c.cfg.forma;
-      return '<button type="button" class="pnl-sec' + (on ? ' pnl-sec-on' : '') + '" data-pnl-rel="' + c.tab + '" aria-pressed="' + on + '"><span class="pnl-sec-ico">' + ico(c.ico) + '</span><span class="pnl-sec-txt"><b>' + esc(c.nome) + '</b><small>' + esc(c.sub) + '</small></span>' +
+      return '<div class="pnl-sec pnl-sec-ver' + (on ? ' pnl-sec-on' : '') + '"><span class="pnl-sec-ico">' + ico(c.ico) + '</span><span class="pnl-sec-txt"><b>' + esc(c.nome) + '</b><small>' + esc(c.sub) + '</small></span>' +
         '<span class="pnl-sec-fato pnl-mono' + (c.tom === 'erro' ? ' pnl-vermelho' : '') + '">' + esc(c.fato) + '</span>' +
-        '<span class="pnl-sec-chip">' + (ok ? chip(FORMAS[c.cfg.forma] || c.cfg.forma, 'ok') : chip('sem forma de repasse', 'atencao')) + '</span></button>';
+        '<span class="pnl-sec-chip">' + (ok ? chip(FORMAS[c.cfg.forma] || c.cfg.forma, 'ok') : chip('dados a preencher', '')) + '</span></div>';
     }).join('') + '</div></div>';
     // bloco da forma de repasse no topo do fluxo aberto
     ['mercadao', 'vaapty', 'elev'].forEach(function (id) {
@@ -653,6 +656,8 @@
     '.pnl-com-secoes .hub-nav{display:none!important}.pnl-secoes{font-family:\"DM Sans\",system-ui,sans-serif;max-width:1240px;margin:0 auto;padding:6px 22px 4px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}' +
     '.pnl-sec-grupo{display:flex;flex-direction:column;gap:6px}.pnl-sec-rot{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5D5868}' +
     '.pnl-sec-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}' +
+    '.pnl-rep-total{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;background:#2A1760;color:#fff;border-radius:14px;padding:12px 16px;margin-bottom:10px}.pnl-rep-total span{display:block;font-size:13px;opacity:.8}.pnl-rep-total b{font-size:22px;font-weight:600}.pnl-rep-total small{font-size:13px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:999px}' +
+    '.pnl-sec.pnl-sec-ver{cursor:default}.pnl-sec.pnl-sec-ver:hover{transform:none;box-shadow:none}' +
     '.pnl-sec{all:unset;box-sizing:border-box;position:relative;cursor:pointer;display:flex;align-items:center;gap:11px;min-height:66px;padding:11px 13px;border:1px solid #E4DFF0;border-radius:14px;background:#fff;color:#241A38;font-family:\"DM Sans\",system-ui,sans-serif;min-width:0}' +
     '.pnl-sec:hover{border-color:#CFC7E6;box-shadow:0 4px 14px rgba(42,23,96,.08)}.pnl-sec:focus-visible{outline:3px solid #6C55DB;outline-offset:2px}' +
     '.pnl-sec-on{border-color:#4E38B2;background:#F3F0FD;box-shadow:inset 0 0 0 1px #4E38B2}' +
