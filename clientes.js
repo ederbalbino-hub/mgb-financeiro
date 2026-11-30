@@ -168,13 +168,17 @@
     var mods = {}; L.forEach(function (g) { g.modulos.forEach(function (m) { mods[m] = (mods[m] || 0) + 1; }); });
     var nVenc = L.filter(function (g) { return g.situacao === 'vencido'; }).length;
     var nAss = L.filter(faltaAssinar).length; // 27/11 (usabilidade): quem espera assinatura aparecia só como "Em dia"
-    var tabela = '<div class="cli2-rolar"><table class="cli2-tab"><thead><tr><th scope="col">Cliente</th><th scope="col">Produtos</th><th scope="col" class="cli2-n">Paga por mês</th><th scope="col">Situação</th></tr></thead><tbody>' +
-      (vis.length ? vis.map(function (g) {
-        return '<tr class="cli2-linha" tabindex="0" data-cli2="abrir:' + esc(g.chave) + '"><td><b>' + esc(g.nome) + '</b>' + (g.razao ? '<br><span class="cli2-sub">' + esc(g.razao) + '</span>' : '') + '</td>' +
-          '<td>' + esc(g.modulos.join(', ')) + '</td><td class="cli2-n">' + (g.pagaPorMes ? brl(g.pagaPorMes) : '—') + '</td>' +
-          '<td>' + (g.situacao === 'vencido' ? pill(g.vencidos === 1 ? '1 mês vencido' : g.vencidos + ' meses vencidos', 'erro') : g.situacao === 'em dia' ? pill('Em dia', 'ok') : pill('Sem receita no mês', 'neutro')) +
-            (faltaAssinar(g) ? ' ' + pill('Falta assinar', 'atencao') : '') + '</td></tr>';
-      }).join('') : '<tr><td colspan="4" class="cli2-vazio">Nenhum cliente com esse filtro.</td></tr>') + '</tbody></table></div>';
+    // 30/11 (Eder): quadradinhos em vez de lista ("quando eu tiver 70 clientes…"), com a busca em cima
+    var CORES = ['#4E38B2', '#15803D', '#B45309', '#0E7490', '#B42318', '#6C55DB', '#2A1760'];
+    var tabela = '<div class="cli2-grade">' + (vis.length ? vis.map(function (g) {
+        var ini = String(g.nome || '?').replace(/[^A-Za-zÀ-ú0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x.charAt(0); }).join('').toUpperCase() || '?';
+        var cor = CORES[Math.abs(String(g.nome).split('').reduce(function (a, c) { return a + c.charCodeAt(0); }, 0)) % CORES.length];
+        var sit = g.situacao === 'vencido' ? pill(g.vencidos === 1 ? '1 mês vencido' : g.vencidos + ' meses vencidos', 'erro') : g.situacao === 'em dia' ? pill('Em dia', 'ok') : pill('Sem receita no mês', 'neutro');
+        return '<div class="cli2-linha cli2-cartao' + (g.situacao === 'vencido' ? ' cli2-cartao-venc' : '') + '" role="button" tabindex="0" data-cli2="abrir:' + esc(g.chave) + '">' +
+          '<div class="cli2-c-topo"><span class="cli2-av" style="background:' + cor + '" aria-hidden="true">' + esc(ini) + '</span><div class="cli2-c-nome"><b>' + esc(g.nome) + '</b>' + (g.razao ? '<span>' + esc(g.razao) + '</span>' : '') + '</div></div>' +
+          '<div class="cli2-c-mods">' + g.modulos.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
+          '<div class="cli2-c-pe"><span class="cli2-c-valor">' + (g.pagaPorMes ? 'R$ ' + brl(g.pagaPorMes) + '<small>/mês</small>' : '—') + '</span><span class="cli2-c-sit">' + sit + (faltaAssinar(g) ? pill('Falta assinar', 'atencao') : '') + '</span></div></div>';
+      }).join('') : '<p class="cli2-vazio">Nenhum cliente com esse filtro.</p>') + '</div>';
     if (soTabela && doc.getElementById('cli2-lista')) { doc.getElementById('cli2-lista').innerHTML = tabela; return; }
     pg.innerHTML =
       '<header class="cli2-cab"><div><span class="cli2-sub">Clientes e contratos</span><h2>Clientes</h2></div>' +
@@ -404,6 +408,16 @@
       '.cli2-contato input{height:44px;border:1px solid #CFC7E6;border-radius:10px;padding:0 12px;font:16px "DM Sans",system-ui,sans-serif;color:#241A38;box-sizing:border-box;width:100%}' +
       '.cli2-erro:empty{display:none}.cli2-erro{margin:0;color:#B42318;background:#FDECEA;border-radius:8px;padding:8px 10px;font-size:14px}' +
       // celular: cada cliente vira um cartão (a tabela de 620 px cortava "Paga por mês" e "Situação")
+      '.cli2-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;padding:2px}' +
+      '.cli2-cartao{background:#fff;border:1px solid #E4DFF0;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer;min-width:0;box-sizing:border-box}' +
+      '.cli2-cartao:hover{border-color:#CFC7E6;box-shadow:0 4px 14px rgba(42,23,96,.08)}.cli2-cartao:focus-visible{outline:3px solid #6C55DB;outline-offset:2px}.cli2-cartao-venc{border-color:#F2C4BE}' +
+      '.cli2-c-topo{display:flex;align-items:center;gap:10px;min-width:0}.cli2-av{width:38px;height:38px;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;font:700 14px "DM Sans",system-ui,sans-serif;flex:none}' +
+      '.cli2-c-nome{display:flex;flex-direction:column;min-width:0}.cli2-c-nome b{font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.cli2-c-nome span{font-size:12px;color:#5D5868;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.cli2-c-mods{display:flex;flex-wrap:wrap;gap:4px}.cli2-c-mods span{font-size:12px;font-weight:600;color:#4E38B2;background:#ECE8FA;border-radius:999px;padding:2px 8px}' +
+      '.cli2-c-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}.cli2-c-valor{font:600 14px "DM Mono",ui-monospace,monospace}.cli2-c-valor small{font:500 11px "DM Sans",system-ui,sans-serif;color:#5D5868;margin-left:2px}' +
+      '.cli2-c-sit{display:flex;flex-wrap:wrap;gap:4px}.cli2-c-sit .cli2-pill{font-size:12px!important}' +
+      '#cli2-lista.cli2-sem-pad{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}' +
+      '@media (max-width:520px){.cli2-grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cli2-cartao{padding:10px}.cli2-av{width:32px;height:32px;font-size:12.5px}}' +
       '@media (max-width:700px){.cli2-tab{min-width:0}.cli2-tab thead{display:none}.cli2-tab,.cli2-tab tbody,.cli2-tab tr,.cli2-tab td{display:block;width:auto}' +
         '.cli2-tab tr.cli2-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;border-top:1px solid #EFEBF7}' +
         '.cli2-tab tr.cli2-linha td{padding:0;border:0}.cli2-tab tr.cli2-linha td:nth-child(2){grid-column:1;color:#5D5868;font-size:13.5px}.cli2-tab tr.cli2-linha td:nth-child(3){grid-column:2;grid-row:1;text-align:right}' +
