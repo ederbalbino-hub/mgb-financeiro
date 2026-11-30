@@ -1,0 +1,104 @@
+// Contas do index.html que divergiam entre telas (auditoria de 24/11, corrigidas em 27/11).
+// As funções são lidas do próprio index.html (test/apoio/index-funcoes.cjs) e rodam num contexto isolado.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { novoCtx } = require("./apoio/index-funcoes.cjs");
+const F = require("../../financeiro.js");
+
+const base = () => ({
+  notaConfig: { aliquotaMes: 2.37 },
+  rec: { mb: { Benjamin: { valor: 10000, inicio: "2026-01", meses: 12 } } },
+  receitasAvulsas: [{ id: 1, cliente: "Loja", valor: 2000, mes: "2026-11" }],
+});
+
+test("relatório anual: receita do mês é a mesma da Visão Geral (contratos + avulsas)", () => {
+  const c = novoCtx(base());
+  const rel = c.relAnualDados(2026);
+  assert.equal(c.finGetRec(2026, 10), 12000);
+  assert.equal(rel.recPorMes[10], 12000);
+  // as linhas continuam somando o total: a avulsa aparece numa linha própria
+  const somaLinhas = rel.porModulo.reduce((a, m) => a + m.receitas[10], 0);
+  assert.equal(somaLinhas, 12000);
+  assert.equal(rel.porModulo.find((m) => m.id === "_outras").receitas[10], 2000);
+});
+
+test("relatório anual: mês fechado pelas notas usa o valor das notas", () => {
+  const c = novoCtx(base());
+  c.notaConfig.fechamentos = { "2026-11": { receitaNotas: 11500 } };
+  const rel = c.relAnualDados(2026);
+  assert.equal(rel.recPorMes[10], 11500);
+  assert.equal(rel.porModulo.find((m) => m.id === "_outras").receitas[10], 1500); // 11.500 − 10.000 de contrato
+  assert.equal(rel.recGrandTotal, rel.recPorMes.reduce((a, b) => a + b, 0));
+});
+
+test("Resumo do Financeiro: a linha de avulsas fecha a tabela por módulo com o total do topo", () => {
+  const linhas = [{ id: "mb", r: 10000, d: 0 }, { id: "", rot: "Empresa", r: 0, d: 740 }];
+  const extra = F.linhaOutrasReceitas(12000, linhas);
+  assert.equal(extra.r, 2000);
+  assert.equal(linhas.reduce((a, l) => a + l.r, 0) + extra.r, 12000);
+  assert.equal(F.linhaOutrasReceitas(10000, linhas), null); // nada a mais: sem linha extra
+  assert.equal(F.linhaOutrasReceitas(9500, linhas).r, -500); // mês fechado abaixo da previsão
+});
+
+test("Tela Vertical: 'Investido' do condomínio não soma despesa; total da CC não desconta despesa sem 'pago por'", () => {
+  const c = novoCtx({ elevInvestimentos: [
+    { id: 1, item: "Histórico", valor: 25000, pagoPor: "eder" },
+    { id: 2, item: "Histórico", valor: 23000, pagoPor: "jadson" },
+    { id: 3, item: "Uptown", valor: 120.5, pagoPor: "jadson", data: "2026-11-30", tipo: "despesa" },
+    { id: 4, item: "Uptown", valor: 800, pagoPor: "eder", tipo: "investimento" },
+  ] });
+  assert.equal(c.elevInvestidoDoItem("Uptown"), 800);
+  assert.equal(c.elevInvestTotais().total, 48800);
+  c.elevInvestimentos.push({ id: 5, item: "Geral", valor: 100, pagoPor: "", tipo: "despesa" });
+  assert.equal(c.elevInvestTotais().total, 48800);
+});
+
+test("mês de hoje é o do horário de Brasília, não o UTC (30/11 às 21h30)", () => {
+  const tz = process.env.TZ;
+  process.env.TZ = "America/Sao_Paulo";
+  try {
+    const c = novoCtx();
+    const noite = new Date(2026, 10, 30, 21, 30); // 30/11/2026 21h30 local = 01/12 00h30 UTC
+    assert.equal(noite.toISOString().slice(0, 7), "2026-12"); // o jeito antigo errava
+    assert.equal(c.mesLocal(noite), "2026-11");
+    assert.equal(c.diaLocal(noite), "2026-11-30");
+  } finally {
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
+});
+
+test("ninguém voltou a usar toISOString() para o mês ou o dia de hoje no front", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const raiz = path.resolve(import.meta.dirname, "../..");
+  const arquivos = ["index.html", ...fs.readdirSync(raiz).filter((n) => n.endsWith(".js"))];
+  const achados = [];
+  for (const n of arquivos) {
+    fs.readFileSync(path.join(raiz, n), "utf8").split("\n").forEach((l, i) => {
+      if (/new Date\(\)\.toISOString\(\)\.(slice\(0, ?(7|10)\)|split\('T'\))/.test(l) || /hoje\.toISOString\(\)\.slice\(0, ?7\)/.test(l)) achados.push(`${n}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(achados, []);
+});
+
+test("Faturamento: regravar a emissão (sincronizar com o Asaas) não apaga a baixa manual", () => {
+  let salvou = 0;
+  const c = novoCtx({
+    document: { getElementById: (id) => (id === "f-fat-comp" ? { value: "2026-11" } : null) },
+    fatEmissoes: { "c7|2026-11": { status: "aguardando-nota", paymentId: "pay_1", pgManual: true } },
+    scheduleSave: () => { salvou++; },
+  });
+  // a nota foi autorizada: a sincronização regrava o registro com o status novo
+  c.fFatGuardar({ id: "c7", status: "emitida", modo: "ambos", valor: 500, paymentId: "pay_1", nfNumero: "123", emitidoEm: "2026-11-05T12:00:00Z" });
+  const e = c.fatEmissoes["c7|2026-11"];
+  assert.equal(e.status, "emitida");
+  assert.equal(e.nf, "123");
+  assert.equal(e.pgManual, true);
+  assert.equal(salvou, 1);
+  // sem baixa manual antes, continua sem
+  c.fFatGuardar({ id: "c8", status: "emitida", modo: "ambos", valor: 300 });
+  assert.equal(c.fatEmissoes["c8|2026-11"].pgManual, undefined);
+});
