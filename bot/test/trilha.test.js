@@ -47,3 +47,22 @@ test("ignora metadados e seções iguais; limita o tamanho", () => {
   assert.equal(r.length, 11);
   assert.equal(r[10].texto, "… e mais 290 mudança(s)");
 });
+
+test("Tarobá (valor por mês), custos do cliente e despesa marcada como paga", () => {
+  const a = {
+    rec: { taroba: { "TV Tarobá Londrina": { "2026-10": 1000 } } },
+    db: { elev: { Uptown: [{ d: "4yousee", u: 39.56, q: 1 }] } },
+    despPagamentos: { elev: { Uptown: { 0: { "2026-10": { pago: false } } } }, _empresa: { Empresa: { _imposto: {} } } },
+  };
+  const d = {
+    rec: { taroba: { "TV Tarobá Londrina": { "2026-10": 1000, "2026-11": 1250 } } },
+    db: { elev: { Uptown: [{ d: "4yousee", u: 39.56, q: 2 }] } },
+    despPagamentos: { elev: { Uptown: { 0: { "2026-10": { pago: true } } } }, _empresa: { Empresa: { _imposto: { "2026-10": { pago: true } } } } },
+  };
+  assert.deepEqual(textos(a, d), [
+    "lançou R$ 1.250,00 para TV Tarobá Londrina (Tarobá) em Nov/2026",
+    "alterou os custos de Uptown (Tela Vertical): valores alterados, total R$ 39,56 → R$ 79,12",
+    "marcou como paga 4yousee de Uptown (Tela Vertical) em Nov/2026",
+    "marcou como paga imposto Simples de Empresa em Nov/2026",
+  ]);
+});

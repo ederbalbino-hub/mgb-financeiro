@@ -126,3 +126,21 @@ A `main` mudou bastante depois desta auditoria (Tela Vertical 50/50, despesa do 
 **Ainda em aberto:**
 - **A (Contratos × Clientes):** resolvido na `main` em 30/11 (fb6aa9e, conversa de Usabilidade): por decisão do Diego, Expansão e Pilotos ficam de fora nas duas telas.
 - **B, Pizzaria, cartões da Cobrança e resumo dos sócios:** reconferidos com os dados simulados da Usabilidade (mesmo conjunto que ela usou), na `main` atual e nesta branch: **não acontecem mais**. Contas: topo e "Lançamento por lançamento" batem (31 lançamentos, R$ 29.520,06); cartões iguais a cada clique; sócios iguais antes/depois do formulário; Pizzaria (mai–out/2026) fora dos ativos de novembro nas duas telas. Foram resolvidos pelas mudanças dos Fluxos de 27/11 já na `main`.
+
+---
+
+## Histórico de alterações ligado (30/11)
+
+Em vez da tabela nova proposta (`trilha.sql`, removida), as frases vão para o registro que já existe, `hub_log` (criado em 27/11 pela conversa de Usabilidade, sem poda):
+- cada salvamento do estado grava, em `acao`, até 3 frases (ex.: *"marcou Listen (Rádio Interna) como paga em Nov/2026 · lançou R$ 1.250,00 para TV Tarobá Londrina (Tarobá) em Nov/2026"*) — quando a tela já mandou uma ação própria, ela continua no resumo;
+- em `detalhe.mudancas`, a lista completa (até 50 frases);
+- quem salvou (`login`, `nome`, `papel`) e quando (`em`) já estavam na linha.
+
+Consulta no SQL Editor do Supabase:
+
+```sql
+select em at time zone 'America/Sao_Paulo' as quando, nome, acao, detalhe->'mudancas' as mudancas
+from public.hub_log where origem = 'estado' order by em desc limit 50;
+```
+
+Cobre pagamentos (receita e despesa), receita dos módulos (inclusive Tarobá mês a mês), custos por cliente, listas com id (despesas e receitas avulsas, anunciantes, funil, notas, recibos…) e emissões do Faturamento. O que não tem tradução própria aparece como "alterou <seção>".

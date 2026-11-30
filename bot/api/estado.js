@@ -13,6 +13,7 @@ import { lerEstado, gravarEstado, ErroEstado } from "../lib/estado.js";
 import { filtrarLeitura, mesclarGravacao, veTudo } from "../lib/visibilidade.js";
 import { avisarFechamentos } from "../lib/notificacao.js";
 import { registrarLog, limparAcoes, compararEstados } from "../lib/log.js";
+import { descreverMudancas } from "../lib/trilha.js";
 
 export default async function handler(req, res, { env = process.env, fetchFn = fetch } = {}) {
   if (cors(req, res, { metodos: "GET,POST,OPTIONS", env })) return;
@@ -59,10 +60,15 @@ export default async function handler(req, res, { env = process.env, fetchFn = f
       console.log(`estado: salvo por ${usuario.login} (v${r.versao})`);
       // Registro de ações (hub_log): 1 linha por salvamento, com as seções que mudaram. Nunca derruba o salvar.
       const { secoes, detalhe } = compararEstados(atual.estado, doc);
+      // Trilha legível (lib/trilha.js): "marcou Listen (Rádio Interna) como paga em Nov/2026". Sem ação do
+      // navegador, a frase vira o resumo da linha; o detalhe guarda até 50 frases. Nunca derruba o salvar.
+      let mudancas = [];
+      try { mudancas = descreverMudancas(atual.estado, doc, { limite: 50 }).map((m) => m.texto); } catch (e) { console.error("trilha:", e?.message || e); }
+      const resumoTrilha = mudancas.length ? mudancas.slice(0, 3).join(" · ") + (mudancas.length > 3 ? ` · e mais ${mudancas.length - 3}` : "") : "";
       await registrarLog(env, fetchFn, {
         usuario, origem: "estado", versao: r.versao, secoes,
-        acao: acoes.length ? acoes.join(" · ") : "Salvou: " + (secoes.join(", ") || "sem mudança visível"),
-        detalhe: { ...detalhe, ...(acoes.length ? { acoes } : {}) },
+        acao: acoes.length ? acoes.join(" · ") : resumoTrilha || "Salvou: " + (secoes.join(", ") || "sem mudança visível"),
+        detalhe: { ...detalhe, ...(acoes.length ? { acoes } : {}), ...(mudancas.length ? { mudancas } : {}) },
       });
       await avisarFechamentos(atual.estado.leads, doc.leads, usuario.nome, env, fetchFn);
       return res.status(200).json({ ok: true, v: r.versao });

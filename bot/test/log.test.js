@@ -101,12 +101,13 @@ test("estado: salvar registra 1 linha com quem, seções, versão e as ações d
   assert.deepEqual(l.p_detalhe.anunciantes, { antes: 2, depois: 1, removidos: ["1"] });
 });
 
-test("estado: sem _acoes o registro tem um resumo automático", async () => {
+test("estado: sem _acoes o registro tem um resumo automático (frases da trilha; sem frase, as seções)", async () => {
   const f = supabaseFalso({ dados: JSON.stringify({ leads: [], db: {} }), versao: 1 });
   const r = resFalsa();
   await estado(req({ method: "POST", token: tk("eder", "admin"), query: { v: "1" }, body: JSON.stringify({ leads: [{ id: 9 }], db: { x: 1 } }) }), r, { env: ENV, fetchFn: f });
   assert.equal(r.statusCode, 200);
-  assert.equal(f.logs[0].p_acao, "Salvou: db, leads");
+  assert.equal(f.logs[0].p_acao, "incluiu em funil: #9");
+  assert.deepEqual(f.logs[0].p_secoes, ["db", "leads"]);
 });
 
 test("estado: falha do log (500 ou exceção) NÃO derruba o salvar", async () => {
@@ -241,4 +242,28 @@ test("faturamento: incluir registra; listar não", async () => {
   assert.equal(r2.statusCode, 200);
   assert.equal(logs.length, 1);
   assert.equal(logs[0].p_acao, "Incluiu no Faturamento: Loja X");
+});
+
+test("salvar o estado grava a trilha legível no hub_log (resumo e lista de frases)", async () => {
+  const { default: estado } = await import("../api/estado.js");
+  const { assinarToken } = await import("../lib/auth.js");
+  const ENV = { HUB_AUTH_SECRET: "seg", HUB_USERS: JSON.stringify({ karen: { nome: "Karen", papel: "financeiro", senha: "x" } }), SUPABASE_URL: "https://sb.example", SUPABASE_SECRET_KEY: "sb_secret_x" };
+  let dados = { _v: 3, recPagamentos: { radio: { Listen: { "2026-10": { pago: false } } } }, notas: [] };
+  const logs = [];
+  const fetchFn = async (url, op = {}) => {
+    const u = String(url), corpo = op.body ? JSON.parse(op.body) : null;
+    const resp = (status, obj) => ({ ok: status < 300, status, json: async () => obj, text: async () => JSON.stringify(obj) });
+    if (u.includes("/rpc/carregar_estado")) return resp(200, [{ dados: JSON.stringify(dados), versao: 3 }]);
+    if (u.includes("/rpc/salvar_estado")) { dados = JSON.parse(corpo.p_dados); return resp(200, { ok: true, v: 4 }); }
+    if (u.includes("/rpc/registrar_log")) { logs.push(corpo); return resp(200, 1); }
+    return resp(404, {});
+  };
+  const res = { headers: {}, statusCode: null, corpo: null, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.statusCode = c; return this; }, json(b) { this.corpo = b; return this; }, send(b) { this.corpo = b; return this; }, end() { return this; } };
+  const novo = { recPagamentos: { radio: { Listen: { "2026-10": { pago: true } } } }, notas: [] };
+  await estado({ method: "POST", query: { v: "3" }, body: JSON.stringify(novo), headers: { origin: "https://ederbalbino-hub.github.io", authorization: "Bearer " + assinarToken({ login: "karen", papel: "financeiro" }, "seg") } }, res, { env: ENV, fetchFn });
+  assert.equal(res.statusCode, 200, JSON.stringify(res.corpo));
+  const l = logs.find((x) => x.p_origem === "estado");
+  assert.equal(l.p_acao, "marcou Listen (Rádio Interna) como paga em Nov/2026");
+  assert.deepEqual(l.p_detalhe.mudancas, ["marcou Listen (Rádio Interna) como paga em Nov/2026"]);
+  assert.equal(l.p_nome, "Karen");
 });
