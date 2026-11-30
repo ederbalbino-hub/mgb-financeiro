@@ -932,18 +932,9 @@ function buildDoc(forPrint){
   slides.push('<div class="section-light">'+hdr('Investimento'+(sp.txt?' · '+esc(sp.txt):''),'Resumo modular.',false)
     + '<div class="fim-row" style="margin-top:0'+(A.length===1?';grid-template-columns:1fr;max-width:760px;margin-left:auto;margin-right:auto':'')+'">'+A.map(tabelaInv).join('')+'</div></div>');
 
-  /* total */
-  const gTab = A.reduce((s,p)=>s+T[p].tab,0), gNeg = A.reduce((s,p)=>s+T[p].neg,0);
-  const foraT = []; A.forEach(p=>T[p].L.filter(l=>l.fora).forEach(l=>foraT.push(l.nome+' '+PR[p]+' '+brl(l.neg!=null?l.neg:l.tab)+'/mês')));
-  const frentesTxt = [proj.length?'nos projetos especiais do calendário':'', rad.length?'todos os dias no rádio':'', ops.length?'dentro do supermercado, na gôndola':'', cont.length?'com conteúdo próprio':''].filter(Boolean);
-  slides.push('<div class="section-white">'+hdr('Investimento · Consolidado','O pacote completo.',false)
-    + '<div class="invest-resumo" style="margin-top:24px;display:grid;grid-template-columns:1fr auto;gap:32px;align-items:center"><div><div class="tag">Plano completo · '+esc(praçasTxt)+'</div><h3 style="margin-bottom:8px">'+esc(C)+' presente de ponta a ponta.</h3>'
-    + '<p style="margin-bottom:0">'+(frentesTxt.length?'Marca presente '+frentesTxt.join(', ')+'. ':'')+esc(S.cond)+'</p></div>'
-    + '<div class="total-val" style="text-align:right"><span class="lbl">Investimento total · '+(A.length===2?'2 praças':PR[A[0]])+'</span>'
-    + (mt && gTab>0 && gTab-gNeg>0.5 ? '<span class="desc" style="text-decoration:line-through;opacity:.7">Tabela '+brl(gTab)+'</span>' : '')
-    + '<span class="num">'+brl(gNeg)+'</span>'
-    + '<span class="desc">'+(mt && gTab>0 && gTab-gNeg>0.5 ? '−'+pctTxt(1-gNeg/gTab)+' sobre a tabela · ' : '')+(sp.meses>1&&gNeg>0 ? '≈ '+brl(gNeg/sp.meses)+'/mês no período' : '')+(foraT.length?' · + '+esc(foraT.join(' · ')):'')+'</span></div></div>'
-    + '<p style="text-align:center;font-size:13px;color:var(--gray);margin-top:22px;letter-spacing:.04em"><b>'+esc(S.nota)+'</b></p>'+band(4,260)+'</div>');
+  /* Página "Investimento · Consolidado" removida a pedido do Eder (30/11/2026):
+     o total geral somado estava assustando o cliente. Os totais seguem por praça
+     no "Resumo modular". */
 
   /* contato */
   const dig = S.contato.fone.replace(/\D/g,''); const wa = dig ? (dig.length<=11?'55'+dig:dig) : '';
