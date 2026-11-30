@@ -57,6 +57,13 @@
         '#tv-sistema-grid{overflow-x:auto;max-width:100%}#panel-tvdespesas{max-width:100%;overflow-x:hidden}' +
         '#einvest-form .anunc-form-row{flex-wrap:wrap}#einvest-form .anunc-form-field{width:100%!important;min-width:0!important;flex:1 1 100%!important}' +
         '#einvest-form .anunc-form-inp{width:100%!important;min-height:44px;font-size:16px}#elev-invest-section{max-width:100%;overflow-x:hidden}}' +
+      // Visão Receita (vídeo do Eder, 30/11): a tabela passava de 1.500 px numa área de 1.230 e sobrava espaço em branco —
+      // os textos não quebravam linha (nowrap). Agora quebram e a tabela cabe na largura da tela.
+      '#lanc-rec-body td{white-space:normal!important;vertical-align:top}#lanc-rec-body td:nth-child(2){min-width:160px;overflow-wrap:anywhere}' +
+      '#lanc-rec-body td:nth-child(3){white-space:nowrap!important}#lanc-rec-body td:nth-child(6) input{width:100%!important;max-width:160px;box-sizing:border-box}' +
+      '#lanc-rec-body td:nth-child(4)>span{margin:2px 4px 2px 0}' +
+      // Módulo (MB e outros): os blocos ficam sempre abertos, um embaixo do outro, sem "Recolher/Expandir" (pedido do Eder, 30/11)
+      '#page-custos .acc-hdr .acc-toggle{display:none!important}#page-custos .acc-hdr{cursor:default}' +
       // Visão Receita: botão "Recebi" no lugar do link de 9 px, busca e filtro
       '.usab-recebi{font:600 13px/1.2 Inter,"DM Sans",system-ui,sans-serif;margin:4px 0 0 6px;padding:7px 12px;min-height:34px;border-radius:8px;cursor:pointer;' +
         'background:#EEEAFB;color:#3E2B9E;border:1px solid #CFC5F3;white-space:nowrap}.usab-recebi:hover{background:#E2DBFA}' +
@@ -296,8 +303,25 @@
     }
   }
 
+  // Módulo: blocos fixos abertos (o clique no cabeçalho não fecha mais)
+  function embrulharAcc() {
+    var orig = global.toggleAcc;
+    if (typeof orig !== 'function' || orig.__usab) return;
+    var novo = function (id) {
+      var hdr = doc.getElementById('acc-hdr-' + id);
+      if (hdr && hdr.closest && hdr.closest('#page-custos')) {
+        if (!hdr.classList.contains('open')) return orig.apply(this, arguments); // reabre se estava fechado
+        return;
+      }
+      return orig.apply(this, arguments);
+    };
+    novo.__usab = true; global.toggleAcc = novo;
+    Array.prototype.forEach.call(doc.querySelectorAll('#page-custos .acc-hdr:not(.open)'), function (h) { var id = h.id.replace('acc-hdr-', ''); try { orig(id); } catch (e) {} });
+  }
+
   function ligar() {
     estilos();
+    embrulharAcc();
     embrulharReceita();
     embrulharSync();
     embrulharRemover('delAnunc', 'anunciantes',
