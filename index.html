@@ -11446,7 +11446,8 @@ function contratosLista(){
   };
   MODULES.forEach(m=>{
     if(m.id==='elev'||m.id==='taroba'||m.id==='radioops') return;
-    m.items.forEach(item=>{ const ro=recObj(m.id,item); if(ro.valor) push(m.label,item,ro.valor,ro.inicio,ro.meses); });
+    // 30/11 (Diego): "Expansão" e os "Pilotos" não são clientes — ficam de fora aqui, igual à tela Clientes (IGNORAR em clientes.js)
+    m.items.forEach(item=>{ if(/^(Outros|Expansão|Cliente Piloto|Franqueado Piloto)$/.test(item)) return; const ro=recObj(m.id,item); if(ro.valor) push(m.label,item,ro.valor,ro.inicio,ro.meses); });
   });
   (typeof anunciantes==='undefined'?[]:anunciantes).forEach(a=>{ if(a.valor) push('Tela Vertical',a.nome,a.valor,a.inicio,a.meses||1); });
   return out;
@@ -16665,7 +16666,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="inicio.js?v=20261127q2"></script>
 <script src="faturamento.js?v=20261127q2"></script>
 <script src="financeiro.js?v=20261127q2"></script>
-<script src="funil.js?v=20261127q2"></script>
+<script src="funil.js?v=20261130b"></script>
 <script src="clientes.js?v=20261127q2"></script>
 <script src="menu.js?v=20261130a"></script>
 <script src="telas2.js?v=20261127q2"></script>
@@ -16673,7 +16674,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261127q2"></script>
 <script src="assistente.js?v=20261029b"></script>
-<script src="usabilidade.js?v=20261127za"></script>
+<script src="usabilidade.js?v=20261130a"></script>
 <link rel="stylesheet" id="tema-v2" href="tema.css?v=20261127x">
 </body>
 </html>

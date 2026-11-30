@@ -117,7 +117,19 @@
         if (a === 'mais') { pg.classList.toggle('fun2-filtros-abertos'); b.setAttribute('aria-expanded', String(pg.classList.contains('fun2-filtros-abertos'))); return; }
         if (prodSel) { prodSel.value = a === 'todos' ? '' : a.slice(5); global.buildLeads(); }
       });
+      // Pesquisa sempre à vista (30/11, Eder: "onde eu pesquiso o cliente?") — vive fora da barra
+      // porque a barra é reconstruída a cada buildLeads e o campo perderia o foco enquanto digita.
+      var bwrap = doc.createElement('div'); bwrap.id = 'fun2-busca-wrap';
+      bwrap.innerHTML = '<label class="fun2-oculto" for="fun2-busca">Buscar lead</label>' +
+        '<input id="fun2-busca" type="search" placeholder="🔎 Buscar lead: nome, contato, telefone, e-mail…" autocomplete="off">';
+      barra.parentNode.insertBefore(bwrap, barra);
+      bwrap.querySelector('#fun2-busca').addEventListener('input', function () {
+        var alvo = doc.getElementById('leads-f-busca');
+        if (alvo) { alvo.value = this.value; global.buildLeads(); }
+      });
     }
+    var fb = doc.getElementById('fun2-busca'), fbAlvo = doc.getElementById('leads-f-busca');
+    if (fb && fbAlvo && doc.activeElement !== fb && fb.value !== fbAlvo.value) fb.value = fbAlvo.value;
     var chips = [['todos', 'Todos', R.total]].concat(Object.keys(R.porProduto).sort(function (a, b) { return R.porProduto[b] - R.porProduto[a]; }).map(function (p) { return ['prod:' + p, (PROD[p] || [p])[0], R.porProduto[p]]; }));
     barra.innerHTML = chips.map(function (c) {
       var on = c[0] === 'todos' ? !atual : c[0] === 'prod:' + atual;
@@ -250,6 +262,10 @@
       '.fun2-btn,.fun2-btn2{min-height:44px;padding:0 16px;border-radius:10px;font:700 14px "DM Sans",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;box-sizing:border-box}' +
       '.fun2-btn{border:0;background:#4E38B2;color:#fff}.fun2-btn:hover{background:#2A1760}.fun2-btn2{border:1px solid #CFC7E6;background:#fff;color:#2A1760;font-weight:600}.fun2-btn2:hover{background:#ECE8FA}' +
       '#fun2-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 28px 4px}' +
+      '#fun2-busca-wrap{padding:10px 28px 0}' +
+      '#fun2-busca{width:100%;max-width:520px;min-height:44px;padding:0 18px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#241A38;font:500 14.5px "DM Sans",system-ui,sans-serif;box-sizing:border-box}' +
+      '#fun2-busca:focus{outline:2px solid #4E38B2;outline-offset:1px}' +
+      '#fun2-busca::placeholder{color:#8A8499}' +
       '.fun2-chip{min-height:40px;padding:0 14px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#3A3446;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
       '.fun2-chip.fun2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}.fun2-mais{border-style:dashed}' +
       '.fun2-resumo{margin-left:auto;font-size:14px;color:#5D5868}' +
