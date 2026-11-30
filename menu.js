@@ -60,6 +60,11 @@
     SUBS.forEach(function (S) { var o = doc.getElementById(S.orig); if (o) o.classList.remove('on'); });
     // página com submenu: as abas de dentro somem (o menu lateral faz esse papel)
     doc.body.classList.add('menu2-com-subs');
+    // título da página = item do submenu (a página Faturamento já tem o título próprio)
+    doc.body.classList.toggle('menu2-sub-fat', at === 'fat:fat');
+    var NOME = {}; SUBS.forEach(function (S) { S.itens.forEach(function (x) { NOME[x[0]] = x[1]; }); });
+    var tit = at.indexOf('fat:') === 0 ? doc.querySelector('#page-contabilidade > .page-hdr .page-title') : at.indexOf('rel:') === 0 ? doc.querySelector('#page-relatorios .page-title') : null;
+    if (tit && NOME[at]) tit.textContent = (at.indexOf('rel:') === 0 ? 'Repasses · ' : '') + NOME[at];
   }
   function montarSubs() {
     SUBS.forEach(function (S) {
@@ -312,7 +317,20 @@
     ['goPage', 'goOperacional'].forEach(function (nome) {
       var f = global[nome];
       if (typeof f !== 'function' || f.__menu2) return;
-      var g = function () { var r = f.apply(this, arguments); try { setTimeout(organizar, 0); } catch (e) {} return r; };
+      var g = function (pg) {
+        // a mesma página redesenhada (ex.: dados carregados) voltava para a 1ª aba: mantém o submenu escolhido
+        var antes = lerGlobal('curPage'), sub0 = nome === 'goPage' ? subAtual() : '';
+        var r = f.apply(this, arguments);
+        try {
+          if (sub0 && antes === pg && subAtual() !== sub0) {
+            var k = sub0.split(':')[1];
+            if (pg === 'contabilidade') global.showContabTab(k, abaContab(k));
+            else if (pg === 'relatorios') global.showRelTab(k, doc.querySelector('#page-relatorios .rel-tab[data-reltab="' + k + '"]'));
+            else if (pg === 'overview' && k !== 'visao') global.switchOvTab(k);
+          }
+        } catch (e) {}
+        try { setTimeout(organizar, 0); } catch (e) {} return r;
+      };
       g.__menu2 = true;
       global[nome] = g;
     });
