@@ -227,8 +227,8 @@
       (d > 0 ? '<circle cx="' + tam / 2 + '" cy="' + tam / 2 + '" r="' + r.toFixed(1) + '" fill="none" stroke="' + cor + '" stroke-width="' + traco + '" stroke-linecap="round" stroke-dasharray="' + d.toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 ' + tam / 2 + ' ' + tam / 2 + ')"/>' : '') +
       '</svg><div><b style="color:' + txt + '">' + Math.round(pct) + '%</b>' + (sub ? '<span style="color:' + sub + '">' + esc(rot) + '</span>' : '') + '</div></div>';
   }
-  // Barras de receita e despesa por mês + linha do resultado. serie: [{rot, rec, desp, prev, atual}]
-  function graficoMeses(serie, opc) {
+  // Barras de receita e despesa por mês + linha do resultado (desenho SVG — reserva quando o ECharts não carrega)
+  function graficoMesesSVG(serie, opc) {
     opc = opc || {};
     var W = 640, H = opc.H || 300, L = 46, R = 8, T = 22, B = 30, pw = W - L - R, ph = H - T - B;
     var max = 0; serie.forEach(function (m) { max = Math.max(max, m.rec, m.desp); });
@@ -259,18 +259,111 @@
     var rot = 'Receita e despesa por mês. ' + real.map(function (m) { return m.rot + ': receita ' + kCurto(m.rec) + ', despesa ' + kCurto(m.desp); }).join('; ');
     return '<svg class="fin2-g" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(rot) + '">' + o.join('') + '</svg>';
   }
+  // ── ECharts (01/12): gráficos interativos; o SVG antigo fica de reserva se o CDN falhar ──
+  var _ecFila = [], _ecInst = [], _ecSeq = 0, _ecCarregando = null, _ecTimer = null;
+  function comEcharts(cb, fb) {
+    if (global.echarts) return cb();
+    if (!_ecCarregando) {
+      _ecCarregando = new Promise(function (res) {
+        var s = doc.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
+        s.onload = res; s.onerror = res;
+        doc.head.appendChild(s);
+      });
+    }
+    _ecCarregando.then(function () { if (global.echarts) cb(); else if (fb) fb(); });
+  }
+  // Enfileira um gráfico e agenda a montagem pro fim da pilha (depois do innerHTML da tela).
+  function ecDiv(altura, option, reserva) {
+    var id = 'fin2-ec-' + (++_ecSeq);
+    _ecFila.push({ id: id, option: option, reserva: reserva || '' });
+    clearTimeout(_ecTimer); _ecTimer = setTimeout(ecMontar, 0);
+    return '<div class="fin2-ec" id="' + id + '" style="height:' + (typeof altura === 'number' ? altura + 'px' : altura) + ';width:100%"></div>';
+  }
+  function ecMontar() {
+    var fila = _ecFila; _ecFila = [];
+    if (!fila.length) return;
+    comEcharts(function () {
+      _ecInst = _ecInst.filter(function (i) { try { if (!doc.body.contains(i.getDom())) { i.dispose(); return false; } } catch (e) { return false; } return true; });
+      fila.forEach(function (f) {
+        var el = doc.getElementById(f.id); if (!el) return;
+        try {
+          var inst = global.echarts.init(el, null, { renderer: 'canvas' });
+          inst.setOption(f.option); _ecInst.push(inst);
+        } catch (e) { if (f.reserva) el.outerHTML = f.reserva; }
+      });
+    }, function () {
+      fila.forEach(function (f) { var el = doc.getElementById(f.id); if (el && f.reserva) el.outerHTML = f.reserva; });
+    });
+  }
+  var _ecResize = null;
+  if (doc.defaultView) doc.defaultView.addEventListener('resize', function () {
+    clearTimeout(_ecResize);
+    _ecResize = setTimeout(function () { _ecInst.forEach(function (i) { try { i.resize(); } catch (e) {} }); }, 150);
+  });
+  var EC_TXT = { fontFamily: '"DM Sans", system-ui, sans-serif' };
+
+  // Barras de receita e despesa por mês + linha do resultado, agora interativo. serie: [{rot, rec, desp, prev, atual}]
+  function graficoMeses(serie, opc) {
+    opc = opc || {};
+    var temDado = function (m) { return m.rec || m.desp; };
+    var option = {
+      aria: { enabled: true }, textStyle: EC_TXT,
+      grid: { left: 6, right: 6, top: opc.soReceita ? 14 : 30, bottom: 2, containLabel: true },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: function (ps) {
+        if (!ps || !ps.length) return '';
+        var m = serie[ps[0].dataIndex] || {};
+        var t = '<b>' + esc(m.rot || '') + (m.prev ? ' · previsto' : '') + '</b>';
+        ps.forEach(function (p2) { if (p2.value == null) return; t += '<br>' + p2.marker + ' ' + p2.seriesName + ': R$ ' + brl(p2.value); });
+        return t;
+      } },
+      xAxis: { type: 'category', data: serie.map(function (m) { return m.rot; }), axisTick: { show: false }, axisLine: { lineStyle: { color: '#E4DFF0' } }, axisLabel: { color: '#8A8499', fontSize: 11.5 } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#F0EDF8' } }, axisLabel: { color: '#8A8499', fontSize: 11, formatter: function (v) { return kCurto(v); } } }
+    };
+    if (opc.soReceita) {
+      option.series = [{ name: 'Receita', type: 'bar', barMaxWidth: 24,
+        data: serie.map(function (m) { return { value: temDado(m) ? m.rec : null, itemStyle: { color: m.atual ? '#4E38B2' : '#8B7BE0', opacity: m.prev ? 0.45 : 1, borderRadius: [4, 4, 0, 0] } }; }) }];
+    } else {
+      option.legend = { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: '#5D5868', fontSize: 11.5 } };
+      option.series = [
+        { name: 'Receita', type: 'bar', barMaxWidth: 16,
+          data: serie.map(function (m) { return { value: temDado(m) ? m.rec : null, itemStyle: { color: '#4E38B2', opacity: m.prev ? 0.45 : 1, borderRadius: [3, 3, 0, 0] } }; }) },
+        { name: 'Despesa', type: 'bar', barMaxWidth: 16,
+          data: serie.map(function (m) { return { value: temDado(m) ? m.desp : null, itemStyle: { color: '#E0A458', opacity: m.prev ? 0.45 : 1, borderRadius: [3, 3, 0, 0] } }; }) },
+        { name: 'Resultado', type: 'line', smooth: true, connectNulls: false, symbolSize: 6,
+          itemStyle: { color: '#15803D' }, lineStyle: { width: 2.5, color: '#15803D' },
+          data: serie.map(function (m) { return temDado(m) ? { value: m.rec - m.desp, symbol: 'circle', itemStyle: { color: m.prev ? '#FFFFFF' : '#15803D', borderColor: '#15803D', borderWidth: 2 } } : null; }),
+          markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { color: '#CFC7E6', type: 'dashed' }, data: [{ yAxis: 0 }] } }
+      ];
+    }
+    return ecDiv(opc.H || 250, option, graficoMesesSVG(serie, opc));
+  }
   function legenda(itens) {
     return '<div class="fin2-leg">' + itens.map(function (x) { return '<span><i style="' + x[0] + '"></i>' + esc(x[1]) + '</span>'; }).join('') + '</div>';
   }
-  function rosca(lista, total, extra) {
-    var tam = 180, r = tam / 2 - 16, C = 2 * Math.PI * r, off = 0, o = [];
+  function roscaSVG(lista) {
+    var r = 74, C = 2 * Math.PI * r, off = 0, o = [];
     lista.forEach(function (f, i) {
       var d = C * f.pct / 100;
       o.push('<circle cx="90" cy="90" r="' + r.toFixed(1) + '" fill="none" stroke="' + PAL[i % PAL.length] + '" stroke-width="26" stroke-dasharray="' + Math.max(d - 2, 1).toFixed(1) + ' ' + C.toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '" transform="rotate(-90 90 90)"/>');
       off += d;
     });
+    return '<svg width="100%" height="100%" viewBox="0 0 180 180" aria-hidden="true">' + (lista.length ? o.join('') : '<circle cx="90" cy="90" r="' + r.toFixed(1) + '" fill="none" stroke="#EFEBF7" stroke-width="26"/>') + '</svg>';
+  }
+  function rosca(lista, total, extra) {
     var rot = 'Receita por módulo: ' + lista.map(function (f) { return f.rot + ' ' + Math.round(f.pct) + '%'; }).join(', ');
-    return '<div class="fin2-rosca" role="img" aria-label="' + esc(rot) + '"><svg width="' + tam + '" height="' + tam + '" viewBox="0 0 180 180" aria-hidden="true">' + (lista.length ? o.join('') : '<circle cx="90" cy="90" r="' + r.toFixed(1) + '" fill="none" stroke="#EFEBF7" stroke-width="26"/>') + '</svg>' +
+    var graf = lista.length ? ecDiv('100%', {
+      aria: { enabled: true }, textStyle: EC_TXT,
+      tooltip: { trigger: 'item', confine: true, formatter: function (p2) {
+        var f = lista[p2.dataIndex] || {};
+        return esc(f.rot || p2.name) + ': <b>R$ ' + brl(f.valor) + '</b> · ' + Math.round(f.pct) + '%';
+      } },
+      series: [{ type: 'pie', radius: ['59%', '86%'], avoidLabelOverlap: false,
+        label: { show: false }, labelLine: { show: false },
+        itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+        data: lista.map(function (f, i) { return { name: f.rot, value: f.valor > 0 ? f.valor : 0.0001, itemStyle: { color: PAL[i % PAL.length] } }; }) }]
+    }, roscaSVG(lista)) : roscaSVG(lista);
+    return '<div class="fin2-rosca" role="img" aria-label="' + esc(rot) + '">' + graf +
       '<div><b>' + kCurto(total) + '</b><span>receita</span></div></div>' +
       '<div class="fin2-rosca-l">' + lista.map(function (f, i) {
         return '<div><i style="background:' + PAL[i % PAL.length] + '"></i><span>' + esc(f.rot) + '</span><b class="fin2-mono">' + curto(f.valor) + '</b><small>' + Math.round(f.pct) + '%</small></div>';
@@ -1024,7 +1117,7 @@
       '.fin2-g-rolar{overflow-x:auto}.fin2-g{width:100%;min-width:520px;height:auto;display:block}' +
       '.fin2-g-eixo{font:13px "DM Mono",ui-monospace,monospace;fill:#5D5868}.fin2-g-mes{font:13px "DM Sans",system-ui,sans-serif;fill:#5D5868}.fin2-g-atual{fill:#241A38;font-weight:700}.fin2-g-res{font:600 13px "DM Mono",ui-monospace,monospace;fill:#15803D}' +
       '.fin2-leg{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13.5px;color:#5D5868}.fin2-leg span{display:inline-flex;align-items:center;gap:7px}.fin2-leg i{width:12px;height:12px;border-radius:3px;display:inline-block}' +
-      '.fin2-rosca{position:relative;width:180px;height:180px;margin:0 auto}.fin2-rosca svg{display:block}.fin2-rosca>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}' +
+      '.fin2-rosca{position:relative;width:180px;height:180px;margin:0 auto}.fin2-rosca svg{display:block}.fin2-rosca>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.fin2-rosca>div:not(.fin2-ec){pointer-events:none}.fin2-rosca>.fin2-ec{display:block}' +
       '.fin2-rosca b{font:500 22px "DM Mono",ui-monospace,monospace}.fin2-rosca span{font-size:13px;color:#5D5868}' +
       '.fin2-rosca-l>div{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #EFEBF7;font-size:14px}.fin2-rosca-l i{width:10px;height:10px;border-radius:3px;flex:none}' +
       '.fin2-rosca-l span{flex:1;min-width:0}.fin2-rosca-l b{font-size:13.5px;font-weight:500}.fin2-rosca-l small{width:40px;text-align:right;font-size:13px;color:#5D5868}' +
