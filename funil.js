@@ -141,6 +141,7 @@
         '<button type="button" class="fun2-chip' + (visao === 'kanban' ? ' fun2-on' : '') + '" aria-pressed="' + (visao === 'kanban') + '" data-fun2="visao:kanban">▦ Kanban</button>' +
         '<button type="button" class="fun2-chip' + (visao === 'tabela' ? ' fun2-on' : '') + '" aria-pressed="' + (visao === 'tabela') + '" data-fun2="visao:tabela">☰ Tabela</button></span>' +
       '<span class="fun2-resumo">Em negociação: R$ ' + brl(R.negociando) + '/mês · fechados: ' + R.fechados + '</span>';
+    avisoFiltros(barra);
 
     // Retornos atrasados: faixa compacta com a lista recolhida
     var hoje = doc.getElementById('leads-hoje');
@@ -170,6 +171,34 @@
     pg.querySelectorAll('.lead-col-hdr').forEach(function (h) {
       Array.prototype.forEach.call(h.childNodes, function (n) { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[✅❌]/g, ''); });
     });
+  }
+
+  // ── Aviso de filtro ativo (01/12, Eder: "sumiu os leads") ────────────────
+  // Os filtros antigos (etapa, origem, período) ficam atrás do "Mais filtros"; quando um deles
+  // liga — ex.: clicou no "＋ N de meses anteriores" do Fechado — as outras colunas zeram e
+  // parece que os leads sumiram. Faixa amarela diz o que está filtrando e limpa num clique.
+  function avisoFiltros(barra) {
+    var v = function (id) { var e = doc.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+    var ETQ = { novo: 'Novo', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', perdido: 'Perdido' };
+    var partes = [];
+    if (v('leads-f-estagio')) partes.push('só a etapa <b>' + esc(ETQ[v('leads-f-estagio')] || v('leads-f-estagio')) + '</b>');
+    if (v('leads-f-origem')) partes.push('origem <b>' + esc(v('leads-f-origem')) + '</b>');
+    if (v('leads-f-ini') || v('leads-f-fim')) {
+      var br = function (d) { return d ? d.split('-').reverse().join('/') : ''; };
+      partes.push('entrada ' + (v('leads-f-ini') ? 'de <b>' + br(v('leads-f-ini')) + '</b> ' : '') + (v('leads-f-fim') ? 'até <b>' + br(v('leads-f-fim')) + '</b>' : ''));
+    }
+    var av = doc.getElementById('fun2-faviso');
+    if (!partes.length) { if (av) av.remove(); return; }
+    if (!av) {
+      av = doc.createElement('div'); av.id = 'fun2-faviso';
+      barra.parentNode.insertBefore(av, barra.nextSibling);
+      av.addEventListener('click', function (ev) {
+        if (!ev.target.closest('[data-fun2-limpar]')) return;
+        try { global.leadsLimparFiltros(); } catch (e) {}
+      });
+    }
+    av.innerHTML = '<span>⚠️ Mostrando ' + partes.join(' · ') + ' — os outros leads continuam aí, só estão filtrados.</span>' +
+      '<button type="button" data-fun2-limpar="1">✕ Limpar filtros</button>';
   }
 
   // ── Visão tabela (01/12, item 3 da lista Twenty): kanban ↔ tabela ordenável ──
@@ -339,6 +368,11 @@
       '.fun2-chip.fun2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}.fun2-mais{border-style:dashed}' +
       '.fun2-resumo{margin-left:auto;font-size:14px;color:#5D5868}' +
       '.fun2-visao{display:inline-flex;gap:0;border-radius:999px;overflow:hidden;border:1px solid #CFC7E6}.fun2-visao .fun2-chip{border:0;border-radius:0;min-height:38px}' +
+      '#fun2-faviso{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 28px 0;padding:10px 16px;background:#FFF7E0;border:1px solid #F0D98C;border-radius:12px;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#6B5A1E}' +
+      '#fun2-faviso b{color:#4A3D0E}' +
+      '#fun2-faviso button{margin-left:auto;min-height:34px;padding:0 14px;border:1px solid #E0C75C;border-radius:999px;background:#fff;color:#6B5A1E;font:700 13px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
+      '#fun2-faviso button:hover{background:#FBEEBF}' +
+      '@media (max-width:760px){#fun2-faviso{margin:8px 16px 0}#fun2-faviso button{margin-left:0}}' +
       '#fun2-tabela{margin:12px 28px;overflow-x:auto;background:#fff;border:1px solid #E4DFF0;border-radius:14px}' +
       '#fun2-tabela table{width:100%;border-collapse:collapse;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#241A38;min-width:780px}' +
       '#fun2-tabela th{text-align:left;font:700 11px "DM Sans",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8A8499;padding:12px 14px;border-bottom:1px solid #E4DFF0;cursor:pointer;white-space:nowrap;user-select:none}' +
