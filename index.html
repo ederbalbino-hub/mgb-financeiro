@@ -13733,6 +13733,37 @@ window.mgbVendaAvulsa=function(leadId,d){
   return item;
 };
 
+// Encerrar contrato (01/12, caso Emagrecentro): o cliente cancelou — sai do faturamento a partir
+// do mês seguinte à última cobrança, mas fica na base (clientesInfo, histórico, jornada, módulo).
+// Como: encurta os meses do contrato (rec/anunciante). O resto vai em cascata: a página Contratos
+// mostra "encerrado", fFatNoContrato/fFatClientesDoHub param de listar, e o fFatPlanilhaSync
+// reenvia meses_contrato pra planilha "MGB Faturamento - Clientes" (noContrato_ exclui no listar).
+window.mgbEncerrarContrato=function(mod,item,ultimoMes){
+  const idx=ym=>{ const m=/^(\d{4})-(\d{2})/.exec(String(ym||'')); return m?(+m[1]*12)+(+m[2]-1):null; };
+  const uIdx=idx(ultimoMes); if(uIdx==null) return {ok:false,erro:'Informe o mês da última cobrança.'};
+  let mexeu=false, inicio='';
+  const ro=((rec||{})[mod]||{})[item];
+  if(ro&&ro.inicio){ const i0=idx(ro.inicio); if(i0!=null){ if(uIdx<i0) return {ok:false,erro:'A última cobrança não pode ser antes do início do contrato ('+ro.inicio.split('-').reverse().join('/')+').'};
+    ro.meses=uIdx-i0+1; inicio=ro.inicio; mexeu=true; } }
+  if(mod==='elev'&&typeof anunciantes!=='undefined'){
+    const an=anunciantes.find(a=>a&&a.nome===item);
+    if(an&&an.inicio){ const i0=idx(an.inicio); if(i0!=null&&uIdx>=i0){ an.meses=uIdx-i0+1; inicio=inicio||an.inicio; mexeu=true; try{ syncAnuncReceita(); }catch(e){} } }
+  }
+  if(!mexeu) return {ok:false,erro:'Não achei o contrato de "'+item+'" em '+mod+' (sem início de cobrança).'};
+  const mesTxt=ultimoMes.split('-').reverse().join('/');
+  try{
+    clientesInfo[mod]=clientesInfo[mod]||{}; const info=clientesInfo[mod][item]=clientesInfo[mod][item]||{};
+    (info.jornada=info.jornada||[]).push({em:new Date().toISOString(),texto:'Contrato encerrado — última cobrança em '+mesTxt+' (cadastro e histórico ficam guardados)'});
+  }catch(e){}
+  try{ const l=(typeof leads!=='undefined'?leads:[]).find(x=>x&&(x.itemCriado===item||x.nome===item)); if(l) mgbLeadLog(l.id,'📕 Contrato encerrado — última cobrança em '+mesTxt); }catch(e){}
+  try{ if(window.mgbAcao) mgbAcao('Encerrou o contrato de '+item+' ('+mod+') — última cobrança '+mesTxt); }catch(e){}
+  try{ if(curMod===mod) buildAll(); }catch(e){}
+  scheduleSave();
+  let avisoPlanilha='';
+  try{ fFatPlanilhaSync(); }catch(e){ avisoPlanilha=' Confira na planilha do Faturamento se a coluna meses_contrato atualizou.'; }
+  return {ok:true,msg:'Contrato de "'+item+'" encerrado: última cobrança '+mesTxt+'. Sai do faturamento no mês seguinte; cadastro e histórico continuam na base.'+avisoPlanilha};
+};
+
 // Condomínio fechado no CRM → unidade no módulo Elevadores + custo fixo do Sistema TV + dados da rede (clientesInfo.elev).
 // Idempotente: se a unidade já existe só completa os dados; a linha de custo só é criada se ainda não houver uma.
 function leadCondoFechar(l){
@@ -16735,7 +16766,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="financeiro.js?v=20261130aud"></script>
 <script src="funil.js?v=20261130b"></script>
 <script src="busca.js?v=20261201a"></script>
-<script src="clientes.js?v=20261130a"></script>
+<script src="clientes.js?v=20261201a"></script>
 <script src="menu.js?v=20261130b"></script>
 <script src="telas2.js?v=20261127q2"></script>
 <script src="painel.js?v=20261130a"></script>
