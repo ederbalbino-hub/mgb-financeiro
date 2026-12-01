@@ -131,6 +131,54 @@
     return '<section class="pnl-bloco"><div class="pnl-bloco-cab"><h3>' + esc(titulo) + '</h3>' + (extra || '') + '</div>' + corpo + (nota ? '<span class="pnl-nota">' + esc(nota) + '</span>' : '') + '</section>';
   }
   function vazio(t) { return '<p class="pnl-vazio">' + esc(t) + '</p>'; }
+
+  // ── ECharts (01/12): gráficos interativos; se o CDN falhar, fica o desenho SVG antigo ──
+  var _ecFila = [], _ecInst = [], _ecSeq = 0, _ecCarregando = null;
+  function comEcharts(cb, fb) {
+    if (global.echarts) return cb();
+    if (!_ecCarregando) {
+      _ecCarregando = new Promise(function (res) {
+        var s = doc.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
+        s.onload = res; s.onerror = res;
+        doc.head.appendChild(s);
+      });
+    }
+    _ecCarregando.then(function () { if (global.echarts) cb(); else if (fb) fb(); });
+  }
+  function ecDiv(altura, option, reserva) {
+    var id = 'pnl-ec-' + (++_ecSeq);
+    _ecFila.push({ id: id, option: option, reserva: reserva || '' });
+    return '<div class="pnl-ec" id="' + id + '" style="height:' + altura + 'px;width:100%"></div>';
+  }
+  function ecMontar() {
+    var fila = _ecFila; _ecFila = [];
+    if (!fila.length) return;
+    comEcharts(function () {
+      _ecInst = _ecInst.filter(function (i) { try { if (!doc.body.contains(i.getDom())) { i.dispose(); return false; } } catch (e) { return false; } return true; });
+      fila.forEach(function (f) {
+        var el = doc.getElementById(f.id); if (!el) return;
+        try {
+          var inst = global.echarts.init(el, null, { renderer: 'canvas' });
+          inst.setOption(f.option); _ecInst.push(inst);
+        } catch (e) { if (f.reserva) el.outerHTML = f.reserva; }
+      });
+    }, function () {
+      fila.forEach(function (f) { var el = doc.getElementById(f.id); if (el && f.reserva) el.outerHTML = f.reserva; });
+    });
+  }
+  var _ecResize = null;
+  if (doc.defaultView) doc.defaultView.addEventListener('resize', function () {
+    clearTimeout(_ecResize);
+    _ecResize = setTimeout(function () { _ecInst.forEach(function (i) { try { i.resize(); } catch (e) {} }); }, 150);
+  });
+  var EC_TXT = { fontFamily: '"DM Sans", system-ui, sans-serif' };
+  function ecEixos(cats) {
+    return {
+      xAxis: { type: 'category', data: cats, axisTick: { show: false }, axisLine: { lineStyle: { color: '#E4DFF0' } }, axisLabel: { color: '#8A8499', fontSize: 11.5 } },
+      yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#F0EDF8' } }, axisLabel: { color: '#8A8499', fontSize: 11 } }
+    };
+  }
   // Faixa compacta (trabalho primeiro — Usabilidade 27/11): os números principais numa linha e o
   // painel completo num botão. Lembra a escolha por área neste navegador.
   function abertoArea(area) { try { return global.localStorage.getItem('mgb_pnl_' + area) === '1'; } catch (e) { return false; } }
@@ -145,7 +193,7 @@
   function montar(p) {
     return (p.hero ? hero(p.hero) : '') + cartoes(p.cartoes) +
       (p.grafico || p.pulso ? '<div class="pnl-g2' + (p.pulso ? '' : ' pnl-g1') + '">' + (p.grafico ? bloco(p.grafico.titulo, p.grafico.extra, p.grafico.corpo, p.grafico.nota) : '') + (p.pulso ? pulso(p.pulso) : '') + '</div>' : '') +
-      (p.blocos && p.blocos.length ? '<div class="pnl-g3" style="grid-template-columns:repeat(' + Math.min(3, p.blocos.length) + ',minmax(0,1fr))">' + p.blocos.join('') + '</div>' : '');
+      (p.blocos && p.blocos.length ? '<div class="pnl-g3" style="grid-template-columns:repeat(' + (p.colunas || Math.min(3, p.blocos.length)) + ',minmax(0,1fr))">' + p.blocos.join('') + '</div>' : '');
   }
 
   // id do módulo a partir do id ou do nome ("MB — Móveis Brasília", "Rádio Interna"…)
@@ -194,15 +242,48 @@
     var prod = Object.keys(porProd).map(function (p) { return { rot: NOME_P[p] || cap(p), valor: porProd[p] }; }).sort(function (a, b) { return b.valor - a.valor; });
     var porResp = {}; abertos.forEach(function (l) { var r = l.responsavel || 'Sem responsável'; porResp[r] = porResp[r] || { n: 0, v: 0 }; porResp[r].n++; porResp[r].v += Number(l.valor) || 0; });
     var resp = Object.keys(porResp).map(function (r) { return { rot: r, valor: porResp[r].v, sub: porResp[r].n + ' em aberto' }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
+    // Funil de verdade (ECharts): etapas na ordem do kanban, largura = quantidade
+    var fDados = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) {
+      var ls = L.filter(function (l) { return l.estagio === s.id; });
+      return { name: String(s.label).replace(/\s*[✅❌]/g, ''), value: ls.length,
+        v: ls.reduce(function (a2, l) { return a2 + (Number(l.valor) || 0); }, 0),
+        itemStyle: { color: cores[s.id] || '#4E38B2' } };
+    });
+    var funilEC = ecDiv(236, {
+      aria: { enabled: true }, textStyle: EC_TXT,
+      tooltip: { trigger: 'item', formatter: function (pr) {
+        var d2 = fDados[pr.dataIndex] || {};
+        return pr.name + ': <b>' + pr.value + '</b> lead' + (pr.value === 1 ? '' : 's') + (d2.v ? ' · R$ ' + brl(d2.v) + '/mês' : '');
+      } },
+      series: [{ type: 'funnel', sort: 'none', orient: 'vertical', left: 4, right: 4, top: 6, bottom: 6,
+        minSize: '24%', maxSize: '100%', gap: 3,
+        label: { show: true, position: 'inside', formatter: '{b}  {c}', color: '#fff', fontSize: 12.5, fontWeight: 600 },
+        emphasis: { label: { fontSize: 13.5 } },
+        itemStyle: { borderWidth: 0, borderRadius: 3 },
+        data: fDados }]
+    }, vazio('Gráfico indisponível sem internet.'));
     return {
       hero: { chip: 'Funil de vendas · ' + MESES_N[H.mes], titulo: 'Em negociação', valor: 'R$ ' + brl(valNeg) + '<small>/mês</small>', frase: neg.length + (neg.length === 1 ? ' negócio em negociação · ' : ' negócios em negociação · ') + abertos.length + ' em aberto somam R$ ' + brl(valAb) + '/mês.',
         nums: [['leads novos no mês', String(doMes.length)], ['fechados', String(fech.length), 'ticket ' + curto(ticket)], ['retornos atrasados', String(atras.length)], ['perdidos', String(perd.length)]],
         anel: [conv, 'conversão'] },
       cartoes: etapas,
-      grafico: { titulo: 'Leads por mês', extra: '<span class="pnl-sub">últimos 6 meses</span>', corpo: barras(serie, { rotA: 'leads', rotB: 'fechados', fmt: function (v) { return Math.round(v); }, rotulo: 'Leads novos e fechados por mês' }) + legenda([['background:#4E38B2', 'leads novos'], ['background:#E0A458', 'viraram cliente']]) },
+      grafico: { titulo: 'Leads por mês', extra: '<span class="pnl-sub">últimos 6 meses</span>', corpo: ecDiv(228, {
+        aria: { enabled: true }, textStyle: EC_TXT,
+        grid: { left: 6, right: 6, top: 30, bottom: 2, containLabel: true },
+        legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: '#5D5868', fontSize: 11.5 } },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        xAxis: ecEixos(serie.map(function (m) { return m.rot; })).xAxis,
+        yAxis: ecEixos([]).yAxis,
+        series: [
+          { name: 'Leads novos', type: 'bar', data: serie.map(function (m) { return m.a; }), itemStyle: { color: '#4E38B2', borderRadius: [3, 3, 0, 0] }, barMaxWidth: 18 },
+          { name: 'Viraram cliente', type: 'bar', data: serie.map(function (m) { return m.b; }), itemStyle: { color: '#E0A458', borderRadius: [3, 3, 0, 0] }, barMaxWidth: 18 }
+        ]
+      }, barras(serie, { rotA: 'leads', rotB: 'fechados', fmt: function (v) { return Math.round(v); }, rotulo: 'Leads novos e fechados por mês' }) + legenda([['background:#4E38B2', 'leads novos'], ['background:#E0A458', 'viraram cliente']])) },
       pulso: { titulo: 'Pulso do funil', sub: 'leads novos nos últimos 6 meses', sigla: 'FN', spark: serie.map(function (m) { return m.a; }),
         tiles: [['CONVERSÃO', Math.round(conv) + '%', '#4ADE80', 'fechados ÷ decididos'], ['EM ABERTO', String(abertos.length), '#FFFFFF', curto(valAb) + '/mês'], ['ATRASADOS', String(atras.length), atras.length ? '#FCA5A5' : '#FFFFFF', 'retornos vencidos'], ['TICKET MÉDIO', curto(ticket), '#C9BEFA', 'dos fechados'], ['NO MÊS', String(doMes.length), DEST, 'leads novos'], ['FECHADOS NO MÊS', String(fechMes.length), '#4ADE80', 'contratos']] },
+      colunas: 2,
       blocos: [
+        bloco('Funil por etapa', chip(Math.round(conv) + '% de conversão', conv >= 50 ? 'ok' : 'acao'), funilEC),
         bloco('Em aberto por produto', chip(abertos.length + ' leads', 'acao'), prod.length ? rosca(prod, String(abertos.length), 'em aberto', function (v) { return String(v); }) : vazio('Nenhum lead em aberto.')),
         bloco('Por responsável', '<span class="pnl-sub">valor em aberto</span>', resp.length ? barrasH(resp, function (v) { return curto(v); }) : vazio('Nenhum lead em aberto.')),
         bloco('Retornos atrasados', atras.length ? chip(String(atras.length), 'erro') : chip('em dia', 'ok'), atras.length ? '<div class="pnl-itens">' + atras.slice(0, 6).map(function (l) { return '<div><i style="background:#B42318"></i><span>' + esc(l.nome) + '<small>' + esc((l.responsavel || '') + (l.lembrete ? ' · era ' + String(l.lembrete).slice(8, 10) + '/' + String(l.lembrete).slice(5, 7) : '')) + '</small></span></div>'; }).join('') + '</div>' : vazio('Nenhum retorno atrasado.'))
@@ -589,8 +670,8 @@
       if (ref && ref.parentNode) ref.parentNode.insertBefore(box, ref.nextSibling); else pg.insertBefore(box, pg.firstChild);
     }
     box.setAttribute('data-area', area);
-    if (dados.hero && !abertoArea(area)) box.innerHTML = faixa(area, dados.hero);
-    else box.innerHTML = montar(dados) + (dados.hero ? '<div class="pnl-recolher"><button type="button" class="pnl-bt2" data-pnl-toggle="' + esc(area) + '" aria-expanded="true">Recolher painel</button></div>' : '');
+    if (dados.hero && !abertoArea(area)) { box.innerHTML = faixa(area, dados.hero); _ecFila = []; }
+    else { box.innerHTML = montar(dados) + (dados.hero ? '<div class="pnl-recolher"><button type="button" class="pnl-bt2" data-pnl-toggle="' + esc(area) + '" aria-expanded="true">Recolher painel</button></div>' : ''); ecMontar(); }
   }
   function atual() {
     var p = ler('curPage', '');
