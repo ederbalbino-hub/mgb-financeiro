@@ -67,6 +67,7 @@
     if (typeof o === 'string') o = { texto: o };
     return abrir(o, function () { return (o.texto ? '<p>' + esc(o.texto) + '</p>' : '') + linhasHtml(o.linhas) + (o.nota ? '<p style="font-size:13px;color:#5D5868">' + esc(o.nota) + '</p>' : ''); }).then(function (v) { return v === true; });
   };
+  global.mgbDialogoEstilos = estilos; // usado por quem monta janela própria com o mesmo visual (tema-vidro.js: Aparência)
   global.mgbAviso = function (texto, titulo) {
     return abrir({ titulo: titulo || 'Atenção', botao: 'OK', semCancelar: true }, function () { return '<p>' + esc(texto) + '</p>'; });
   };

@@ -218,9 +218,18 @@
       var a = hoje.getFullYear(), m = hoje.getMonth(), rec = 0, desp = 0, pes = null;
       try { rec = global.finGetRec(a, m) || 0; desp = global.finGetDesp(a, m) || 0; } catch (e) {}
       try { pes = (global.pessoalRecMes(a, m) || 0) - (global.pessoalDespMes(a, m) || 0); } catch (e) { pes = null; }
-      cards.push('<button type="button" class="ini-mini" data-ini="ir:fin"><span>Receita · ' + nomeMes + '</span><b>' + v(rec) + '</b><small>até agora</small></button>');
-      cards.push('<button type="button" class="ini-mini" data-ini="ir:contas"><span>Despesa · ' + nomeMes + '</span><b>' + v(desp) + '</b><small>até agora</small></button>');
-      cards.push('<button type="button" class="ini-mini" data-ini="ir:fin"><span>Lucro · ' + nomeMes + '</span><b' + (ver && rec - desp < 0 ? ' class="ini-neg"' : '') + '>' + v(rec - desp) + '</b><small>receita − despesa</small></button>');
+      // 01/12 (referência de vidro): minigráfico dos últimos 6 meses em cada número
+      var serie = function (fn) { var o = []; for (var k = 5; k >= 0; k--) { var d = new Date(a, m - k, 1); try { o.push(Number(fn(d.getFullYear(), d.getMonth())) || 0); } catch (e) { o.push(0); } } return o; };
+      var sR = serie(global.finGetRec), sD = serie(global.finGetDesp), sL = sR.map(function (x, i) { return x - sD[i]; });
+      var spark = function (sr, cor) {
+        var mx = Math.max.apply(null, sr), mn = Math.min.apply(null, sr), d = mx - mn || 1, W = 72, H = 22;
+        var pts = sr.map(function (y, i) { return (i * W / (sr.length - 1)).toFixed(1) + ',' + (H - 2 - (y - mn) / d * (H - 4)).toFixed(1); });
+        return '<svg class="ini-spark" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + pts.join(' ') + '" fill="none" stroke="' + cor + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="' + pts[pts.length - 1].split(',')[0] + '" cy="' + pts[pts.length - 1].split(',')[1] + '" r="2.2" fill="' + cor + '"/></svg>';
+      };
+      var tend = function (sr) { var u = sr[sr.length - 1], p = sr[sr.length - 2]; if (!p) return ''; var x = Math.round((u - p) / Math.abs(p) * 100); return ' · ' + (x >= 0 ? '+' : '') + x + '% vs mês passado'; };
+      cards.push('<button type="button" class="ini-mini" data-ini="ir:fin"><span>Receita · ' + nomeMes + '</span><b>' + v(rec) + '</b><small>até agora' + (ver ? tend(sR) : '') + '</small>' + spark(sR, '#15803D') + '</button>');
+      cards.push('<button type="button" class="ini-mini" data-ini="ir:contas"><span>Despesa · ' + nomeMes + '</span><b>' + v(desp) + '</b><small>até agora' + (ver ? tend(sD) : '') + '</small>' + spark(sD, '#B45309') + '</button>');
+      cards.push('<button type="button" class="ini-mini" data-ini="ir:fin"><span>Lucro · ' + nomeMes + '</span><b' + (ver && rec - desp < 0 ? ' class="ini-neg"' : '') + '>' + v(rec - desp) + '</b><small>receita − despesa</small>' + spark(sL, '#4E38B2') + '</button>');
       if (pes !== null) cards.push('<button type="button" class="ini-mini" data-ini="ir:caixa"><span>Saldo pessoal (só você)</span><b>' + v(pes) + '</b><small>Plano de Caixa</small></button>');
     } else {
       cards.push('<button type="button" class="ini-mini" data-ini="atrasados"><span>Boletos vencidos</span><b' + (fat.vencidos ? ' class="ini-neg"' : '') + '>' + fat.vencidos + '</b><small>de ' + nomeMes + '</small></button>');
@@ -439,6 +448,7 @@
       '.ini-mini>span{font-size:12.5px;color:#5D5868;font-weight:600}.ini-mini>b{font:600 19px "DM Mono",ui-monospace,monospace;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ini-mini>small{font-size:12px;color:#5D5868}' +
       '.ini-mini.ini-escuro{background:#2A1760;border-color:#2A1760;color:#fff}.ini-mini.ini-escuro>span,.ini-mini.ini-escuro>small{color:#D9D2F2}.ini-mini.ini-escuro>b{font-family:"DM Sans",system-ui,sans-serif;font-weight:700}' +
       '.ini-mini .ini-barra{height:6px;margin:2px 0 0}.ini-neg{color:#B42318}' +
+      '.ini-mini{position:relative}.ini-spark{position:absolute;right:10px;bottom:9px;width:54px;height:18px;opacity:.9}.ini-mini:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(42,23,96,.12)}.ini-mini{transition:transform .2s cubic-bezier(.3,.8,.3,1),box-shadow .2s}' +
       '.ini-grafico #ini-graf{height:260px;width:100%}' +
       '@media (max-width:640px){.ini-grafico #ini-graf{height:210px}}' +
       '.ini-funil-faixa{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;background:#fff;border:1px solid #E4DFF0;border-radius:12px;padding:9px 14px;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#3A3446}' +
