@@ -115,6 +115,7 @@
         var b = ev.target.closest('[data-fun2]'); if (!b) return;
         var a = b.getAttribute('data-fun2');
         if (a === 'mais') { pg.classList.toggle('fun2-filtros-abertos'); b.setAttribute('aria-expanded', String(pg.classList.contains('fun2-filtros-abertos'))); return; }
+        if (a.indexOf('visao:') === 0) { visao = a.slice(6) === 'tabela' ? 'tabela' : 'kanban'; try { localStorage.setItem('fun2_visao', visao); } catch (e) {} global.buildLeads(); return; }
         if (prodSel) { prodSel.value = a === 'todos' ? '' : a.slice(5); global.buildLeads(); }
       });
       // Pesquisa sempre à vista (30/11, Eder: "onde eu pesquiso o cliente?") — vive fora da barra
@@ -136,6 +137,9 @@
       return '<button type="button" class="fun2-chip' + (on ? ' fun2-on' : '') + '" aria-pressed="' + on + '" data-fun2="' + esc(c[0]) + '">' + esc(c[1]) + ' · ' + c[2] + '</button>';
     }).join('') +
       '<button type="button" class="fun2-chip fun2-mais" data-fun2="mais" aria-expanded="' + pg.classList.contains('fun2-filtros-abertos') + '">Mais filtros</button>' +
+      '<span class="fun2-visao" role="group" aria-label="Modo de exibição">' +
+        '<button type="button" class="fun2-chip' + (visao === 'kanban' ? ' fun2-on' : '') + '" aria-pressed="' + (visao === 'kanban') + '" data-fun2="visao:kanban">▦ Kanban</button>' +
+        '<button type="button" class="fun2-chip' + (visao === 'tabela' ? ' fun2-on' : '') + '" aria-pressed="' + (visao === 'tabela') + '" data-fun2="visao:tabela">☰ Tabela</button></span>' +
       '<span class="fun2-resumo">Em negociação: R$ ' + brl(R.negociando) + '/mês · fechados: ' + R.fechados + '</span>';
 
     // Retornos atrasados: faixa compacta com a lista recolhida
@@ -162,9 +166,74 @@
     }
     // Rótulos das colunas sem emoji e com o total da coluna
     abasEtapas(pg);
+    tabela(pg);
     pg.querySelectorAll('.lead-col-hdr').forEach(function (h) {
       Array.prototype.forEach.call(h.childNodes, function (n) { if (n.nodeType === 3) n.textContent = n.textContent.replace(/\s*[✅❌]/g, ''); });
     });
+  }
+
+  // ── Visão tabela (01/12, item 3 da lista Twenty): kanban ↔ tabela ordenável ──
+  var visao = 'kanban';
+  try { visao = localStorage.getItem('fun2_visao') === 'tabela' ? 'tabela' : 'kanban'; } catch (e) {}
+  var tabOrd = { col: 'estagio', dir: 1 };
+  var ORD_EST = { novo: 0, contatado: 1, negociando: 2, fechado: 3, perdido: 4 };
+  var ESTAGIOS = [['novo', 'Novo'], ['contatado', 'Contatado'], ['negociando', 'Negociando'], ['fechado', 'Fechado'], ['perdido', 'Perdido']];
+  function tabChave(l) {
+    switch (tabOrd.col) {
+      case 'nome': return String(l.nome || '').toLowerCase();
+      case 'produto': return ((PROD[l.produto] || [l.produto || ''])[0] || '').toLowerCase();
+      case 'valor': return Number(l.valor) || 0;
+      case 'estagio': return ORD_EST[l.estagio] !== undefined ? ORD_EST[l.estagio] : 9;
+      case 'retorno': return l.lembrete || '9999-99';
+      default: return l.criado || '';
+    }
+  }
+  function tabela(pg) {
+    var board = doc.getElementById('leads-board'), abas = doc.getElementById('fun2-etapas');
+    var tb = doc.getElementById('fun2-tabela');
+    pg.classList.toggle('fun2-tab', visao === 'tabela');
+    if (visao !== 'tabela') { if (tb) tb.remove(); return; }
+    if (!board) return;
+    if (!tb) {
+      tb = doc.createElement('div'); tb.id = 'fun2-tabela';
+      board.parentNode.insertBefore(tb, board);
+      tb.addEventListener('click', function (ev) {
+        var th = ev.target.closest('th[data-ord]');
+        if (th) { var c = th.getAttribute('data-ord'); if (tabOrd.col === c) tabOrd.dir = -tabOrd.dir; else tabOrd = { col: c, dir: 1 }; tabela(pg); return; }
+        if (ev.target.closest('select,a,button')) return;
+        var tr = ev.target.closest('tr[data-id]'); if (tr) global.openLeadModal('edit', +tr.getAttribute('data-id'));
+      });
+    }
+    var L = []; try { L = (global.leadsFiltrados() || []).slice(); } catch (e) {}
+    L.sort(function (a2, b2) {
+      var x = tabChave(a2), y = tabChave(b2);
+      return (x < y ? -1 : x > y ? 1 : 0) * tabOrd.dir || String(a2.nome || '').localeCompare(String(b2.nome || ''));
+    });
+    var COLS = [['nome', 'Cliente'], ['produto', 'Produto'], ['valor', 'Valor/mês'], ['estagio', 'Etapa'], ['retorno', 'Retorno'], ['criado', 'Entrou'], ['', '']];
+    var cab = COLS.map(function (c2) {
+      if (!c2[0]) return '<th></th>';
+      var on = tabOrd.col === c2[0];
+      return '<th data-ord="' + c2[0] + '"' + (on ? ' class="fun2-ord" aria-sort="' + (tabOrd.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + c2[1] + (on ? (tabOrd.dir > 0 ? ' ↑' : ' ↓') : '') + '</th>';
+    }).join('');
+    var soma = 0;
+    var corpo = L.map(function (l) {
+      if (l.estagio === 'negociando') soma += Number(l.valor) || 0;
+      var venc = false; try { venc = global.leadLembreteVencido(l); } catch (e) {}
+      var s = situacaoLead(l, venc);
+      var tel = String(l.tel || '').replace(/\D/g, '');
+      var ops = ESTAGIOS.map(function (e2) { return '<option value="' + e2[0] + '"' + (l.estagio === e2[0] ? ' selected' : '') + '>' + e2[1] + '</option>'; }).join('');
+      return '<tr data-id="' + l.id + '">' +
+        '<td><b>' + esc(l.nome) + '</b>' + (l.responsavel ? '<span class="fun2-tab-sub">' + esc(l.responsavel) + (l.funcao ? ' · ' + esc(l.funcao) : '') + '</span>' : '') + '</td>' +
+        '<td>' + pill(l.produto) + '</td>' +
+        '<td class="fun2-tab-num">' + (l.valor ? 'R$ ' + brl(l.valor) : '—') + (l.formaPg === 'permuta' ? ' <small>permuta</small>' : '') + '</td>' +
+        '<td><select class="fun2-mover" aria-label="Mover ' + esc(l.nome) + '" onchange="leadChangeStage(' + l.id + ',this.value)">' + ops + '</select></td>' +
+        '<td>' + (s ? '<span class="fun2-sit fun2-' + s.tom + '">' + esc(s.txt) + '</span>' : '—') + '</td>' +
+        '<td class="fun2-tab-num">' + (l.criado ? l.criado.split('-').reverse().slice(0, 2).join('/') + '/' + l.criado.slice(2, 4) : '—') + '</td>' +
+        '<td>' + (tel ? '<a class="fun2-wa" href="https://wa.me/55' + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</td></tr>';
+    }).join('');
+    tb.innerHTML = '<table><thead><tr>' + cab + '</tr></thead><tbody>' +
+      (corpo || '<tr><td colspan="7" class="fun2-tab-vazio">Nenhum lead com esses filtros.</td></tr>') + '</tbody></table>' +
+      '<div class="fun2-tab-rodape">' + L.length + (L.length === 1 ? ' lead' : ' leads') + ' · em negociação R$ ' + brl(soma) + '/mês</div>';
   }
 
   // 27/11 (design/usabilidade): no celular as colunas ficavam cortadas; agora uma aba por etapa e só a coluna escolhida aparece
@@ -269,6 +338,19 @@
       '.fun2-chip{min-height:40px;padding:0 14px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#3A3446;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
       '.fun2-chip.fun2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}.fun2-mais{border-style:dashed}' +
       '.fun2-resumo{margin-left:auto;font-size:14px;color:#5D5868}' +
+      '.fun2-visao{display:inline-flex;gap:0;border-radius:999px;overflow:hidden;border:1px solid #CFC7E6}.fun2-visao .fun2-chip{border:0;border-radius:0;min-height:38px}' +
+      '#fun2-tabela{margin:12px 28px;overflow-x:auto;background:#fff;border:1px solid #E4DFF0;border-radius:14px}' +
+      '#fun2-tabela table{width:100%;border-collapse:collapse;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#241A38;min-width:780px}' +
+      '#fun2-tabela th{text-align:left;font:700 11px "DM Sans",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8A8499;padding:12px 14px;border-bottom:1px solid #E4DFF0;cursor:pointer;white-space:nowrap;user-select:none}' +
+      '#fun2-tabela th.fun2-ord{color:#2A1760}' +
+      '#fun2-tabela td{padding:10px 14px;border-bottom:1px solid #F3F0FA;vertical-align:middle}' +
+      '#fun2-tabela tbody tr{cursor:pointer}#fun2-tabela tbody tr:hover{background:#F8F6FD}#fun2-tabela tbody tr:last-child td{border-bottom:0}' +
+      '.fun2-tab-sub{display:block;font-size:12px;color:#6B6380;font-weight:400}' +
+      '.fun2-tab-num{font-variant-numeric:tabular-nums;white-space:nowrap}.fun2-tab-num small{color:#6B6380}' +
+      '.fun2-tab-vazio{text-align:center;color:#6B6380;padding:26px 14px!important}' +
+      '.fun2-tab-rodape{padding:10px 14px;font-size:12.5px;color:#5D5868;border-top:1px solid #E4DFF0}' +
+      '#page-leads.fun2.fun2-tab .leads-board,#page-leads.fun2.fun2-tab #fun2-etapas{display:none!important}' +
+      '@media (max-width:760px){#fun2-tabela{margin:12px 16px}}' +
       '#page-leads.fun2 #leads-hoje{margin:12px 28px!important}' +
       '.fun2-retornos{background:#FDECEA;border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}' +
       '.fun2-ret-cab{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.fun2-ret-cab b{flex:1 1 300px;color:#7A1A12;font-size:16px}' +
