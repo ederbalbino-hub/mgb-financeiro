@@ -1198,6 +1198,7 @@ body{-webkit-font-smoothing:antialiased}
         <div id="rel-anual-output">
           <div id="rel-anual-titulo" style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;color:var(--text);margin-bottom:4px"></div>
           <div id="rel-anual-resumo" style="font-size:11px;color:var(--muted);margin-bottom:16px"></div>
+          <div id="rel-anual-graf-wrap" style="display:none;margin:0 0 18px;border:1px solid var(--border2);border-radius:10px;padding:10px 8px 2px"><div id="rel-anual-graf" style="height:230px;width:100%"></div></div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Despesas por módulo</div>
           <div style="overflow-x:auto;margin-bottom:22px"><table id="rel-anual-desp"></table></div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Receitas por módulo</div>
@@ -11692,6 +11693,52 @@ function buildRelatorioAnualUI(){
   const lucroAno=dados.recGrandTotal-dados.despGrandTotal;
   g('rel-anual-resumo').innerHTML=`Receita ${f(dados.recGrandTotal)} · Despesa ${f(dados.despGrandTotal)} · `
     +`<b style="color:${lucroAno>=0?'var(--green)':'var(--red)'}">${lucroAno>=0?'Lucro':'Prejuízo'} ${f(Math.abs(lucroAno))}</b>`;
+  relAnualGrafico(dados);
+}
+// ── Gráfico do Relatório Anual (ECharts 01/12): barras receita×despesa + linha do lucro.
+// Renderer SVG e sem animação de propósito: o relatório vira PDF pelo "Imprimir / PDF". Sem CDN, só não aparece (tabelas seguem).
+function mgbComEcharts(cb){
+  if(window.echarts) return cb();
+  if(!window._mgbEcProm){
+    window._mgbEcProm=new Promise(res=>{
+      const s=document.createElement('script');
+      s.src='https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
+      s.onload=res; s.onerror=res;
+      document.head.appendChild(s);
+    });
+  }
+  window._mgbEcProm.then(()=>{ if(window.echarts) cb(); });
+}
+let _relAnualGrafInst=null;
+function relAnualGrafico(dados){
+  const wrap=g('rel-anual-graf-wrap'), el=g('rel-anual-graf');
+  if(!wrap||!el) return;
+  mgbComEcharts(()=>{
+    const d2=_relAnualCache||dados; // usa o ano mais recente se trocarem o ano enquanto a lib carrega
+    wrap.style.display='block';
+    try{ if(_relAnualGrafInst){ _relAnualGrafInst.dispose(); _relAnualGrafInst=null; } }catch(e){}
+    _relAnualGrafInst=echarts.init(el,null,{renderer:'svg'});
+    const brlF=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2});
+    const kF=v=>Math.abs(v)>=1000?('R$ '+Math.round(v/1000)+' mil'):('R$ '+Math.round(v));
+    _relAnualGrafInst.setOption({
+      animation:false,
+      aria:{enabled:true},
+      textStyle:{fontFamily:'"DM Sans", system-ui, sans-serif'},
+      grid:{left:6,right:6,top:30,bottom:2,containLabel:true},
+      legend:{top:0,left:0,itemWidth:12,itemHeight:8,textStyle:{color:'#5D5868',fontSize:11.5}},
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},valueFormatter:v=>v==null?'—':brlF(v)},
+      xAxis:{type:'category',data:MESES,axisTick:{show:false},axisLine:{lineStyle:{color:'#E4DFF0'}},axisLabel:{color:'#8A8499',fontSize:11}},
+      yAxis:{type:'value',splitLine:{lineStyle:{color:'#F0EDF8'}},axisLabel:{color:'#8A8499',fontSize:10.5,formatter:kF}},
+      series:[
+        {name:'Receita',type:'bar',data:d2.recPorMes.map(v=>Math.round(v*100)/100),itemStyle:{color:'#15803D',borderRadius:[3,3,0,0]},barMaxWidth:16},
+        {name:'Despesa',type:'bar',data:d2.despPorMes.map(v=>Math.round(v*100)/100),itemStyle:{color:'#D97745',borderRadius:[3,3,0,0]},barMaxWidth:16},
+        {name:'Lucro',type:'line',smooth:true,symbol:'circle',symbolSize:6,
+          data:d2.recPorMes.map((v,i)=>Math.round((v-d2.despPorMes[i])*100)/100),
+          itemStyle:{color:'#4E38B2'},lineStyle:{width:2.5,color:'#4E38B2'},
+          markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#CFC7E6',type:'dashed'},data:[{yAxis:0}]}}
+      ]
+    });
+  });
 }
 function toggleRelatorioAnual(){
   const el=g('ov-annual-wrap'); if(!el) return;
