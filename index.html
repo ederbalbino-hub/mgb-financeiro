@@ -5606,6 +5606,7 @@ function copiarSpot() {
     <div id="leads-filtros" style="padding:0 22px 4px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
       <div class="anunc-form-field"><label class="anunc-form-lbl">🔎 Pesquisar</label><input class="anunc-form-inp" id="leads-f-busca" type="search" placeholder="Nome, contato, telefone…" oninput="buildLeads()" style="width:200px"></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Produto</label><select class="anunc-form-inp" id="leads-f-prod" onchange="buildLeads()"></select></div>
+      <div class="anunc-form-field"><label class="anunc-form-lbl">Responsável</label><select class="anunc-form-inp" id="leads-f-resp" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Estágio</label><select class="anunc-form-inp" id="leads-f-estagio" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Origem</label><select class="anunc-form-inp" id="leads-f-origem" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Mês</label><select class="anunc-form-inp" id="leads-f-mes" onchange="leadsMesAnoChange()"></select></div>
@@ -13520,6 +13521,14 @@ function initLeadsFiltros(){
   if(oSel && !oSel.options.length){
     oSel.innerHTML='<option value="">Todas as origens</option>'+LEAD_ORIGENS.map(o=>`<option value="${o}">${o}</option>`).join('');
   }
+  const rSel=g('leads-f-resp');
+  if(rSel){
+    const atual=rSel.value;
+    const nomes=[...new Set(leads.map(l=>String(l.responsavel||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const escA=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    rSel.innerHTML='<option value="">Todos os responsáveis</option>'+nomes.map(n=>`<option value="${escA(n)}">${escA(n)}</option>`).join('');
+    if(nomes.includes(atual)) rSel.value=atual;
+  }
   const lomSel=g('lead-origem');
   if(lomSel && !lomSel.options.length){
     lomSel.innerHTML='<option value="">Selecione...</option>'+LEAD_ORIGENS.map(o=>`<option value="${o}">${o}</option>`).join('');
@@ -13557,7 +13566,7 @@ function leadsPeriodoChange(){
   buildLeads();
 }
 function leadsLimparFiltros(){
-  ['leads-f-busca','leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
+  ['leads-f-busca','leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-resp','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
   buildLeads();
 }
 // Busca sem acento/caixa: "joao" acha "João"
@@ -13566,6 +13575,7 @@ function leadsFiltrados(){
   const prod=g('leads-f-prod')?g('leads-f-prod').value:'';
   const estagio=g('leads-f-estagio')?g('leads-f-estagio').value:'';
   const origem=g('leads-f-origem')?g('leads-f-origem').value:'';
+  const resp=g('leads-f-resp')?g('leads-f-resp').value:'';
   const ini=g('leads-f-ini')?g('leads-f-ini').value:'';
   const fim=g('leads-f-fim')?g('leads-f-fim').value:'';
   const busca=leadNorm(g('leads-f-busca')?g('leads-f-busca').value.trim():'');
@@ -13573,6 +13583,7 @@ function leadsFiltrados(){
     if(prod && l.produto!==prod) return false;
     if(estagio && l.estagio!==estagio) return false;
     if(origem && l.origem!==origem) return false;
+    if(resp && String(l.responsavel||'').trim()!==resp) return false;
     if(ini && (!l.criado || l.criado<ini)) return false;
     if(fim && (!l.criado || l.criado>fim)) return false;
     if(busca){
@@ -16823,12 +16834,12 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="inicio.js?v=20261201a"></script>
 <script src="faturamento.js?v=20261130a"></script>
 <script src="financeiro.js?v=20261201a"></script>
-<script src="funil.js?v=20261201d"></script>
+<script src="funil.js?v=20261201e"></script>
 <script src="busca.js?v=20261201a"></script>
 <script src="clientes.js?v=20261201a"></script>
 <script src="menu.js?v=20261130b"></script>
 <script src="telas2.js?v=20261127q2"></script>
-<script src="painel.js?v=20261201b"></script>
+<script src="painel.js?v=20261201c"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261130aud"></script>
 <script src="assistente.js?v=20261029b"></script>

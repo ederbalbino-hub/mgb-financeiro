@@ -104,14 +104,18 @@
       off += d;
     });
     return '<div class="pnl-rosca" role="img" aria-label="' + esc(lista.map(function (f) { return f.rot + ' ' + Math.round(pct(f.valor, tot)) + '%'; }).join(', ')) + '"><svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">' + (tot ? s.join('') : '<circle cx="75" cy="75" r="' + r.toFixed(1) + '" fill="none" stroke="#EFEBF7" stroke-width="22"/>') + '</svg><div><b>' + centro + '</b><span>' + esc(rotCentro) + '</span></div></div>' +
-      '<div class="pnl-lista">' + lista.map(function (f, i) { return '<div><i style="background:' + (f.cor || PAL[i % PAL.length]) + '"></i><span>' + esc(f.rot) + '</span><b class="pnl-mono">' + fmt(f.valor) + '</b><small>' + Math.round(pct(f.valor, tot)) + '%</small></div>'; }).join('') + '</div>';
+      '<div class="pnl-lista">' + lista.map(function (f, i) {
+        var tg2 = f.ir ? 'button type="button" data-pnl-ir="' + esc(f.ir) + '" aria-label="' + esc('Filtrar por ' + f.rot) + '"' : 'div';
+        return '<' + tg2 + '><i style="background:' + (f.cor || PAL[i % PAL.length]) + '"></i><span>' + esc(f.rot) + '</span><b class="pnl-mono">' + fmt(f.valor) + '</b><small>' + Math.round(pct(f.valor, tot)) + '%</small></' + (f.ir ? 'button' : 'div') + '>';
+      }).join('') + '</div>';
   }
   // lista [{rot, sub, valor, cor, txt}]
   function barrasH(lista, fmt) {
     fmt = fmt || curto;
     var mx = Math.max.apply(null, lista.map(function (x) { return Math.abs(x.valor); }).concat([1]));
     return '<div class="pnl-bh">' + lista.map(function (x) {
-      return '<div><span>' + esc(x.rot) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><div class="pnl-bh-t" aria-hidden="true"><i style="width:' + Math.max(x.valor ? 2 : 0, Math.abs(x.valor) / mx * 100).toFixed(1) + '%;background:' + (x.cor || '#4E38B2') + '"></i></div><b class="pnl-mono">' + (x.txt != null ? esc(x.txt) : fmt(x.valor)) + '</b></div>';
+      var tg2 = x.ir ? 'button type="button" data-pnl-ir="' + esc(x.ir) + '" aria-label="' + esc('Filtrar por ' + x.rot) + '"' : 'div';
+      return '<' + tg2 + '><span>' + esc(x.rot) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><div class="pnl-bh-t" aria-hidden="true"><i style="width:' + Math.max(x.valor ? 2 : 0, Math.abs(x.valor) / mx * 100).toFixed(1) + '%;background:' + (x.cor || '#4E38B2') + '"></i></div><b class="pnl-mono">' + (x.txt != null ? esc(x.txt) : fmt(x.valor)) + '</b></' + (x.ir ? 'button' : 'div') + '>';
     }).join('') + '</div>';
   }
   function sparkline(v) {
@@ -205,20 +209,23 @@
     var m = mods.filter(function (mm) { return mm.id === x || String(mm.label).toLowerCase() === String(x).toLowerCase() || String(mm.label).split('—')[0].trim().toLowerCase() === n; })[0];
     return m ? m.id : '';
   }
+  // Abre o CRM com um único filtro aplicado (limpa os demais); initLeadsFiltros antes, pro select já ter as opções.
+  function funilFiltrado(campo, valor) {
+    try {
+      if (typeof global.initLeadsFiltros === 'function') global.initLeadsFiltros();
+      ['leads-f-busca', 'leads-f-prod', 'leads-f-estagio', 'leads-f-origem', 'leads-f-resp', 'leads-f-mes', 'leads-f-ano', 'leads-f-ini', 'leads-f-fim'].forEach(function (fid) { var e2 = doc.getElementById(fid); if (e2) e2.value = ''; });
+      var alvo = doc.getElementById(campo); if (alvo) alvo.value = valor;
+    } catch (e) {}
+    if (typeof global.goPage === 'function') global.goPage('leads');
+    try { global.buildLeads(); } catch (e) {}
+    global.scrollTo(0, 0);
+  }
   function irPara(v) {
     if (v.indexOf('mod:') === 0) { var id = v.slice(4); if (typeof global.drillMod === 'function') { global.drillMod(id); global.scrollTo(0, 0); } }
     else if (v === 'fat' && typeof global.fatAbrirFaturamento === 'function') global.fatAbrirFaturamento();
-    else if (v.indexOf('funil:') === 0) { // abre o CRM já filtrado naquela etapa (01/12)
-      var est = v.slice(6);
-      try {
-        var sel = doc.getElementById('leads-f-estagio');
-        ['leads-f-origem', 'leads-f-ini', 'leads-f-fim', 'leads-f-busca'].forEach(function (fid) { var e2 = doc.getElementById(fid); if (e2) e2.value = ''; });
-        if (sel) sel.value = est;
-      } catch (e) {}
-      if (typeof global.goPage === 'function') global.goPage('leads');
-      try { global.buildLeads(); } catch (e) {}
-      global.scrollTo(0, 0);
-    }
+    else if (v.indexOf('funil:') === 0) funilFiltrado('leads-f-estagio', v.slice(6));
+    else if (v.indexOf('funilp:') === 0) funilFiltrado('leads-f-prod', v.slice(7));
+    else if (v.indexOf('funilr:') === 0) funilFiltrado('leads-f-resp', v.slice(7));
     else if (v.indexOf('lead:') === 0) { // abre direto a ficha do lead (01/12)
       var lid = v.slice(5);
       var ld = (ler('leads', []) || []).filter(function (x) { return String(x.id) === lid; })[0];
@@ -261,9 +268,9 @@
     });
     var porProd = {}; abertos.forEach(function (l) { var p = l.produto || 'outro'; porProd[p] = (porProd[p] || 0) + 1; });
     var NOME_P = { radio: 'Rádio', tv: 'TV Interna', condo: 'Condomínio', elev: 'Tela Vertical', vaapty: 'Vaapty', mb: 'MB' };
-    var prod = Object.keys(porProd).map(function (p) { return { rot: NOME_P[p] || cap(p), valor: porProd[p] }; }).sort(function (a, b) { return b.valor - a.valor; });
+    var prod = Object.keys(porProd).map(function (p) { return { rot: NOME_P[p] || cap(p), valor: porProd[p], ir: 'funilp:' + p }; }).sort(function (a, b) { return b.valor - a.valor; });
     var porResp = {}; abertos.forEach(function (l) { var r = l.responsavel || 'Sem responsável'; porResp[r] = porResp[r] || { n: 0, v: 0 }; porResp[r].n++; porResp[r].v += Number(l.valor) || 0; });
-    var resp = Object.keys(porResp).map(function (r) { return { rot: r, valor: porResp[r].v, sub: porResp[r].n + ' em aberto' }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
+    var resp = Object.keys(porResp).map(function (r) { return { rot: r, valor: porResp[r].v, sub: porResp[r].n + ' em aberto', ir: r === 'Sem responsável' ? '' : 'funilr:' + r }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
     // Funil de verdade (ECharts): etapas na ordem do kanban, largura = quantidade
     var fIds = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) { return s.id; });
     var fDados = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) {
@@ -752,9 +759,9 @@
     '.pnl-spark{width:100%;height:44px;display:block}.pnl-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}' +
     '.pnl-tiles>div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}.pnl-tiles span{font-size:13px;letter-spacing:.08em;font-weight:700;color:#C9C0E6}.pnl-tiles b{font-size:18px;font-weight:500;color:#fff}.pnl-tiles small{font-size:13px;color:#C9C0E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.pnl-rosca{position:relative;width:150px;height:150px;margin:0 auto}.pnl-rosca svg{display:block}.pnl-rosca>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.pnl-rosca b{font:500 18px "DM Mono",ui-monospace,monospace}.pnl-rosca span{font-size:13px;color:#5D5868}' +
-    '.pnl-lista>div,.pnl-itens>div,.pnl-itens>button{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px}.pnl-itens>button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px;cursor:pointer;font-family:inherit;color:inherit}.pnl-itens>button em{font-style:normal;font-size:11.5px;color:#4E38B2;font-weight:600;opacity:0;transition:opacity .12s}.pnl-itens>button:hover em,.pnl-itens>button:focus-visible em{opacity:1}.pnl-itens>button:hover span{text-decoration:underline}.pnl-lista i,.pnl-itens i{width:9px;height:9px;border-radius:3px;flex:none}.pnl-itens i{border-radius:50%}' +
+    '.pnl-lista>div,.pnl-lista>button,.pnl-itens>div,.pnl-itens>button{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px}.pnl-lista>button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px;cursor:pointer;font-family:inherit;color:inherit}.pnl-lista>button:hover span,.pnl-lista>button:focus-visible span{text-decoration:underline}.pnl-itens>button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px;cursor:pointer;font-family:inherit;color:inherit}.pnl-itens>button em{font-style:normal;font-size:11.5px;color:#4E38B2;font-weight:600;opacity:0;transition:opacity .12s}.pnl-itens>button:hover em,.pnl-itens>button:focus-visible em{opacity:1}.pnl-itens>button:hover span{text-decoration:underline}.pnl-lista i,.pnl-itens i{width:9px;height:9px;border-radius:3px;flex:none}.pnl-itens i{border-radius:50%}' +
     '.pnl-lista span,.pnl-itens span{flex:1;min-width:0;display:flex;flex-direction:column}.pnl-itens small{font-size:13px;color:#5D5868}.pnl-lista b,.pnl-itens b{font-size:13px;font-weight:500;white-space:nowrap}.pnl-lista small{width:34px;text-align:right;font-size:13px;color:#5D5868}' +
-    '.pnl-bh{display:flex;flex-direction:column}.pnl-bh>div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;align-items:center;gap:10px;padding:4px 0}.pnl-bh span{font-size:13px;min-width:0;display:flex;flex-direction:column;overflow:hidden}.pnl-bh span small{font-size:13px;color:#5D5868}' +
+    '.pnl-bh{display:flex;flex-direction:column}.pnl-bh>div,.pnl-bh>button{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;align-items:center;gap:10px;padding:4px 0}.pnl-bh>button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;align-items:center;gap:10px;width:100%;padding:4px 0;cursor:pointer;font-family:inherit;color:inherit}.pnl-bh>button:hover span,.pnl-bh>button:focus-visible span{text-decoration:underline}.pnl-bh span{font-size:13px;min-width:0;display:flex;flex-direction:column;overflow:hidden}.pnl-bh span small{font-size:13px;color:#5D5868}' +
     '.pnl-bh-t{position:relative;height:12px;background:#F6F4FA;border-radius:6px;overflow:hidden}.pnl-bh-t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.pnl-bh b{font-size:13px;font-weight:500;text-align:right;white-space:nowrap}' +
     '.pnl-vazio{margin:0;font-size:13px;color:#5D5868}' +
     '.pnl-com-secoes .hub-nav{display:none!important}.pnl-secoes{font-family:\"DM Sans\",system-ui,sans-serif;max-width:1240px;margin:0 auto;padding:6px 22px 4px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}' +
