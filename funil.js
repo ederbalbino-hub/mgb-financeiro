@@ -232,7 +232,7 @@
     var blob = new Blob(['\ufeff' + CAB.join(';') + '\n' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
     var a2 = doc.createElement('a');
     a2.href = URL.createObjectURL(blob);
-    a2.download = 'leads-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a2.download = 'leads-' + hojeISO() + '.csv'; // data local (toISOString dava o dia seguinte depois das 21h)
     doc.body.appendChild(a2); a2.click();
     setTimeout(function () { URL.revokeObjectURL(a2.href); a2.remove(); }, 400);
   }

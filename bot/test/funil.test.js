@@ -8,7 +8,7 @@ const F = require("../../funil.js");
 
 test("situação do cartão: retorno, atrasado, esperando cadastro, cliente", () => {
   assert.deepEqual(F.situacaoLead({ estagio: "novo", lembrete: "2026-10-16T10:00" }, true), { txt: "Retorno 16/10", tom: "erro" });
-  assert.deepEqual(F.situacaoLead({ estagio: "contatado", lembrete: "2026-12-01" }, false), { txt: "Retorno 01/12", tom: "neutro" });
+  assert.deepEqual(F.situacaoLead({ estagio: "contatado", lembrete: "2099-12-01" }, false), { txt: "Retorno 01/12", tom: "neutro" });  // data bem no futuro (a de 2026 virou "hoje")
   assert.equal(F.situacaoLead({ estagio: "novo" }, false).txt, "sem retorno marcado");
   assert.equal(F.situacaoLead({ estagio: "fechado", itemCriado: "None" }).txt, "esperando cadastro");
   assert.equal(F.situacaoLead({ estagio: "fechado", itemCriado: "DM Auto Center" }).txt, "cliente");
