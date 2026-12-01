@@ -6171,8 +6171,15 @@ function copiarSpot() {
 
     <!-- ══════ VÍDEO ══════ -->
     <div id="ferr-video" style="display:none">
-      <div style="padding:2px 22px 8px;font-size:11px;color:var(--muted)">🎬 Processa vídeo no próprio navegador. Na 1ª vez baixa o motor (~30 MB); depois fica rápido. Ideal pra vídeos curtos.</div>
+      <div style="padding:2px 22px 8px;font-size:11px;color:var(--muted)">🎬 Processa vídeo no próprio navegador, rápido e sem uploads — o arquivo não sai do seu computador. Só o GIF baixa um motor maior (~25 MB) na 1ª vez. Use Chrome ou Edge.</div>
       <div class="ferr-grid">
+        <div class="ferr-card" style="border-color:var(--purple)">
+          <div class="ferr-t">📐 Padrão Tela Vertical</div><div class="ferr-d">Ajusta qualquer vídeo de anunciante pro padrão das telas: 1080×1150, até 20 s, sem som.</div>
+          <input type="file" accept="video/*" onchange="vFile(this,'Tv')" class="ferr-file">
+          <div style="font-size:11px;color:var(--muted);margin:8px 0">Começar no segundo <input id="v-tv-ini" type="number" value="0" min="0" class="ferr-in" style="width:70px;display:inline-block"> (pega 20 s a partir daí)</div>
+          <div id="v-tv-info" class="ferr-info"></div>
+          <button id="v-tv-btn" disabled onclick="vTelaVertical()" class="ferr-btn" style="opacity:.5">Gerar vídeo padrão</button>
+        </div>
         <div class="ferr-card">
           <div class="ferr-t">📲 Comprimir p/ WhatsApp</div><div class="ferr-d">Reduz pra enviar sem erro (720p, leve).</div>
           <input type="file" accept="video/*" onchange="vFile(this,'Comp')" class="ferr-file">
@@ -8969,12 +8976,51 @@ async function vRun(file, outName, args, statusId){
   }catch(e){ info.style.color='var(--red)'; info.textContent='⚠ '+(e&&e.message||'erro ao processar'); }
 }
 let _vSel={};
-function vFile(input,which){ _vSel[which]=input.files&&input.files[0]; const map={Comp:'v-comp',Aud:'v-aud',Gif:'v-gif',Conv:'v-conv',Cut:'v-cut'}; const f=_vSel[which]; const btn=document.getElementById(map[which]+'-btn'); if(btn)btn.disabled=!f; ferrMsg(map[which]+'-info', f?(f.name+' · '+ferrKB(f.size)):'',''); }
-function vComprimir(){ vRun(_vSel.Comp,'video-whatsapp.mp4',['-vf','scale=-2:720','-c:v','libx264','-crf','30','-preset','veryfast','-c:a','aac','-b:a','96k','-movflags','+faststart'],'v-comp-info'); }
-function vAudio(){ vRun(_vSel.Aud,'audio.mp3',['-vn','-c:a','libmp3lame','-q:a','4'],'v-aud-info'); }
+function vFile(input,which){ _vSel[which]=input.files&&input.files[0]; const map={Comp:'v-comp',Aud:'v-aud',Gif:'v-gif',Conv:'v-conv',Cut:'v-cut',Tv:'v-tv'}; const f=_vSel[which]; const btn=document.getElementById(map[which]+'-btn'); if(btn)btn.disabled=!f; ferrMsg(map[which]+'-info', f?(f.name+' · '+ferrKB(f.size)):'',''); }
+/* ── Mediabunny 1.66.5 (01/12): motor leve via WebCodecs — sem download de 25 MB, sem COI/reload.
+   Comprimir, converter, cortar, MP3 e o Padrão Tela Vertical rodam aqui; o GIF continua no ffmpeg.wasm acima. ── */
+let _mbMod=null,_mbMp3=null;
+async function vMB(){ if(!_mbMod) _mbMod=import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.min.mjs'); return _mbMod; }
+async function vMBmp3(){ const MB=await vMB(); if(await MB.canEncodeAudio('mp3')) return;
+  if(!_mbMp3){ window.Mediabunny=MB; _mbMp3=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/@mediabunny/mp3-encoder@1.66.5/dist/bundles/mediabunny-mp3-encoder.min.js'; s.onload=res; s.onerror=()=>rej(new Error('não baixou o codificador de MP3')); document.head.appendChild(s); }); }
+  await _mbMp3; if(!(await MB.canEncodeAudio('mp3'))) window.MediabunnyMp3Encoder.registerMp3Encoder();
+}
+function vSeg(t){ t=String(t||'').trim(); if(!t) return null; if(/^\d+([.,]\d+)?$/.test(t)) return parseFloat(t.replace(',','.')); const m=t.split(':').map(Number); if(m.some(isNaN)) return null; return m.length===3?m[0]*3600+m[1]*60+m[2]:m[0]*60+m[1]; }
+async function vMBRun(file,outName,mont,statusId){
+  if(!file) return; const info=document.getElementById(statusId); if(!info) return;
+  info.style.color='var(--purple)'; info.textContent='⏳ Preparando…';
+  try{
+    if(typeof VideoEncoder==='undefined'&&typeof AudioEncoder==='undefined') throw new Error('este navegador não tem o codificador — use o Chrome ou o Edge');
+    const MB=await vMB();
+    const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(file)});
+    const o=await mont(MB,input);
+    const output=new MB.Output({format:o.format,target:new MB.BufferTarget()});
+    const conv=await MB.Conversion.init(Object.assign({input,output},o.opts));
+    if(!conv.isValid){
+      const motivos=(conv.discardedTracks||[]).map(t=>t.reason).filter(r=>r!=='discarded_by_user');
+      throw new Error('não deu pra converter este arquivo'+(motivos.length?' ('+motivos.join(', ')+')':''));
+    }
+    conv.onProgress=pr=>{ info.textContent='⏳ Processando… '+Math.round(pr*100)+'%'; };
+    await conv.execute();
+    const blob=new Blob([output.target.buffer],{type:o.mime});
+    ferrDL(blob,outName,o.mime);
+    info.style.color='var(--green)'; info.textContent='✅ Pronto! '+ferrKB(blob.size)+(file.size?(' (era '+ferrKB(file.size)+')'):'');
+  }catch(e){ info.style.color='var(--red)'; info.textContent='⚠ '+(e&&e.message||'erro ao processar'); }
+}
+function vComprimir(){ vMBRun(_vSel.Comp,'video-whatsapp.mp4',async(MB)=>({ format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4',
+  opts:{ video:{height:720,quality:new MB.Quality({bitrate:1.2e6})}, audio:{quality:new MB.Quality({bitrate:96e3})} } }),'v-comp-info'); }
+function vTelaVertical(){ const ini=Math.max(0,parseFloat(document.getElementById('v-tv-ini').value)||0);
+  vMBRun(_vSel.Tv,'tela-vertical-1080x1150.mp4',async(MB,input)=>{ const dur=await input.computeDuration();
+    if(ini>=dur) throw new Error('o vídeo só tem '+Math.floor(dur)+' s — comece antes disso');
+    return { format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4',
+      opts:{ video:{width:1080,height:1150,fit:'cover',quality:new MB.Quality('high')}, audio:{discard:true}, trim:{start:ini,end:Math.min(dur,ini+20)} } }; },'v-tv-info'); }
+function vAudio(){ vMBRun(_vSel.Aud,'audio.mp3',async(MB)=>{ await vMBmp3(); return { format:new MB.Mp3OutputFormat(), mime:'audio/mpeg', opts:{ video:{discard:true} } }; },'v-aud-info'); }
 function vGif(){ const s=parseInt(document.getElementById('v-gif-seg').value)||6; vRun(_vSel.Gif,'video.gif',['-t',String(s),'-vf','fps=10,scale=360:-1:flags=lanczos'],'v-gif-info'); }
-function vConverter(){ vRun(_vSel.Conv,'convertido.mp4',['-c:v','libx264','-c:a','aac','-preset','veryfast','-movflags','+faststart'],'v-conv-info'); }
-function vCortar(){ const ini=document.getElementById('v-cut-ini').value.trim()||'0'; const fim=document.getElementById('v-cut-fim').value.trim(); const args=['-ss',ini]; if(fim)args.push('-to',fim); args.push('-c','copy'); vRun(_vSel.Cut,'cortado.mp4',args,'v-cut-info'); }
+function vConverter(){ vMBRun(_vSel.Conv,'convertido.mp4',async(MB)=>({ format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4', opts:{} }),'v-conv-info'); }
+function vCortar(){ const ini=vSeg(document.getElementById('v-cut-ini').value)||0; const fim=vSeg(document.getElementById('v-cut-fim').value);
+  vMBRun(_vSel.Cut,'cortado.mp4',async(MB,input)=>{ const dur=await input.computeDuration(); const trim={start:ini,end:fim!=null?Math.min(fim,dur):dur};
+    if(trim.end<=trim.start) throw new Error('o fim precisa ser depois do início');
+    return { format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4', opts:{trim} }; },'v-cut-info'); }
 let _recStream=null,_recorder=null,_recChunks=[];
 function vRecToggle(){
   if(_recorder&&_recorder.state==='recording'){ _recorder.stop(); return; }
