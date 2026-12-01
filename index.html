@@ -573,7 +573,10 @@ tbody td{padding:7px 10px;color:var(--text);vertical-align:middle;white-space:no
 .lead-produto-chip.on{color:#fff;border-color:transparent}
 button.lead-produto-chip{font-family:inherit}
 .lead-produto-chip:focus-visible{outline:2px solid #6C55DB;outline-offset:2px}
-.lead-hist-item{font-size:10.5px;color:var(--muted);background:var(--surface2);border-radius:7px;padding:6px 9px}
+.lead-hist-item{position:relative;font-size:10.5px;color:var(--muted);padding:5px 4px 5px 20px}
+.lead-hist-item::before{content:'';position:absolute;left:6px;top:0;bottom:-2px;width:2px;background:var(--border)}
+.lead-hist-item:last-child::before{bottom:auto;height:14px}
+.lead-hist-item::after{content:'';position:absolute;left:3px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--accent);border:2px solid var(--card)}
 .lead-hist-item b{color:var(--text)}
 .pes-cat-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .pes-cat-grp-lbl{width:100%;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--hint);margin-top:6px;margin-bottom:1px}
@@ -13397,6 +13400,24 @@ function leadToast(msg){
   window._leadToastTimer=setTimeout(()=>{ t.style.display='none'; },3200);
 }
 function leadHoje(){ return diaLocal(); }
+// ── Timeline do lead (01/12, inspirada no Twenty CRM): tudo que acontece com o cliente vira registro ──
+function leadLog(l,texto){
+  if(!l) return;
+  if(!l.historico) l.historico=[];
+  const ag=new Date();
+  l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto});
+}
+window.mgbLeadLog=function(id,texto){
+  const l=(typeof leads!=='undefined'?leads:[]).find(x=>x&&String(x.id)===String(id)); if(!l) return;
+  leadLog(l,texto);
+  try{ if(typeof curLeadId!=='undefined'&&curLeadId===l.id) renderLeadHistorico(l); }catch(e){}
+  try{ scheduleSave(); }catch(e){}
+};
+function leadHistTs(h){
+  if(h.em){ const t=Date.parse(h.em); return isNaN(t)?0:t; }
+  const m=/(\d{2})\/(\d{2})\/(\d{4})(?:[ ,]+(\d{2}):(\d{2}))?/.exec(h.data||''); if(!m) return 0;
+  return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)).getTime();
+}
 // lembrete pode ser 'YYYY-MM-DD' (lembrete do dia, formato antigo) ou 'YYYY-MM-DDTHH:mm' (data+hora, reunião)
 function leadLembreteVencido(l){
   if(!l.lembrete || l.estagio==='fechado' || l.estagio==='perdido') return false;
@@ -13823,7 +13844,7 @@ function openLeadModal(mode,id){
   renderLeadProdutoChips(l ? l.produto : '');
   leadCondoPreencher(l ? l.condo : null, l ? l.itemCriado : null); leadCondoBoxToggle();
   renderLeadEstagioChips(l ? (l.estagio||'novo') : 'novo');
-  renderLeadHistorico(l ? (l.historico||[]) : []);
+  renderLeadHistorico(l || []);
   const modal=g('lead-modal');
   modal.classList.remove('hidden'); modal.classList.add('open');
   modal.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)';
@@ -13958,10 +13979,32 @@ function renderLeadProdutoChips(sel){
   box.innerHTML = leadProdutos().map(m=>`<div class="lead-produto-chip${m.id===_leadProdutoSel?' on':''}" style="${m.id===_leadProdutoSel?`background:${m.color};`:''}" onclick="leadPickProduto('${m.id}')">${m.icon} ${m.label.split('—')[0].trim()}</div>`).join('');
 }
 function leadPickProduto(id){ renderLeadProdutoChips(id===_leadProdutoSel?'':id); leadCondoBoxToggle(); }
-function renderLeadHistorico(hist){
+function renderLeadHistorico(l){
   const box=g('lead-historico-list');
   if(!box) return;
-  box.innerHTML = hist.length ? hist.slice().reverse().map(h=>`<div class="lead-hist-item"><b>${h.data}</b> — ${h.texto}</div>`).join('') : `<div style="font-size:10.5px;color:var(--hint)">Sem registros ainda.</div>`;
+  // Aceita o lead inteiro (timeline completa) ou só o array antigo (compatibilidade)
+  const hist=Array.isArray(l)?l.slice():((l&&l.historico)||[]).slice();
+  // Junta a jornada do cadastro (contrato enviado/assinado, unidade criada no Novo cliente)
+  if(l&&!Array.isArray(l)){
+    try{
+      const alvo=fNormNome(l.itemCriado||l.nome||''), visto={};
+      if(alvo) Object.keys(clientesInfo||{}).forEach(mod=>{
+        if(mod.charAt(0)==='_') return;
+        Object.keys(clientesInfo[mod]||{}).forEach(k=>{
+          const i=clientesInfo[mod][k]; if(!i||!(i.jornada||[]).length) return;
+          if(fNormNome(k)!==alvo&&fNormNome(i.fantasia||'')!==alvo) return;
+          i.jornada.forEach(j=>{
+            const chave=(j.em||'')+'|'+(j.texto||''); if(visto[chave]) return; visto[chave]=1;
+            const d=j.em?new Date(j.em):null;
+            const ico=/assinado/i.test(j.texto||'')?'✅ ':(/enviad/i.test(j.texto||'')?'📨 ':'📄 ');
+            hist.push({em:j.em, data:d?d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'', texto:ico+(j.texto||'')});
+          });
+        });
+      });
+    }catch(e){}
+  }
+  hist.sort((a,b)=>leadHistTs(a)-leadHistTs(b));
+  box.innerHTML = hist.length ? hist.reverse().map(h=>`<div class="lead-hist-item"><b>${h.data}</b> — ${h.texto}</div>`).join('') : `<div style="font-size:10.5px;color:var(--hint)">Sem registros ainda.</div>`;
 }
 function addLeadNota(){
   if(curLeadId==null) return; // salva o lead primeiro
@@ -13971,7 +14014,7 @@ function addLeadNota(){
   const agora=new Date();
   l.historico.push({data:agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto});
   inp.value='';
-  renderLeadHistorico(l.historico);
+  renderLeadHistorico(l);
   scheduleSave();
 }
 // ── Nome do cliente com sugestão: digitou, aparece quem já está cadastrado; escolher preenche os dados e reaproveita o cadastro em outro produto ──
@@ -14071,11 +14114,16 @@ function saveLeadModal(){
     l=leads.find(x=>x.id===curLeadId);
     if(l){
       // Observação mudou → vira registro no Histórico (pedido do Eder 30/11: "não apareceu o meu registro")
-      if(obs!==(l.obs||'').trim()){
-        if(!l.historico) l.historico=[];
-        const ag=new Date();
-        l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:obs?'📝 '+obs:'📝 Observações apagadas'});
+      if(obs!==(l.obs||'').trim()) leadLog(l, obs?'📝 '+obs:'📝 Observações apagadas');
+      // Timeline (01/12): valor, produto e retorno também entram na linha do tempo
+      if(valor!==(l.valor||0)) leadLog(l,'💰 Valor: '+(l.valor?f(l.valor):'—')+' → '+(valor?f(valor):'—')+'/mês');
+      if(_leadProdutoSel!==l.produto){
+        const _a=leadModPor(l.produto), _b=leadModPor(_leadProdutoSel);
+        leadLog(l,'🔁 Produto: '+(_a?_a.label.split('—')[0].trim():(l.produto||'—'))+' → '+(_b?_b.label.split('—')[0].trim():_leadProdutoSel));
       }
+      if(lembrete!==(l.lembrete||'')) leadLog(l, lembrete
+        ? '📅 Retorno marcado pra '+lembrete.slice(0,10).split('-').reverse().join('/')+(lembrete.indexOf('T')>0?' às '+lembrete.slice(11,16):'')
+        : '📅 Retorno removido');
       l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); }
   } else {
     l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};

@@ -828,7 +828,7 @@
 
     // 3. lead do CRM
     if (leadAtual) {
-      leadAtual.itemCriado = d.nome; lancarNaPlanilha();
+      leadAtual.itemCriado = d.nome; lancarNaPlanilha(); try { global.mgbLeadLog(leadAtual.id, '🏷️ Cliente cadastrado pelo Novo cliente — "' + d.nome + '"'); } catch (e) {}
       marcar(3, 'ok', 'Lead <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado.');
     } else {
       marcar(3, 'ok', 'Sem lead do CRM para marcar.');
@@ -1068,7 +1068,7 @@
     } else marcar(2, 'ok', 'Sem custo mensal para lançar.');
 
     // 3. lead do CRM
-    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); marcar(3, 'ok', 'Cliente <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado no CRM.'); }
+    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); try { global.mgbLeadLog(leadAtual.id, '🏷️ Cliente cadastrado pelo Novo cliente — "' + d.nome + '"'); } catch (e) {} marcar(3, 'ok', 'Cliente <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado no CRM.'); }
     try { scheduleSave(); } catch (e) {}                         // eslint-disable-line no-undef
     try { global.buildSidebar(); } catch (e) {}
     try { global.buildHome(); } catch (e) {}
@@ -1234,7 +1234,7 @@
     }
 
     // 3. lead do CRM (antes do envio, para não cadastrar duas vezes se a rede cair)
-    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); marcar(3, 'ok', 'Lead <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado.'); }
+    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); try { global.mgbLeadLog(leadAtual.id, '🏷️ Cliente cadastrado pelo Novo cliente — "' + d.nome + '"'); } catch (e) {} marcar(3, 'ok', 'Lead <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado.'); }
     else marcar(3, 'ok', 'Sem lead do CRM para marcar.');
     try { scheduleSave(); } catch (e) {}                               // eslint-disable-line no-undef
     try { global.buildHome(); } catch (e) {}
@@ -1412,7 +1412,7 @@
     }
 
     // 3. lead
-    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); marcar(3, 'ok', 'Cliente <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado no CRM.'); }
+    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); try { global.mgbLeadLog(leadAtual.id, '🏷️ Cliente cadastrado pelo Novo cliente — "' + d.nome + '"'); } catch (e) {} marcar(3, 'ok', 'Cliente <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado no CRM.'); }
     try { scheduleSave(); } catch (e) {}                         // eslint-disable-line no-undef
     try { global.buildHome(); } catch (e) {}
 
@@ -1568,7 +1568,7 @@
         registrarJornada('vaapty', d.nome, 'Custo de envio do box lançado: R$ ' + envio.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
       }
     } catch (e) { console.warn('cadastro vaapty', e); }
-    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); marcar(3, 'ok', 'Cliente <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado no CRM.'); }
+    if (leadAtual) { leadAtual.itemCriado = d.nome; lancarNaPlanilha(); try { global.mgbLeadLog(leadAtual.id, '🏷️ Cliente cadastrado pelo Novo cliente — "' + d.nome + '"'); } catch (e) {} marcar(3, 'ok', 'Cliente <b>' + esc(leadAtual.nome) + '</b> marcado como cadastrado no CRM.'); }
     try { scheduleSave(); } catch (e) {}                         // eslint-disable-line no-undef
     try { global.buildSidebar(); } catch (e) {}
     try { global.buildHome(); } catch (e) {}
