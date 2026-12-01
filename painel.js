@@ -146,9 +146,9 @@
     }
     _ecCarregando.then(function () { if (global.echarts) cb(); else if (fb) fb(); });
   }
-  function ecDiv(altura, option, reserva) {
+  function ecDiv(altura, option, reserva, aoClicar) {
     var id = 'pnl-ec-' + (++_ecSeq);
-    _ecFila.push({ id: id, option: option, reserva: reserva || '' });
+    _ecFila.push({ id: id, option: option, reserva: reserva || '', aoClicar: aoClicar });
     return '<div class="pnl-ec" id="' + id + '" style="height:' + altura + 'px;width:100%"></div>';
   }
   function ecMontar() {
@@ -160,7 +160,9 @@
         var el = doc.getElementById(f.id); if (!el) return;
         try {
           var inst = global.echarts.init(el, null, { renderer: 'canvas' });
-          inst.setOption(f.option); _ecInst.push(inst);
+          inst.setOption(f.option);
+          if (f.aoClicar) { inst.on('click', f.aoClicar); el.style.cursor = 'pointer'; }
+          _ecInst.push(inst);
         } catch (e) { if (f.reserva) el.outerHTML = f.reserva; }
       });
     }, function () {
@@ -181,7 +183,8 @@
   }
   // Faixa compacta (trabalho primeiro — Usabilidade 27/11): os números principais numa linha e o
   // painel completo num botão. Lembra a escolha por área neste navegador.
-  function abertoArea(area) { try { return global.localStorage.getItem('mgb_pnl_' + area) === '1'; } catch (e) { return false; } }
+  // 01/12 (Eder): o painel do funil nasce ABERTO; o "Recolher" guarda a escolha como antes.
+  function abertoArea(area) { try { var v = global.localStorage.getItem('mgb_pnl_' + area); return v == null ? area === 'leads' : v === '1'; } catch (e) { return area === 'leads'; } }
   function faixa(area, h) {
     return '<section class="pnl-faixa" aria-label="' + esc(h.titulo) + '"><div class="pnl-faixa-t">' + (h.chip ? '<span>' + esc(h.chip) + '</span>' : '') +
       '<b>' + esc(h.titulo) + ' <em class="pnl-mono" style="color:' + (h.cor || DEST) + '">' + h.valor + '</em></b></div>' +
@@ -202,14 +205,33 @@
     var m = mods.filter(function (mm) { return mm.id === x || String(mm.label).toLowerCase() === String(x).toLowerCase() || String(mm.label).split('—')[0].trim().toLowerCase() === n; })[0];
     return m ? m.id : '';
   }
+  function irPara(v) {
+    if (v.indexOf('mod:') === 0) { var id = v.slice(4); if (typeof global.drillMod === 'function') { global.drillMod(id); global.scrollTo(0, 0); } }
+    else if (v === 'fat' && typeof global.fatAbrirFaturamento === 'function') global.fatAbrirFaturamento();
+    else if (v.indexOf('funil:') === 0) { // abre o CRM já filtrado naquela etapa (01/12)
+      var est = v.slice(6);
+      try {
+        var sel = doc.getElementById('leads-f-estagio');
+        ['leads-f-origem', 'leads-f-ini', 'leads-f-fim', 'leads-f-busca'].forEach(function (fid) { var e2 = doc.getElementById(fid); if (e2) e2.value = ''; });
+        if (sel) sel.value = est;
+      } catch (e) {}
+      if (typeof global.goPage === 'function') global.goPage('leads');
+      try { global.buildLeads(); } catch (e) {}
+      global.scrollTo(0, 0);
+    }
+    else if (v.indexOf('lead:') === 0) { // abre direto a ficha do lead (01/12)
+      var lid = v.slice(5);
+      var ld = (ler('leads', []) || []).filter(function (x) { return String(x.id) === lid; })[0];
+      if (typeof global.goPage === 'function') global.goPage('leads');
+      if (ld) { try { global.openLeadModal('edit', ld.id); } catch (e) {} }
+      global.scrollTo(0, 0);
+    }
+  }
   function clique(ev) {
     var tg = ev.target.closest && ev.target.closest('[data-pnl-toggle]');
     if (tg) { var ar = tg.getAttribute('data-pnl-toggle'); try { global.localStorage.setItem('mgb_pnl_' + ar, abertoArea(ar) ? '0' : '1'); } catch (e) {} desenhar(ar); return; }
     var b = ev.target.closest && ev.target.closest('[data-pnl-ir]');
-    if (!b) return;
-    var v = b.getAttribute('data-pnl-ir');
-    if (v.indexOf('mod:') === 0) { var id = v.slice(4); if (typeof global.drillMod === 'function') { global.drillMod(id); global.scrollTo(0, 0); } }
-    else if (v === 'fat' && typeof global.fatAbrirFaturamento === 'function') global.fatAbrirFaturamento();
+    if (b) irPara(b.getAttribute('data-pnl-ir'));
   }
 
   // ── adaptadores por área ─────────────────────────────────────────────────
@@ -235,7 +257,7 @@
     var etapas = ST.map(function (s) {
       var ls = L.filter(function (l) { return l.estagio === s.id; }), v = ls.reduce(function (a, l) { return a + (Number(l.valor) || 0); }, 0);
       var at = ls.filter(vencido).length;
-      return { titulo: String(s.label).replace(/\s*[✅❌]/g, ''), valor: String(ls.length), sub: (v ? curto(v) + '/mês' : 'sem valor') + (at ? ' · ' + at + ' atrasado' + (at > 1 ? 's' : '') : ''), chip: at ? ['retorno atrasado', 'erro'] : null, tom: s.id === 'fechado' ? 'saudavel' : s.id === 'perdido' ? 'critico' : at ? 'atencao' : 'neutro', barra: [pct(ls.length, L.length), cores[s.id] || '#4E38B2'] };
+      return { ir: 'funil:' + s.id, titulo: String(s.label).replace(/\s*[✅❌]/g, ''), valor: String(ls.length), sub: (v ? curto(v) + '/mês' : 'sem valor') + (at ? ' · ' + at + ' atrasado' + (at > 1 ? 's' : '') : ''), chip: at ? ['retorno atrasado', 'erro'] : null, tom: s.id === 'fechado' ? 'saudavel' : s.id === 'perdido' ? 'critico' : at ? 'atencao' : 'neutro', barra: [pct(ls.length, L.length), cores[s.id] || '#4E38B2'] };
     });
     var porProd = {}; abertos.forEach(function (l) { var p = l.produto || 'outro'; porProd[p] = (porProd[p] || 0) + 1; });
     var NOME_P = { radio: 'Rádio', tv: 'TV Interna', condo: 'Condomínio', elev: 'Tela Vertical', vaapty: 'Vaapty', mb: 'MB' };
@@ -243,6 +265,7 @@
     var porResp = {}; abertos.forEach(function (l) { var r = l.responsavel || 'Sem responsável'; porResp[r] = porResp[r] || { n: 0, v: 0 }; porResp[r].n++; porResp[r].v += Number(l.valor) || 0; });
     var resp = Object.keys(porResp).map(function (r) { return { rot: r, valor: porResp[r].v, sub: porResp[r].n + ' em aberto' }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
     // Funil de verdade (ECharts): etapas na ordem do kanban, largura = quantidade
+    var fIds = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) { return s.id; });
     var fDados = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) {
       var ls = L.filter(function (l) { return l.estagio === s.id; });
       return { name: String(s.label).replace(/\s*[✅❌]/g, ''), value: ls.length,
@@ -261,7 +284,7 @@
         emphasis: { label: { fontSize: 13.5 } },
         itemStyle: { borderWidth: 0, borderRadius: 3 },
         data: fDados }]
-    }, vazio('Gráfico indisponível sem internet.'));
+    }, vazio('Gráfico indisponível sem internet.'), function (pr) { if (fIds[pr.dataIndex]) irPara('funil:' + fIds[pr.dataIndex]); });
     return {
       hero: { chip: 'Funil de vendas · ' + MESES_N[H.mes], titulo: 'Em negociação', valor: 'R$ ' + brl(valNeg) + '<small>/mês</small>', frase: neg.length + (neg.length === 1 ? ' negócio em negociação · ' : ' negócios em negociação · ') + abertos.length + ' em aberto somam R$ ' + brl(valAb) + '/mês.',
         nums: [['leads novos no mês', String(doMes.length)], ['fechados', String(fech.length), 'ticket ' + curto(ticket)], ['retornos atrasados', String(atras.length)], ['perdidos', String(perd.length)]],
@@ -286,7 +309,7 @@
         bloco('Funil por etapa', chip(Math.round(conv) + '% de conversão', conv >= 50 ? 'ok' : 'acao'), funilEC),
         bloco('Em aberto por produto', chip(abertos.length + ' leads', 'acao'), prod.length ? rosca(prod, String(abertos.length), 'em aberto', function (v) { return String(v); }) : vazio('Nenhum lead em aberto.')),
         bloco('Por responsável', '<span class="pnl-sub">valor em aberto</span>', resp.length ? barrasH(resp, function (v) { return curto(v); }) : vazio('Nenhum lead em aberto.')),
-        bloco('Retornos atrasados', atras.length ? chip(String(atras.length), 'erro') : chip('em dia', 'ok'), atras.length ? '<div class="pnl-itens">' + atras.slice(0, 6).map(function (l) { return '<div><i style="background:#B42318"></i><span>' + esc(l.nome) + '<small>' + esc((l.responsavel || '') + (l.lembrete ? ' · era ' + String(l.lembrete).slice(8, 10) + '/' + String(l.lembrete).slice(5, 7) : '')) + '</small></span></div>'; }).join('') + '</div>' : vazio('Nenhum retorno atrasado.'))
+        bloco('Retornos atrasados', atras.length ? chip(String(atras.length), 'erro') : chip('em dia', 'ok'), atras.length ? '<div class="pnl-itens">' + atras.slice(0, 6).map(function (l) { return '<button type="button" data-pnl-ir="lead:' + esc(String(l.id)) + '" aria-label="' + esc('Abrir o lead ' + l.nome) + '"><i style="background:#B42318"></i><span>' + esc(l.nome) + '<small>' + esc((l.responsavel || '') + (l.lembrete ? ' · era ' + String(l.lembrete).slice(8, 10) + '/' + String(l.lembrete).slice(5, 7) : '')) + '</small></span><em aria-hidden="true">abrir ›</em></button>'; }).join('') + '</div>' : vazio('Nenhum retorno atrasado.'))
       ]
     };
   };
@@ -729,7 +752,7 @@
     '.pnl-spark{width:100%;height:44px;display:block}.pnl-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}' +
     '.pnl-tiles>div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}.pnl-tiles span{font-size:13px;letter-spacing:.08em;font-weight:700;color:#C9C0E6}.pnl-tiles b{font-size:18px;font-weight:500;color:#fff}.pnl-tiles small{font-size:13px;color:#C9C0E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.pnl-rosca{position:relative;width:150px;height:150px;margin:0 auto}.pnl-rosca svg{display:block}.pnl-rosca>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.pnl-rosca b{font:500 18px "DM Mono",ui-monospace,monospace}.pnl-rosca span{font-size:13px;color:#5D5868}' +
-    '.pnl-lista>div,.pnl-itens>div{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px}.pnl-lista i,.pnl-itens i{width:9px;height:9px;border-radius:3px;flex:none}.pnl-itens i{border-radius:50%}' +
+    '.pnl-lista>div,.pnl-itens>div,.pnl-itens>button{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px}.pnl-itens>button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px;cursor:pointer;font-family:inherit;color:inherit}.pnl-itens>button em{font-style:normal;font-size:11.5px;color:#4E38B2;font-weight:600;opacity:0;transition:opacity .12s}.pnl-itens>button:hover em,.pnl-itens>button:focus-visible em{opacity:1}.pnl-itens>button:hover span{text-decoration:underline}.pnl-lista i,.pnl-itens i{width:9px;height:9px;border-radius:3px;flex:none}.pnl-itens i{border-radius:50%}' +
     '.pnl-lista span,.pnl-itens span{flex:1;min-width:0;display:flex;flex-direction:column}.pnl-itens small{font-size:13px;color:#5D5868}.pnl-lista b,.pnl-itens b{font-size:13px;font-weight:500;white-space:nowrap}.pnl-lista small{width:34px;text-align:right;font-size:13px;color:#5D5868}' +
     '.pnl-bh{display:flex;flex-direction:column}.pnl-bh>div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;align-items:center;gap:10px;padding:4px 0}.pnl-bh span{font-size:13px;min-width:0;display:flex;flex-direction:column;overflow:hidden}.pnl-bh span small{font-size:13px;color:#5D5868}' +
     '.pnl-bh-t{position:relative;height:12px;background:#F6F4FA;border-radius:6px;overflow:hidden}.pnl-bh-t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.pnl-bh b{font-size:13px;font-weight:500;text-align:right;white-space:nowrap}' +
