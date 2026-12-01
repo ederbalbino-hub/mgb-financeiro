@@ -8198,7 +8198,8 @@ function fFatUltimoPag(r){
   let out=null;
   for(const M of C.meses){
     const h=fatEmissoes[r.id+'|'+M.a+'-'+String(M.m+1).padStart(2,'0')];
-    if(h&&h.pg){ out={st:h.pg,lbl:M.lbl}; break; }
+    // Baixa manual vence o status do boleto (01/12, caso Arel): pagou por fora, o boleto fica "vencido" no Asaas
+    if(h&&(h.pgManual||h.pg)){ out={st:h.pgManual?'pago':h.pg,lbl:M.lbl}; break; }
     let achou=null; try{ (fFatAlvos(r,M.linhas)||[]).forEach(al=>{ const pg=((recPagamentos[al.mod]||{})[al.item]||{})[M.k]; if(pg&&(pg.pago||(pg.asaas&&pg.asaas.st))&&!achou) achou=pg; }); }catch(e){}
     if(achou){ out={st:achou.pago?'pago':(achou.asaas&&achou.asaas.st)||'pendente',lbl:M.lbl}; break; }
   }
