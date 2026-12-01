@@ -95,6 +95,10 @@
     '.nv-badge[hidden]{display:none}' +
     '#nv-mob{display:none;align-items:center;gap:2px;margin-left:auto}#nv-mob button{position:relative;width:40px;height:40px;border:0;background:none;color:#2A1760;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer}' +
     '@media (max-width:768px){#nv-mob{display:flex}#nv-sino-menu{display:none}}' +
+    '#nv-mob #mgb-pill{position:relative!important;right:auto!important;bottom:auto!important;z-index:auto!important;margin-left:2px}' +
+    '#nv-mob #mgb-pill>button{height:36px!important;width:36px;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;justify-content:center}' +
+    '#nv-mob #mgb-pill>button>span:not(.av){display:none}#nv-mob #mgb-pill .av{width:32px;height:32px;font-size:13px}' +
+    '#nv-mob #mgb-painel{position:fixed!important;top:62px!important;right:8px!important;bottom:auto!important;left:auto!important;width:min(300px,calc(100vw - 16px))!important;z-index:100200}' +
     '#nv-sino{position:fixed;z-index:100300;max-height:70vh;display:flex;flex-direction:column;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border:1px solid rgba(255,255,255,.85);border-radius:16px;box-shadow:0 18px 50px rgba(42,23,96,.25);font-family:"DM Sans",system-ui,sans-serif;color:#241A38;animation:nvSurge .2s cubic-bezier(.3,.8,.3,1);box-sizing:border-box}' +
     '#nv-sino[hidden]{display:none}' +
     '.nv-s-cab{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:12px 14px 6px}.nv-s-cab b{font-size:15px}.nv-s-cab>span{font-size:12.5px;color:#5D5868;flex:1}' +
@@ -130,6 +134,15 @@
   var matT = null;
   function agendar() { clearTimeout(matT); matT = setTimeout(materializar, 40); }
 
+  // ── Celular: a bolinha da conta (acesso.js) sai do canto de baixo, onde cobria botões, e vai para o topo ao lado do sino ──
+  function celular() { return !!(global.matchMedia && global.matchMedia('(max-width: 768px)').matches); }
+  function contaNoTopo() {
+    var pill = doc.getElementById('mgb-pill'), mob = doc.getElementById('nv-mob');
+    if (!pill || !mob) return;
+    if (celular()) { if (pill.parentNode !== mob) mob.appendChild(pill); }
+    else if (pill.parentNode === mob) doc.body.appendChild(pill); // o menu.js leva para o pé do menu no computador
+  }
+
   function ligar() {
     if (!doc.getElementById('nv-css')) { var s = doc.createElement('style'); s.id = 'nv-css'; s.textContent = CSS; doc.head.appendChild(s); }
     montarBotoes();
@@ -147,6 +160,9 @@
     var pg = doc.getElementById('page-home'), t = null;
     if (pg && global.MutationObserver) new global.MutationObserver(function () { clearTimeout(t); t = setTimeout(contar, 120); }).observe(pg, { childList: true, subtree: true });
     setTimeout(contar, 1500);
+    contaNoTopo();
+    if (global.MutationObserver) new global.MutationObserver(function () { var p = doc.getElementById('mgb-pill'); if (p && celular() && p.parentNode !== doc.getElementById('nv-mob')) contaNoTopo(); }).observe(doc.body, { childList: true });
+    if (global.matchMedia) { var mq = global.matchMedia('(max-width: 768px)'); if (mq.addEventListener) mq.addEventListener('change', function () { setTimeout(contaNoTopo, 0); }); }
   }
 
   global.MGBNavega = { materializar: materializar, abrirSino: function () { var b = doc.querySelector('[data-nv-sino]'); if (b) abrirSino(b); } };

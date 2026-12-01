@@ -1,7 +1,7 @@
 /* Hub MGB — tema "Vidro" (pedido do Diego em 01/12/2026, referência: painéis de vidro estilo visionOS).
  *
  * Painéis de vidro fosco (translúcidos, com desfoque) flutuando sobre uma foto desfocada de um prédio da rede.
- * É um tema que LIGA E DESLIGA: o visual claro aprovado continua sendo o padrão. A escolha fica no navegador
+ * É um tema que LIGA E DESLIGA. Desde 01/12/2026 o Vidro é o PADRÃO (pedido do Diego); o claro fica a um clique. A escolha fica no navegador
  * de cada pessoa (localStorage "mgb_tema"). Botão "Visual: Vidro / Claro" no Início e no pé do menu.
  * Só CSS por cima das telas: nada muda nos dados nem no comportamento.
  * Vidro claro (texto escuro continua legível em todas as telas, inclusive nas que têm cores escritas no HTML).
@@ -114,7 +114,7 @@
     setTimeout(function () { var r = fundo.querySelector('input'); if (r) r.focus(); }, 30);
   }
 
-  function ligado() { try { return global.localStorage.getItem(K) === 'vidro'; } catch (e) { return false; } }
+  function ligado() { try { return global.localStorage.getItem(K) !== 'claro'; } catch (e) { return true; } } // 01/12: Vidro virou o padrão (Diego); quem escolheu o claro continua no claro
   function aplicar(on) {
     doc.body.classList.toggle('tema-vidro', !!on);
     var apb = doc.getElementById('tema-ap-menu'); if (apb) apb.hidden = !on;
