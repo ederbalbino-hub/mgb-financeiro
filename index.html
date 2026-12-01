@@ -14182,6 +14182,18 @@ function deleteLead(){
   buildLeads();
   scheduleSave();
 }
+// Exclusão em lote (01/12, ações em lote da visão Tabela — funil.js). A confirmação fica na tabela.
+window.mgbLeadsExcluir=function(ids){
+  const set={}; (ids||[]).forEach(id=>set[String(id)]=1);
+  const saem=leads.filter(l=>l&&set[String(l.id)]);
+  if(!saem.length) return 0;
+  saem.forEach(l=>{ if(l.calEventId) try{ leadDeleteCalendarEvent(l); }catch(e){} });
+  leads=leads.filter(l=>!(l&&set[String(l.id)]));
+  buildLeads();
+  scheduleSave();
+  try{ if(window.mgbAcao) mgbAcao('Excluiu '+saem.length+' lead(s) do CRM: '+saem.map(l=>l.nome).join(', ').slice(0,180)); }catch(e){}
+  return saem.length;
+};
 
 // ── GOOGLE SHEETS CONFIG (via Apps Script) ───────────────────────────────
 // Estado do hub: passa pelo Vercel (exige login). O Apps Script só aceita o segredo que fica no servidor (11/2026).
@@ -16764,7 +16776,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="inicio.js?v=20261130a"></script>
 <script src="faturamento.js?v=20261130a"></script>
 <script src="financeiro.js?v=20261130aud"></script>
-<script src="funil.js?v=20261201c"></script>
+<script src="funil.js?v=20261201d"></script>
 <script src="busca.js?v=20261201a"></script>
 <script src="clientes.js?v=20261201a"></script>
 <script src="menu.js?v=20261130b"></script>

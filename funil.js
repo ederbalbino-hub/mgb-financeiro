@@ -217,6 +217,35 @@
       default: return l.criado || '';
     }
   }
+  // ── Ações em lote (01/12, item 4 da lista Twenty): marcar leads na tabela e agir de uma vez ──
+  var selIds = {}, loteConfirma = false;
+  function selLista(L) { return L.filter(function (l) { return selIds[l.id]; }); }
+  function csvLote(ls) {
+    var CAB = ['Nome', 'Responsável', 'Função', 'Telefone', 'E-mail', 'Produto', 'Etapa', 'Valor/mês', 'Origem', 'Entrou', 'Retorno', 'Observações'];
+    var cel = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var linhas = ls.map(function (l) {
+      return [l.nome, l.responsavel, l.funcao, l.tel, l.email, (PROD[l.produto] || [l.produto || ''])[0], l.estagio,
+        l.valor ? String(l.valor).replace('.', ',') : '', l.origem, l.criado, l.lembrete, l.obs].map(cel).join(';');
+    });
+    var blob = new Blob(['\ufeff' + CAB.join(';') + '\n' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
+    var a2 = doc.createElement('a');
+    a2.href = URL.createObjectURL(blob);
+    a2.download = 'leads-' + new Date().toISOString().slice(0, 10) + '.csv';
+    doc.body.appendChild(a2); a2.click();
+    setTimeout(function () { URL.revokeObjectURL(a2.href); a2.remove(); }, 400);
+  }
+  function barraLote(n) {
+    if (!n) return '';
+    var ops = ESTAGIOS.map(function (e2) { return '<option value="' + e2[0] + '">' + e2[1] + '</option>'; }).join('');
+    return '<div id="fun2-lote"><b>' + n + (n === 1 ? ' selecionado' : ' selecionados') + '</b>' +
+      '<label>Mover para <select id="fun2-lote-mover"><option value="">escolha…</option>' + ops + '</select></label>' +
+      '<button type="button" data-lote="csv">⬇ Exportar CSV</button>' +
+      (loteConfirma
+        ? '<span class="fun2-lote-conf">Excluir ' + n + ' lead(s)? <button type="button" data-lote="del-sim">Sim, excluir</button><button type="button" data-lote="del-nao">Não</button></span>'
+        : '<button type="button" data-lote="del" class="fun2-lote-del">🗑 Excluir</button>') +
+      '<button type="button" data-lote="limpar">✕ Limpar seleção</button></div>';
+  }
+
   function tabela(pg) {
     var board = doc.getElementById('leads-board'), abas = doc.getElementById('fun2-etapas');
     var tb = doc.getElementById('fun2-tabela');
@@ -229,8 +258,41 @@
       tb.addEventListener('click', function (ev) {
         var th = ev.target.closest('th[data-ord]');
         if (th) { var c = th.getAttribute('data-ord'); if (tabOrd.col === c) tabOrd.dir = -tabOrd.dir; else tabOrd = { col: c, dir: 1 }; tabela(pg); return; }
-        if (ev.target.closest('select,a,button')) return;
+        if (ev.target.closest('select,a,button,input,label')) return;
         var tr = ev.target.closest('tr[data-id]'); if (tr) global.openLeadModal('edit', +tr.getAttribute('data-id'));
+      });
+      tb.addEventListener('change', function (ev) {
+        var t = ev.target;
+        if (t.id === 'fun2-ck-todos') {
+          var L2 = []; try { L2 = global.leadsFiltrados() || []; } catch (e) {}
+          selIds = {}; if (t.checked) L2.forEach(function (l) { selIds[l.id] = 1; });
+          loteConfirma = false; tabela(pg); return;
+        }
+        if (t.classList.contains('fun2-ck')) {
+          var id = t.getAttribute('data-ck');
+          if (t.checked) selIds[id] = 1; else delete selIds[id];
+          loteConfirma = false; tabela(pg); return;
+        }
+        if (t.id === 'fun2-lote-mover' && t.value) {
+          var alvo = t.value, ids = Object.keys(selIds);
+          ids.forEach(function (id2) { try { global.leadChangeStage(+id2, alvo); } catch (e) {} });
+          selIds = {}; loteConfirma = false; global.buildLeads();
+        }
+      });
+      tb.addEventListener('click', function (ev) {
+        var b2 = ev.target.closest('[data-lote]'); if (!b2) return;
+        var a2 = b2.getAttribute('data-lote');
+        var L2 = []; try { L2 = global.leadsFiltrados() || []; } catch (e) {}
+        if (a2 === 'limpar') { selIds = {}; loteConfirma = false; tabela(pg); }
+        else if (a2 === 'csv') csvLote(selLista(L2));
+        else if (a2 === 'del') { loteConfirma = true; tabela(pg); }
+        else if (a2 === 'del-nao') { loteConfirma = false; tabela(pg); }
+        else if (a2 === 'del-sim') {
+          var n = 0; try { n = global.mgbLeadsExcluir(Object.keys(selIds)); } catch (e) {}
+          selIds = {}; loteConfirma = false;
+          try { global.leadToast(n ? '🗑 ' + n + ' lead(s) excluído(s)' : '⚠ Nada foi excluído'); } catch (e) {}
+          global.buildLeads();
+        }
       });
     }
     var L = []; try { L = (global.leadsFiltrados() || []).slice(); } catch (e) {}
@@ -238,8 +300,13 @@
       var x = tabChave(a2), y = tabChave(b2);
       return (x < y ? -1 : x > y ? 1 : 0) * tabOrd.dir || String(a2.nome || '').localeCompare(String(b2.nome || ''));
     });
-    var COLS = [['nome', 'Cliente'], ['produto', 'Produto'], ['valor', 'Valor/mês'], ['estagio', 'Etapa'], ['retorno', 'Retorno'], ['criado', 'Entrou'], ['', '']];
+    // tira da seleção quem saiu do filtro (não excluir/mover alguém que não está na tela)
+    var naTela = {}; L.forEach(function (l) { naTela[l.id] = 1; });
+    Object.keys(selIds).forEach(function (id) { if (!naTela[id]) delete selIds[id]; });
+    var nSel = Object.keys(selIds).length;
+    var COLS = [['ck', ''], ['nome', 'Cliente'], ['produto', 'Produto'], ['valor', 'Valor/mês'], ['estagio', 'Etapa'], ['retorno', 'Retorno'], ['criado', 'Entrou'], ['', '']];
     var cab = COLS.map(function (c2) {
+      if (c2[0] === 'ck') return '<th class="fun2-th-ck"><input type="checkbox" id="fun2-ck-todos" aria-label="Selecionar todos"' + (nSel && nSel === L.length ? ' checked' : '') + '></th>';
       if (!c2[0]) return '<th></th>';
       var on = tabOrd.col === c2[0];
       return '<th data-ord="' + c2[0] + '"' + (on ? ' class="fun2-ord" aria-sort="' + (tabOrd.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + c2[1] + (on ? (tabOrd.dir > 0 ? ' ↑' : ' ↓') : '') + '</th>';
@@ -251,7 +318,8 @@
       var s = situacaoLead(l, venc);
       var tel = String(l.tel || '').replace(/\D/g, '');
       var ops = ESTAGIOS.map(function (e2) { return '<option value="' + e2[0] + '"' + (l.estagio === e2[0] ? ' selected' : '') + '>' + e2[1] + '</option>'; }).join('');
-      return '<tr data-id="' + l.id + '">' +
+      return '<tr data-id="' + l.id + '"' + (selIds[l.id] ? ' class="fun2-tr-sel"' : '') + '>' +
+        '<td class="fun2-td-ck"><input type="checkbox" class="fun2-ck" data-ck="' + l.id + '"' + (selIds[l.id] ? ' checked' : '') + ' aria-label="Selecionar ' + esc(l.nome) + '"></td>' +
         '<td><b>' + esc(l.nome) + '</b>' + (l.responsavel ? '<span class="fun2-tab-sub">' + esc(l.responsavel) + (l.funcao ? ' · ' + esc(l.funcao) : '') + '</span>' : '') + '</td>' +
         '<td>' + pill(l.produto) + '</td>' +
         '<td class="fun2-tab-num">' + (l.valor ? 'R$ ' + brl(l.valor) : '—') + (l.formaPg === 'permuta' ? ' <small>permuta</small>' : '') + '</td>' +
@@ -260,8 +328,8 @@
         '<td class="fun2-tab-num">' + (l.criado ? l.criado.split('-').reverse().slice(0, 2).join('/') + '/' + l.criado.slice(2, 4) : '—') + '</td>' +
         '<td>' + (tel ? '<a class="fun2-wa" href="https://wa.me/55' + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</td></tr>';
     }).join('');
-    tb.innerHTML = '<table><thead><tr>' + cab + '</tr></thead><tbody>' +
-      (corpo || '<tr><td colspan="7" class="fun2-tab-vazio">Nenhum lead com esses filtros.</td></tr>') + '</tbody></table>' +
+    tb.innerHTML = barraLote(nSel) + '<table><thead><tr>' + cab + '</tr></thead><tbody>' +
+      (corpo || '<tr><td colspan="8" class="fun2-tab-vazio">Nenhum lead com esses filtros.</td></tr>') + '</tbody></table>' +
       '<div class="fun2-tab-rodape">' + L.length + (L.length === 1 ? ' lead' : ' leads') + ' · em negociação R$ ' + brl(soma) + '/mês</div>';
   }
 
@@ -383,6 +451,17 @@
       '.fun2-tab-num{font-variant-numeric:tabular-nums;white-space:nowrap}.fun2-tab-num small{color:#6B6380}' +
       '.fun2-tab-vazio{text-align:center;color:#6B6380;padding:26px 14px!important}' +
       '.fun2-tab-rodape{padding:10px 14px;font-size:12.5px;color:#5D5868;border-top:1px solid #E4DFF0}' +
+      '.fun2-th-ck,.fun2-td-ck{width:34px;padding-right:0!important}' +
+      '#fun2-tabela input[type=checkbox]{width:17px;height:17px;accent-color:#4E38B2;cursor:pointer}' +
+      '.fun2-tr-sel{background:#F3EFFC}' +
+      '#fun2-lote{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 14px;background:#2A1760;color:#fff;font:500 13.5px "DM Sans",system-ui,sans-serif;border-radius:14px 14px 0 0}' +
+      '#fun2-lote label{display:flex;align-items:center;gap:8px;font-weight:500}' +
+      '#fun2-lote select{min-height:34px;border:0;border-radius:8px;padding:0 8px;font:600 13px "DM Sans",system-ui,sans-serif;color:#241A38}' +
+      '#fun2-lote button{min-height:34px;padding:0 13px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:transparent;color:#fff;font:600 13px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
+      '#fun2-lote button:hover{background:rgba(255,255,255,.12)}' +
+      '#fun2-lote .fun2-lote-del{border-color:#F59A8C;color:#FFD9D2}' +
+      '.fun2-lote-conf{display:inline-flex;align-items:center;gap:8px;background:#B42318;border-radius:999px;padding:4px 6px 4px 14px;font-weight:600}' +
+      '.fun2-lote-conf button{border-color:rgba(255,255,255,.5)}' +
       '#page-leads.fun2.fun2-tab .leads-board,#page-leads.fun2.fun2-tab #fun2-etapas{display:none!important}' +
       '@media (max-width:760px){#fun2-tabela{margin:12px 16px}}' +
       '#page-leads.fun2 #leads-hoje{margin:12px 28px!important}' +
