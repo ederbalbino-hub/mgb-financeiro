@@ -231,6 +231,11 @@
       var est = [['Novo', funil.novo, '#8C7BD6'], ['Contatado', funil.contatado, '#6C55DB'], ['Negociando', funil.negociando, '#4E38B2'], ['Fechado', funil.fechado, '#15803D'], ['Perdido', funil.perdido, '#CFC7E6']];
       h += '<button type="button" class="ini-funil-faixa" data-ini="funil"><span class="ini-funil-t">Funil de vendas</span>' +
         est.map(function (e) { return '<span class="ini-funil-e"><i style="background:' + e[2] + '"></i>' + e[0] + ' <b>' + e[1] + '</b></span>'; }).join('') + '<span class="ini-funil-ir">Abrir ›</span></button>';
+      // Gráfico do ano (01/12, ECharts): receita × despesa × lucro, 12 meses
+      h += '<section class="ini-card ini-grafico" aria-labelledby="ini-graf-t"><div class="ini-cab"><h2 id="ini-graf-t">Receita × despesa — últimos 12 meses</h2>' +
+        '<span>' + (ver ? 'passa o mouse para os valores' : '') + '</span></div>' +
+        (ver ? '<div id="ini-graf" role="img" aria-label="Gráfico de receita, despesa e lucro dos últimos 12 meses"></div>'
+             : '<p class="ini-vazio">🔒 Clique em "Mostrar valores" para ver o gráfico.</p>') + '</section>';
     }
 
     // Esperando por você
@@ -261,6 +266,7 @@
 
     raiz.innerHTML = h;
     trazerAvisos();
+    try { desenharGrafico(); } catch (e) { console.error('inicio gráfico:', e); }
   }
 
   // Move os avisos que já existiam (e o da renovação, do acesso.js) para dentro do Início novo.
@@ -275,6 +281,63 @@
     var slot = doc.getElementById('ini-renov');
     if (renov && slot && renov.parentNode !== slot) slot.appendChild(renov);
   }
+
+  // ── ECharts (Apache-2.0) carregado só quando o gráfico vai aparecer ──────
+  var _ecCarregando = null, _grafInst = null;
+  function comEcharts(cb) {
+    if (global.echarts) return cb();
+    if (!_ecCarregando) {
+      _ecCarregando = new Promise(function (res) {
+        var s = doc.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
+        s.onload = res; s.onerror = res;
+        doc.head.appendChild(s);
+      });
+    }
+    _ecCarregando.then(function () { if (global.echarts) cb(); });
+  }
+  function desenharGrafico() {
+    var el = doc.getElementById('ini-graf');
+    if (!el) return;
+    comEcharts(function () {
+      var el2 = doc.getElementById('ini-graf'); if (!el2) return;   // trocou de tela enquanto carregava
+      var hoje = new Date(), MM = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+      var cats = [], recS = [], despS = [], lucS = [];
+      for (var i = 11; i >= 0; i--) {
+        var d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        var r2 = 0, d2 = 0;
+        try { r2 = global.finGetRec(d.getFullYear(), d.getMonth()) || 0; } catch (e) {}
+        try { d2 = global.finGetDesp(d.getFullYear(), d.getMonth()) || 0; } catch (e) {}
+        cats.push(MM[d.getMonth()] + (d.getMonth() === 0 || (cats.length === 0) ? '/' + String(d.getFullYear()).slice(2) : ''));
+        recS.push(Math.round(r2 * 100) / 100); despS.push(Math.round(d2 * 100) / 100); lucS.push(Math.round((r2 - d2) * 100) / 100);
+      }
+      try { if (_grafInst) { _grafInst.dispose(); _grafInst = null; } } catch (e) {}
+      _grafInst = global.echarts.init(el2, null, { renderer: 'canvas' });
+      var fmt = function (v2) { return 'R$ ' + Number(v2 || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); };
+      _grafInst.setOption({
+        aria: { enabled: true },
+        textStyle: { fontFamily: '"DM Sans", system-ui, sans-serif' },
+        grid: { left: 8, right: 8, top: 34, bottom: 4, containLabel: true },
+        legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 9, textStyle: { color: '#5D5868', fontSize: 12 } },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
+          valueFormatter: function (v2) { return 'R$ ' + Number(v2 || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); } },
+        xAxis: { type: 'category', data: cats, axisTick: { show: false }, axisLine: { lineStyle: { color: '#E4DFF0' } }, axisLabel: { color: '#8A8499', fontSize: 11.5 } },
+        yAxis: { type: 'value', splitLine: { lineStyle: { color: '#F0EDF8' } }, axisLabel: { color: '#8A8499', fontSize: 11, formatter: function (v2) { return v2 >= 1000 || v2 <= -1000 ? 'R$ ' + Math.round(v2 / 1000) + ' mil' : fmt(v2); } } },
+        series: [
+          { name: 'Receita', type: 'bar', data: recS, itemStyle: { color: '#15803D', borderRadius: [4, 4, 0, 0] }, barMaxWidth: 20 },
+          { name: 'Despesa', type: 'bar', data: despS, itemStyle: { color: '#D97745', borderRadius: [4, 4, 0, 0] }, barMaxWidth: 20 },
+          { name: 'Lucro', type: 'line', data: lucS, smooth: true, symbol: 'circle', symbolSize: 6,
+            itemStyle: { color: '#4E38B2' }, lineStyle: { width: 2.5, color: '#4E38B2' },
+            markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { color: '#CFC7E6', type: 'dashed' }, data: [{ yAxis: 0 }] } }
+        ]
+      });
+    });
+  }
+  var _grafResize = null;
+  global.addEventListener('resize', function () {
+    clearTimeout(_grafResize);
+    _grafResize = setTimeout(function () { try { if (_grafInst) _grafInst.resize(); } catch (e) {} }, 150);
+  });
 
   var ATALHOS = [
     { id: 'fat', nav: 'nav-contabilidade', nome: 'Faturamento', desc: 'dia 5, notas e boletos', ir: function () { global.fatAbrirFaturamento(); } },
@@ -376,6 +439,8 @@
       '.ini-mini>span{font-size:12.5px;color:#5D5868;font-weight:600}.ini-mini>b{font:600 19px "DM Mono",ui-monospace,monospace;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ini-mini>small{font-size:12px;color:#5D5868}' +
       '.ini-mini.ini-escuro{background:#2A1760;border-color:#2A1760;color:#fff}.ini-mini.ini-escuro>span,.ini-mini.ini-escuro>small{color:#D9D2F2}.ini-mini.ini-escuro>b{font-family:"DM Sans",system-ui,sans-serif;font-weight:700}' +
       '.ini-mini .ini-barra{height:6px;margin:2px 0 0}.ini-neg{color:#B42318}' +
+      '.ini-grafico #ini-graf{height:260px;width:100%}' +
+      '@media (max-width:640px){.ini-grafico #ini-graf{height:210px}}' +
       '.ini-funil-faixa{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;background:#fff;border:1px solid #E4DFF0;border-radius:12px;padding:9px 14px;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#3A3446}' +
       '.ini-funil-t{font-weight:700;color:#241A38}.ini-funil-e{display:inline-flex;align-items:center;gap:6px}.ini-funil-e i{width:8px;height:8px;border-radius:50%}.ini-funil-e b{font-family:"DM Mono",ui-monospace,monospace}.ini-funil-ir{margin-left:auto;color:#4E38B2;font-weight:700}' +
       '#inicio .ini-card{padding:12px 16px;border-radius:14px;gap:4px}' +

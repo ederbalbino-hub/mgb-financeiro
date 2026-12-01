@@ -127,7 +127,7 @@
 
   // ── Tela ─────────────────────────────────────────────────────────────────
   function ler(nome, padrao) { try { var v = global.eval('typeof ' + nome + "!=='undefined'?" + nome + ':undefined'); return v === undefined ? padrao : v; } catch (e) { return padrao; } }
-  var aberto = null, busca = '', filtro = 'todos', editContato = false;
+  var aberto = null, busca = '', filtro = 'todos', editContato = false, encerrando = null;
   function faltaAssinar(g) { return g.contratos.some(function (c) { return (c.assinafy && !c.assinadoEm) || c.aditivoPendente; }); }
   function dados() {
     var h = new Date();
@@ -221,7 +221,9 @@
           pillFim(c) +
           (c.assinadoEm ? pill('Assinado em ' + new Date(c.assinadoEm).toLocaleDateString('pt-BR'), 'ok') : c.assinafy ? pill('Aguardando assinatura', 'atencao') : pill('Sem assinatura no hub', 'neutro')) +
           (c.aditivoPendente ? pill('Aditivo aguardando assinatura', 'atencao') : podeRenovar(c) ? '<button type="button" class="cli2-btn cli2-peq" data-cli2="renovar:' + esc(c.mod) + '|' + esc(c.item) + '">Renovar (aditivo)</button>' : '') +
-          '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="modulo:' + esc(c.mod) + '|' + esc(c.item) + '">Abrir no módulo</button></div>';
+          '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="modulo:' + esc(c.mod) + '|' + esc(c.item) + '">Abrir no módulo</button>' +
+          (contratoAtivo(c) ? '<button type="button" class="cli2-btn2 cli2-peq cli2-encerrar" data-cli2="encerrar:' + esc(c.mod) + '|' + esc(c.item) + '">Encerrar contrato</button>' : '') +
+          (encerrando === c.mod + '|' + c.item ? blocoEncerrar(c) : '') + '</div>';
       }).join('') + '</section>' +
       '<section class="cli2-bloco"><h3>Faturamento</h3>' + g.contratos.map(function (c) {
         return (g.contratos.length > 1 ? '<h4>' + esc(c.modRot) + '</h4>' : '') + c.historico.map(function (x) {
@@ -270,6 +272,9 @@
       else if (acao === 'faturamento') { global.fatAbrirFaturamento(); buscarNoFaturamento(arg); }
       else if (acao === 'salvar-obs') salvarObs();
       else if (acao === 'renovar') renovar(arg);
+      else if (acao === 'encerrar') { encerrando = encerrando === arg ? null : arg; desenharFicha(); var ie = doc.getElementById('cli2-enc-mes'); if (ie) ie.focus(); }
+      else if (acao === 'encerrar-nao') { encerrando = null; desenharFicha(); }
+      else if (acao === 'encerrar-ok') encerrarOk(arg);
     } catch (e) { console.error('clientes:', acao, e); }
   }
   // "Ver no Faturamento" já filtrado no cliente: espera a lista nova aparecer e preenche a busca
@@ -285,6 +290,29 @@
     if (d < 0) return pill('Terminou em ' + txt, 'erro');
     return pill('Termina em ' + txt, d <= 60 ? 'atencao' : 'neutro');
   }
+  // ── Encerrar contrato (01/12, caso Emagrecentro): processo da Karen — cliente cancelou ──
+  function contratoAtivo(c) {
+    var f = fimContrato(c), h2 = new Date(), ref = h2.getFullYear() * 12 + h2.getMonth();
+    return !f || f.ref >= ref;   // sem fim (120+ meses) ou ainda vigente
+  }
+  function blocoEncerrar(c) {
+    var h2 = new Date(), mesAtual = h2.getFullYear() + '-' + String(h2.getMonth() + 1).padStart(2, '0');
+    return '<div class="cli2-enc-box"><b>O cliente cancelou?</b> Escolha o último mês que ele paga (o já cobrado ou o combinado). ' +
+      'Ele sai do Faturamento no mês seguinte; o cadastro, o histórico e as notas ficam guardados.' +
+      '<div class="cli2-enc-linha"><label>Última cobrança<input type="month" id="cli2-enc-mes" value="' + mesAtual + '" min="' + esc((c.inicio || '').slice(0, 7)) + '"></label>' +
+      '<button type="button" class="cli2-btn cli2-peq" data-cli2="encerrar-ok:' + esc(c.mod) + '|' + esc(c.item) + '">Confirmar encerramento</button>' +
+      '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="encerrar-nao">Voltar</button></div></div>';
+  }
+  function encerrarOk(arg) {
+    var p = arg.split('|'), mes = String((doc.getElementById('cli2-enc-mes') || {}).value || '');
+    if (!mes) return;
+    var r = null;
+    try { r = global.mgbEncerrarContrato(p[0], p.slice(1).join('|'), mes); } catch (e) { r = { ok: false, erro: e.message }; }
+    encerrando = null;
+    try { global.leadToast(r && r.ok ? '📕 ' + r.msg : '⚠ ' + ((r && r.erro) || 'Não consegui encerrar.')); } catch (e) {}
+    desenharFicha();
+  }
+
   // Onde gerar o contrato de cada produto (27/11, Usabilidade item 6): antes "Gerar contrato" abria sempre no Mercadão
   var GERADORES = [
     ['mercadao', 'Loja do Mercadão', 'contratos|mercadao'],
@@ -380,6 +408,9 @@
       '.cli2-acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}' +
       '.cli2-btn,.cli2-btn2{min-height:44px;padding:0 16px;border-radius:10px;font:700 14px "DM Sans",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;box-sizing:border-box}' +
       '.cli2-btn{border:0;background:#4E38B2;color:#fff}.cli2-btn:hover{background:#2A1760}.cli2-btn2{border:1px solid #CFC7E6;background:#fff;color:#2A1760;font-weight:600}.cli2-btn2:hover{background:#ECE8FA}.cli2-peq{min-height:36px;font-size:13px}' +
+      '.cli2-encerrar{border-color:#F2C4BE;color:#B42318}.cli2-encerrar:hover{background:#FDECEA}' +
+      '.cli2-enc-box{flex-basis:100%;background:#FDF4F3;border:1px solid #F2C4BE;border-radius:12px;padding:12px 14px;margin-top:8px;font-size:13px;color:#5D5868;line-height:1.5}.cli2-enc-box b{color:#7A1A12}' +
+      '.cli2-enc-linha{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px}.cli2-enc-linha label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#3A3446}.cli2-enc-linha input{min-height:36px;border:1px solid #CFC7E6;border-radius:8px;padding:0 10px;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#241A38;background:#fff}' +
       '.cli2-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center}' +
       '#cli2-busca{min-height:42px;width:min(320px,100%);border:1px solid #CFC7E6;border-radius:999px;padding:0 16px;font:15px "DM Sans",system-ui,sans-serif;box-sizing:border-box}' +
       '.cli2-chip{min-height:40px;padding:0 14px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#3A3446;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer}.cli2-chip.cli2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}' +

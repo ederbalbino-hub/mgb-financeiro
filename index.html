@@ -573,7 +573,10 @@ tbody td{padding:7px 10px;color:var(--text);vertical-align:middle;white-space:no
 .lead-produto-chip.on{color:#fff;border-color:transparent}
 button.lead-produto-chip{font-family:inherit}
 .lead-produto-chip:focus-visible{outline:2px solid #6C55DB;outline-offset:2px}
-.lead-hist-item{font-size:10.5px;color:var(--muted);background:var(--surface2);border-radius:7px;padding:6px 9px}
+.lead-hist-item{position:relative;font-size:10.5px;color:var(--muted);padding:5px 4px 5px 20px}
+.lead-hist-item::before{content:'';position:absolute;left:6px;top:0;bottom:-2px;width:2px;background:var(--border)}
+.lead-hist-item:last-child::before{bottom:auto;height:14px}
+.lead-hist-item::after{content:'';position:absolute;left:3px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--accent);border:2px solid var(--card)}
 .lead-hist-item b{color:var(--text)}
 .pes-cat-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .pes-cat-grp-lbl{width:100%;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--hint);margin-top:6px;margin-bottom:1px}
@@ -1195,6 +1198,7 @@ body{-webkit-font-smoothing:antialiased}
         <div id="rel-anual-output">
           <div id="rel-anual-titulo" style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;color:var(--text);margin-bottom:4px"></div>
           <div id="rel-anual-resumo" style="font-size:11px;color:var(--muted);margin-bottom:16px"></div>
+          <div id="rel-anual-graf-wrap" style="display:none;margin:0 0 18px;border:1px solid var(--border2);border-radius:10px;padding:10px 8px 2px"><div id="rel-anual-graf" style="height:230px;width:100%"></div></div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Despesas por módulo</div>
           <div style="overflow-x:auto;margin-bottom:22px"><table id="rel-anual-desp"></table></div>
           <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Receitas por módulo</div>
@@ -5602,6 +5606,7 @@ function copiarSpot() {
     <div id="leads-filtros" style="padding:0 22px 4px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
       <div class="anunc-form-field"><label class="anunc-form-lbl">🔎 Pesquisar</label><input class="anunc-form-inp" id="leads-f-busca" type="search" placeholder="Nome, contato, telefone…" oninput="buildLeads()" style="width:200px"></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Produto</label><select class="anunc-form-inp" id="leads-f-prod" onchange="buildLeads()"></select></div>
+      <div class="anunc-form-field"><label class="anunc-form-lbl">Responsável</label><select class="anunc-form-inp" id="leads-f-resp" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Estágio</label><select class="anunc-form-inp" id="leads-f-estagio" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Origem</label><select class="anunc-form-inp" id="leads-f-origem" onchange="buildLeads()"></select></div>
       <div class="anunc-form-field"><label class="anunc-form-lbl">Mês</label><select class="anunc-form-inp" id="leads-f-mes" onchange="leadsMesAnoChange()"></select></div>
@@ -6166,8 +6171,15 @@ function copiarSpot() {
 
     <!-- ══════ VÍDEO ══════ -->
     <div id="ferr-video" style="display:none">
-      <div style="padding:2px 22px 8px;font-size:11px;color:var(--muted)">🎬 Processa vídeo no próprio navegador. Na 1ª vez baixa o motor (~30 MB); depois fica rápido. Ideal pra vídeos curtos.</div>
+      <div style="padding:2px 22px 8px;font-size:11px;color:var(--muted)">🎬 Processa vídeo no próprio navegador, rápido e sem uploads — o arquivo não sai do seu computador. Só o GIF baixa um motor maior (~25 MB) na 1ª vez. Use Chrome ou Edge.</div>
       <div class="ferr-grid">
+        <div class="ferr-card" style="border-color:var(--purple)">
+          <div class="ferr-t">📐 Padrão Tela Vertical</div><div class="ferr-d">Ajusta qualquer vídeo de anunciante pro padrão das telas: 1080×1150, até 20 s, sem som.</div>
+          <input type="file" accept="video/*" onchange="vFile(this,'Tv')" class="ferr-file">
+          <div style="font-size:11px;color:var(--muted);margin:8px 0">Começar no segundo <input id="v-tv-ini" type="number" value="0" min="0" class="ferr-in" style="width:70px;display:inline-block"> (pega 20 s a partir daí)</div>
+          <div id="v-tv-info" class="ferr-info"></div>
+          <button id="v-tv-btn" disabled onclick="vTelaVertical()" class="ferr-btn" style="opacity:.5">Gerar vídeo padrão</button>
+        </div>
         <div class="ferr-card">
           <div class="ferr-t">📲 Comprimir p/ WhatsApp</div><div class="ferr-d">Reduz pra enviar sem erro (720p, leve).</div>
           <input type="file" accept="video/*" onchange="vFile(this,'Comp')" class="ferr-file">
@@ -8195,7 +8207,8 @@ function fFatUltimoPag(r){
   let out=null;
   for(const M of C.meses){
     const h=fatEmissoes[r.id+'|'+M.a+'-'+String(M.m+1).padStart(2,'0')];
-    if(h&&h.pg){ out={st:h.pg,lbl:M.lbl}; break; }
+    // Baixa manual vence o status do boleto (01/12, caso Arel): pagou por fora, o boleto fica "vencido" no Asaas
+    if(h&&(h.pgManual||h.pg)){ out={st:h.pgManual?'pago':h.pg,lbl:M.lbl}; break; }
     let achou=null; try{ (fFatAlvos(r,M.linhas)||[]).forEach(al=>{ const pg=((recPagamentos[al.mod]||{})[al.item]||{})[M.k]; if(pg&&(pg.pago||(pg.asaas&&pg.asaas.st))&&!achou) achou=pg; }); }catch(e){}
     if(achou){ out={st:achou.pago?'pago':(achou.asaas&&achou.asaas.st)||'pendente',lbl:M.lbl}; break; }
   }
@@ -8963,12 +8976,51 @@ async function vRun(file, outName, args, statusId){
   }catch(e){ info.style.color='var(--red)'; info.textContent='⚠ '+(e&&e.message||'erro ao processar'); }
 }
 let _vSel={};
-function vFile(input,which){ _vSel[which]=input.files&&input.files[0]; const map={Comp:'v-comp',Aud:'v-aud',Gif:'v-gif',Conv:'v-conv',Cut:'v-cut'}; const f=_vSel[which]; const btn=document.getElementById(map[which]+'-btn'); if(btn)btn.disabled=!f; ferrMsg(map[which]+'-info', f?(f.name+' · '+ferrKB(f.size)):'',''); }
-function vComprimir(){ vRun(_vSel.Comp,'video-whatsapp.mp4',['-vf','scale=-2:720','-c:v','libx264','-crf','30','-preset','veryfast','-c:a','aac','-b:a','96k','-movflags','+faststart'],'v-comp-info'); }
-function vAudio(){ vRun(_vSel.Aud,'audio.mp3',['-vn','-c:a','libmp3lame','-q:a','4'],'v-aud-info'); }
+function vFile(input,which){ _vSel[which]=input.files&&input.files[0]; const map={Comp:'v-comp',Aud:'v-aud',Gif:'v-gif',Conv:'v-conv',Cut:'v-cut',Tv:'v-tv'}; const f=_vSel[which]; const btn=document.getElementById(map[which]+'-btn'); if(btn)btn.disabled=!f; ferrMsg(map[which]+'-info', f?(f.name+' · '+ferrKB(f.size)):'',''); }
+/* ── Mediabunny 1.66.5 (01/12): motor leve via WebCodecs — sem download de 25 MB, sem COI/reload.
+   Comprimir, converter, cortar, MP3 e o Padrão Tela Vertical rodam aqui; o GIF continua no ffmpeg.wasm acima. ── */
+let _mbMod=null,_mbMp3=null;
+async function vMB(){ if(!_mbMod) _mbMod=import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.min.mjs'); return _mbMod; }
+async function vMBmp3(){ const MB=await vMB(); if(await MB.canEncodeAudio('mp3')) return;
+  if(!_mbMp3){ window.Mediabunny=MB; _mbMp3=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/@mediabunny/mp3-encoder@1.66.5/dist/bundles/mediabunny-mp3-encoder.min.js'; s.onload=res; s.onerror=()=>rej(new Error('não baixou o codificador de MP3')); document.head.appendChild(s); }); }
+  await _mbMp3; if(!(await MB.canEncodeAudio('mp3'))) window.MediabunnyMp3Encoder.registerMp3Encoder();
+}
+function vSeg(t){ t=String(t||'').trim(); if(!t) return null; if(/^\d+([.,]\d+)?$/.test(t)) return parseFloat(t.replace(',','.')); const m=t.split(':').map(Number); if(m.some(isNaN)) return null; return m.length===3?m[0]*3600+m[1]*60+m[2]:m[0]*60+m[1]; }
+async function vMBRun(file,outName,mont,statusId){
+  if(!file) return; const info=document.getElementById(statusId); if(!info) return;
+  info.style.color='var(--purple)'; info.textContent='⏳ Preparando…';
+  try{
+    if(typeof VideoEncoder==='undefined'&&typeof AudioEncoder==='undefined') throw new Error('este navegador não tem o codificador — use o Chrome ou o Edge');
+    const MB=await vMB();
+    const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(file)});
+    const o=await mont(MB,input);
+    const output=new MB.Output({format:o.format,target:new MB.BufferTarget()});
+    const conv=await MB.Conversion.init(Object.assign({input,output},o.opts));
+    if(!conv.isValid){
+      const motivos=(conv.discardedTracks||[]).map(t=>t.reason).filter(r=>r!=='discarded_by_user');
+      throw new Error('não deu pra converter este arquivo'+(motivos.length?' ('+motivos.join(', ')+')':''));
+    }
+    conv.onProgress=pr=>{ info.textContent='⏳ Processando… '+Math.round(pr*100)+'%'; };
+    await conv.execute();
+    const blob=new Blob([output.target.buffer],{type:o.mime});
+    ferrDL(blob,outName,o.mime);
+    info.style.color='var(--green)'; info.textContent='✅ Pronto! '+ferrKB(blob.size)+(file.size?(' (era '+ferrKB(file.size)+')'):'');
+  }catch(e){ info.style.color='var(--red)'; info.textContent='⚠ '+(e&&e.message||'erro ao processar'); }
+}
+function vComprimir(){ vMBRun(_vSel.Comp,'video-whatsapp.mp4',async(MB)=>({ format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4',
+  opts:{ video:{height:720,quality:new MB.Quality({bitrate:1.2e6})}, audio:{quality:new MB.Quality({bitrate:96e3})} } }),'v-comp-info'); }
+function vTelaVertical(){ const ini=Math.max(0,parseFloat(document.getElementById('v-tv-ini').value)||0);
+  vMBRun(_vSel.Tv,'tela-vertical-1080x1150.mp4',async(MB,input)=>{ const dur=await input.computeDuration();
+    if(ini>=dur) throw new Error('o vídeo só tem '+Math.floor(dur)+' s — comece antes disso');
+    return { format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4',
+      opts:{ video:{width:1080,height:1150,fit:'cover',quality:new MB.Quality('high')}, audio:{discard:true}, trim:{start:ini,end:Math.min(dur,ini+20)} } }; },'v-tv-info'); }
+function vAudio(){ vMBRun(_vSel.Aud,'audio.mp3',async(MB)=>{ await vMBmp3(); return { format:new MB.Mp3OutputFormat(), mime:'audio/mpeg', opts:{ video:{discard:true} } }; },'v-aud-info'); }
 function vGif(){ const s=parseInt(document.getElementById('v-gif-seg').value)||6; vRun(_vSel.Gif,'video.gif',['-t',String(s),'-vf','fps=10,scale=360:-1:flags=lanczos'],'v-gif-info'); }
-function vConverter(){ vRun(_vSel.Conv,'convertido.mp4',['-c:v','libx264','-c:a','aac','-preset','veryfast','-movflags','+faststart'],'v-conv-info'); }
-function vCortar(){ const ini=document.getElementById('v-cut-ini').value.trim()||'0'; const fim=document.getElementById('v-cut-fim').value.trim(); const args=['-ss',ini]; if(fim)args.push('-to',fim); args.push('-c','copy'); vRun(_vSel.Cut,'cortado.mp4',args,'v-cut-info'); }
+function vConverter(){ vMBRun(_vSel.Conv,'convertido.mp4',async(MB)=>({ format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4', opts:{} }),'v-conv-info'); }
+function vCortar(){ const ini=vSeg(document.getElementById('v-cut-ini').value)||0; const fim=vSeg(document.getElementById('v-cut-fim').value);
+  vMBRun(_vSel.Cut,'cortado.mp4',async(MB,input)=>{ const dur=await input.computeDuration(); const trim={start:ini,end:fim!=null?Math.min(fim,dur):dur};
+    if(trim.end<=trim.start) throw new Error('o fim precisa ser depois do início');
+    return { format:new MB.Mp4OutputFormat({fastStart:'in-memory'}), mime:'video/mp4', opts:{trim} }; },'v-cut-info'); }
 let _recStream=null,_recorder=null,_recChunks=[];
 function vRecToggle(){
   if(_recorder&&_recorder.state==='recording'){ _recorder.stop(); return; }
@@ -11688,6 +11740,52 @@ function buildRelatorioAnualUI(){
   const lucroAno=dados.recGrandTotal-dados.despGrandTotal;
   g('rel-anual-resumo').innerHTML=`Receita ${f(dados.recGrandTotal)} · Despesa ${f(dados.despGrandTotal)} · `
     +`<b style="color:${lucroAno>=0?'var(--green)':'var(--red)'}">${lucroAno>=0?'Lucro':'Prejuízo'} ${f(Math.abs(lucroAno))}</b>`;
+  relAnualGrafico(dados);
+}
+// ── Gráfico do Relatório Anual (ECharts 01/12): barras receita×despesa + linha do lucro.
+// Renderer SVG e sem animação de propósito: o relatório vira PDF pelo "Imprimir / PDF". Sem CDN, só não aparece (tabelas seguem).
+function mgbComEcharts(cb){
+  if(window.echarts) return cb();
+  if(!window._mgbEcProm){
+    window._mgbEcProm=new Promise(res=>{
+      const s=document.createElement('script');
+      s.src='https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
+      s.onload=res; s.onerror=res;
+      document.head.appendChild(s);
+    });
+  }
+  window._mgbEcProm.then(()=>{ if(window.echarts) cb(); });
+}
+let _relAnualGrafInst=null;
+function relAnualGrafico(dados){
+  const wrap=g('rel-anual-graf-wrap'), el=g('rel-anual-graf');
+  if(!wrap||!el) return;
+  mgbComEcharts(()=>{
+    const d2=_relAnualCache||dados; // usa o ano mais recente se trocarem o ano enquanto a lib carrega
+    wrap.style.display='block';
+    try{ if(_relAnualGrafInst){ _relAnualGrafInst.dispose(); _relAnualGrafInst=null; } }catch(e){}
+    _relAnualGrafInst=echarts.init(el,null,{renderer:'svg'});
+    const brlF=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2});
+    const kF=v=>Math.abs(v)>=1000?('R$ '+Math.round(v/1000)+' mil'):('R$ '+Math.round(v));
+    _relAnualGrafInst.setOption({
+      animation:false,
+      aria:{enabled:true},
+      textStyle:{fontFamily:'"DM Sans", system-ui, sans-serif'},
+      grid:{left:6,right:6,top:30,bottom:2,containLabel:true},
+      legend:{top:0,left:0,itemWidth:12,itemHeight:8,textStyle:{color:'#5D5868',fontSize:11.5}},
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},valueFormatter:v=>v==null?'—':brlF(v)},
+      xAxis:{type:'category',data:MESES,axisTick:{show:false},axisLine:{lineStyle:{color:'#E4DFF0'}},axisLabel:{color:'#8A8499',fontSize:11}},
+      yAxis:{type:'value',splitLine:{lineStyle:{color:'#F0EDF8'}},axisLabel:{color:'#8A8499',fontSize:10.5,formatter:kF}},
+      series:[
+        {name:'Receita',type:'bar',data:d2.recPorMes.map(v=>Math.round(v*100)/100),itemStyle:{color:'#15803D',borderRadius:[3,3,0,0]},barMaxWidth:16},
+        {name:'Despesa',type:'bar',data:d2.despPorMes.map(v=>Math.round(v*100)/100),itemStyle:{color:'#D97745',borderRadius:[3,3,0,0]},barMaxWidth:16},
+        {name:'Lucro',type:'line',smooth:true,symbol:'circle',symbolSize:6,
+          data:d2.recPorMes.map((v,i)=>Math.round((v-d2.despPorMes[i])*100)/100),
+          itemStyle:{color:'#4E38B2'},lineStyle:{width:2.5,color:'#4E38B2'},
+          markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#CFC7E6',type:'dashed'},data:[{yAxis:0}]}}
+      ]
+    });
+  });
 }
 function toggleRelatorioAnual(){
   const el=g('ov-annual-wrap'); if(!el) return;
@@ -13397,6 +13495,24 @@ function leadToast(msg){
   window._leadToastTimer=setTimeout(()=>{ t.style.display='none'; },3200);
 }
 function leadHoje(){ return diaLocal(); }
+// ── Timeline do lead (01/12, inspirada no Twenty CRM): tudo que acontece com o cliente vira registro ──
+function leadLog(l,texto){
+  if(!l) return;
+  if(!l.historico) l.historico=[];
+  const ag=new Date();
+  l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto});
+}
+window.mgbLeadLog=function(id,texto){
+  const l=(typeof leads!=='undefined'?leads:[]).find(x=>x&&String(x.id)===String(id)); if(!l) return;
+  leadLog(l,texto);
+  try{ if(typeof curLeadId!=='undefined'&&curLeadId===l.id) renderLeadHistorico(l); }catch(e){}
+  try{ scheduleSave(); }catch(e){}
+};
+function leadHistTs(h){
+  if(h.em){ const t=Date.parse(h.em); return isNaN(t)?0:t; }
+  const m=/(\d{2})\/(\d{2})\/(\d{4})(?:[ ,]+(\d{2}):(\d{2}))?/.exec(h.data||''); if(!m) return 0;
+  return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)).getTime();
+}
 // lembrete pode ser 'YYYY-MM-DD' (lembrete do dia, formato antigo) ou 'YYYY-MM-DDTHH:mm' (data+hora, reunião)
 function leadLembreteVencido(l){
   if(!l.lembrete || l.estagio==='fechado' || l.estagio==='perdido') return false;
@@ -13451,6 +13567,14 @@ function initLeadsFiltros(){
   if(oSel && !oSel.options.length){
     oSel.innerHTML='<option value="">Todas as origens</option>'+LEAD_ORIGENS.map(o=>`<option value="${o}">${o}</option>`).join('');
   }
+  const rSel=g('leads-f-resp');
+  if(rSel){
+    const atual=rSel.value;
+    const nomes=[...new Set(leads.map(l=>String(l.responsavel||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const escA=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    rSel.innerHTML='<option value="">Todos os responsáveis</option>'+nomes.map(n=>`<option value="${escA(n)}">${escA(n)}</option>`).join('');
+    if(nomes.includes(atual)) rSel.value=atual;
+  }
   const lomSel=g('lead-origem');
   if(lomSel && !lomSel.options.length){
     lomSel.innerHTML='<option value="">Selecione...</option>'+LEAD_ORIGENS.map(o=>`<option value="${o}">${o}</option>`).join('');
@@ -13488,7 +13612,7 @@ function leadsPeriodoChange(){
   buildLeads();
 }
 function leadsLimparFiltros(){
-  ['leads-f-busca','leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
+  ['leads-f-busca','leads-f-prod','leads-f-estagio','leads-f-origem','leads-f-resp','leads-f-mes','leads-f-ano','leads-f-ini','leads-f-fim'].forEach(id=>{ if(g(id)) g(id).value=''; });
   buildLeads();
 }
 // Busca sem acento/caixa: "joao" acha "João"
@@ -13497,6 +13621,7 @@ function leadsFiltrados(){
   const prod=g('leads-f-prod')?g('leads-f-prod').value:'';
   const estagio=g('leads-f-estagio')?g('leads-f-estagio').value:'';
   const origem=g('leads-f-origem')?g('leads-f-origem').value:'';
+  const resp=g('leads-f-resp')?g('leads-f-resp').value:'';
   const ini=g('leads-f-ini')?g('leads-f-ini').value:'';
   const fim=g('leads-f-fim')?g('leads-f-fim').value:'';
   const busca=leadNorm(g('leads-f-busca')?g('leads-f-busca').value.trim():'');
@@ -13504,6 +13629,7 @@ function leadsFiltrados(){
     if(prod && l.produto!==prod) return false;
     if(estagio && l.estagio!==estagio) return false;
     if(origem && l.origem!==origem) return false;
+    if(resp && String(l.responsavel||'').trim()!==resp) return false;
     if(ini && (!l.criado || l.criado<ini)) return false;
     if(fim && (!l.criado || l.criado>fim)) return false;
     if(busca){
@@ -13711,6 +13837,37 @@ window.mgbVendaAvulsa=function(leadId,d){
   return item;
 };
 
+// Encerrar contrato (01/12, caso Emagrecentro): o cliente cancelou — sai do faturamento a partir
+// do mês seguinte à última cobrança, mas fica na base (clientesInfo, histórico, jornada, módulo).
+// Como: encurta os meses do contrato (rec/anunciante). O resto vai em cascata: a página Contratos
+// mostra "encerrado", fFatNoContrato/fFatClientesDoHub param de listar, e o fFatPlanilhaSync
+// reenvia meses_contrato pra planilha "MGB Faturamento - Clientes" (noContrato_ exclui no listar).
+window.mgbEncerrarContrato=function(mod,item,ultimoMes){
+  const idx=ym=>{ const m=/^(\d{4})-(\d{2})/.exec(String(ym||'')); return m?(+m[1]*12)+(+m[2]-1):null; };
+  const uIdx=idx(ultimoMes); if(uIdx==null) return {ok:false,erro:'Informe o mês da última cobrança.'};
+  let mexeu=false, inicio='';
+  const ro=((rec||{})[mod]||{})[item];
+  if(ro&&ro.inicio){ const i0=idx(ro.inicio); if(i0!=null){ if(uIdx<i0) return {ok:false,erro:'A última cobrança não pode ser antes do início do contrato ('+ro.inicio.split('-').reverse().join('/')+').'};
+    ro.meses=uIdx-i0+1; inicio=ro.inicio; mexeu=true; } }
+  if(mod==='elev'&&typeof anunciantes!=='undefined'){
+    const an=anunciantes.find(a=>a&&a.nome===item);
+    if(an&&an.inicio){ const i0=idx(an.inicio); if(i0!=null&&uIdx>=i0){ an.meses=uIdx-i0+1; inicio=inicio||an.inicio; mexeu=true; try{ syncAnuncReceita(); }catch(e){} } }
+  }
+  if(!mexeu) return {ok:false,erro:'Não achei o contrato de "'+item+'" em '+mod+' (sem início de cobrança).'};
+  const mesTxt=ultimoMes.split('-').reverse().join('/');
+  try{
+    clientesInfo[mod]=clientesInfo[mod]||{}; const info=clientesInfo[mod][item]=clientesInfo[mod][item]||{};
+    (info.jornada=info.jornada||[]).push({em:new Date().toISOString(),texto:'Contrato encerrado — última cobrança em '+mesTxt+' (cadastro e histórico ficam guardados)'});
+  }catch(e){}
+  try{ const l=(typeof leads!=='undefined'?leads:[]).find(x=>x&&(x.itemCriado===item||x.nome===item)); if(l) mgbLeadLog(l.id,'📕 Contrato encerrado — última cobrança em '+mesTxt); }catch(e){}
+  try{ if(window.mgbAcao) mgbAcao('Encerrou o contrato de '+item+' ('+mod+') — última cobrança '+mesTxt); }catch(e){}
+  try{ if(curMod===mod) buildAll(); }catch(e){}
+  scheduleSave();
+  let avisoPlanilha='';
+  try{ fFatPlanilhaSync(); }catch(e){ avisoPlanilha=' Confira na planilha do Faturamento se a coluna meses_contrato atualizou.'; }
+  return {ok:true,msg:'Contrato de "'+item+'" encerrado: última cobrança '+mesTxt+'. Sai do faturamento no mês seguinte; cadastro e histórico continuam na base.'+avisoPlanilha};
+};
+
 // Condomínio fechado no CRM → unidade no módulo Elevadores + custo fixo do Sistema TV + dados da rede (clientesInfo.elev).
 // Idempotente: se a unidade já existe só completa os dados; a linha de custo só é criada se ainda não houver uma.
 function leadCondoFechar(l){
@@ -13823,7 +13980,7 @@ function openLeadModal(mode,id){
   renderLeadProdutoChips(l ? l.produto : '');
   leadCondoPreencher(l ? l.condo : null, l ? l.itemCriado : null); leadCondoBoxToggle();
   renderLeadEstagioChips(l ? (l.estagio||'novo') : 'novo');
-  renderLeadHistorico(l ? (l.historico||[]) : []);
+  renderLeadHistorico(l || []);
   const modal=g('lead-modal');
   modal.classList.remove('hidden'); modal.classList.add('open');
   modal.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)';
@@ -13958,10 +14115,32 @@ function renderLeadProdutoChips(sel){
   box.innerHTML = leadProdutos().map(m=>`<div class="lead-produto-chip${m.id===_leadProdutoSel?' on':''}" style="${m.id===_leadProdutoSel?`background:${m.color};`:''}" onclick="leadPickProduto('${m.id}')">${m.icon} ${m.label.split('—')[0].trim()}</div>`).join('');
 }
 function leadPickProduto(id){ renderLeadProdutoChips(id===_leadProdutoSel?'':id); leadCondoBoxToggle(); }
-function renderLeadHistorico(hist){
+function renderLeadHistorico(l){
   const box=g('lead-historico-list');
   if(!box) return;
-  box.innerHTML = hist.length ? hist.slice().reverse().map(h=>`<div class="lead-hist-item"><b>${h.data}</b> — ${h.texto}</div>`).join('') : `<div style="font-size:10.5px;color:var(--hint)">Sem registros ainda.</div>`;
+  // Aceita o lead inteiro (timeline completa) ou só o array antigo (compatibilidade)
+  const hist=Array.isArray(l)?l.slice():((l&&l.historico)||[]).slice();
+  // Junta a jornada do cadastro (contrato enviado/assinado, unidade criada no Novo cliente)
+  if(l&&!Array.isArray(l)){
+    try{
+      const alvo=fNormNome(l.itemCriado||l.nome||''), visto={};
+      if(alvo) Object.keys(clientesInfo||{}).forEach(mod=>{
+        if(mod.charAt(0)==='_') return;
+        Object.keys(clientesInfo[mod]||{}).forEach(k=>{
+          const i=clientesInfo[mod][k]; if(!i||!(i.jornada||[]).length) return;
+          if(fNormNome(k)!==alvo&&fNormNome(i.fantasia||'')!==alvo) return;
+          i.jornada.forEach(j=>{
+            const chave=(j.em||'')+'|'+(j.texto||''); if(visto[chave]) return; visto[chave]=1;
+            const d=j.em?new Date(j.em):null;
+            const ico=/assinado/i.test(j.texto||'')?'✅ ':(/enviad/i.test(j.texto||'')?'📨 ':'📄 ');
+            hist.push({em:j.em, data:d?d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'', texto:ico+(j.texto||'')});
+          });
+        });
+      });
+    }catch(e){}
+  }
+  hist.sort((a,b)=>leadHistTs(a)-leadHistTs(b));
+  box.innerHTML = hist.length ? hist.reverse().map(h=>`<div class="lead-hist-item"><b>${h.data}</b> — ${h.texto}</div>`).join('') : `<div style="font-size:10.5px;color:var(--hint)">Sem registros ainda.</div>`;
 }
 function addLeadNota(){
   if(curLeadId==null) return; // salva o lead primeiro
@@ -13971,7 +14150,7 @@ function addLeadNota(){
   const agora=new Date();
   l.historico.push({data:agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto});
   inp.value='';
-  renderLeadHistorico(l.historico);
+  renderLeadHistorico(l);
   scheduleSave();
 }
 // ── Nome do cliente com sugestão: digitou, aparece quem já está cadastrado; escolher preenche os dados e reaproveita o cadastro em outro produto ──
@@ -14071,11 +14250,16 @@ function saveLeadModal(){
     l=leads.find(x=>x.id===curLeadId);
     if(l){
       // Observação mudou → vira registro no Histórico (pedido do Eder 30/11: "não apareceu o meu registro")
-      if(obs!==(l.obs||'').trim()){
-        if(!l.historico) l.historico=[];
-        const ag=new Date();
-        l.historico.push({data:ag.toLocaleDateString('pt-BR')+' '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:obs?'📝 '+obs:'📝 Observações apagadas'});
+      if(obs!==(l.obs||'').trim()) leadLog(l, obs?'📝 '+obs:'📝 Observações apagadas');
+      // Timeline (01/12): valor, produto e retorno também entram na linha do tempo
+      if(valor!==(l.valor||0)) leadLog(l,'💰 Valor: '+(l.valor?f(l.valor):'—')+' → '+(valor?f(valor):'—')+'/mês');
+      if(_leadProdutoSel!==l.produto){
+        const _a=leadModPor(l.produto), _b=leadModPor(_leadProdutoSel);
+        leadLog(l,'🔁 Produto: '+(_a?_a.label.split('—')[0].trim():(l.produto||'—'))+' → '+(_b?_b.label.split('—')[0].trim():_leadProdutoSel));
       }
+      if(lembrete!==(l.lembrete||'')) leadLog(l, lembrete
+        ? '📅 Retorno marcado pra '+lembrete.slice(0,10).split('-').reverse().join('/')+(lembrete.indexOf('T')>0?' às '+lembrete.slice(11,16):'')
+        : '📅 Retorno removido');
       l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); }
   } else {
     l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};
@@ -14102,6 +14286,18 @@ function deleteLead(){
   buildLeads();
   scheduleSave();
 }
+// Exclusão em lote (01/12, ações em lote da visão Tabela — funil.js). A confirmação fica na tabela.
+window.mgbLeadsExcluir=function(ids){
+  const set={}; (ids||[]).forEach(id=>set[String(id)]=1);
+  const saem=leads.filter(l=>l&&set[String(l.id)]);
+  if(!saem.length) return 0;
+  saem.forEach(l=>{ if(l.calEventId) try{ leadDeleteCalendarEvent(l); }catch(e){} });
+  leads=leads.filter(l=>!(l&&set[String(l.id)]));
+  buildLeads();
+  scheduleSave();
+  try{ if(window.mgbAcao) mgbAcao('Excluiu '+saem.length+' lead(s) do CRM: '+saem.map(l=>l.nome).join(', ').slice(0,180)); }catch(e){}
+  return saem.length;
+};
 
 // ── GOOGLE SHEETS CONFIG (via Apps Script) ───────────────────────────────
 // Estado do hub: passa pelo Vercel (exige login). O Apps Script só aceita o segredo que fica no servidor (11/2026).
@@ -16681,14 +16877,15 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="dialogo.js?v=20261127za"></script>
 <script src="novo.js?v=20261130aud"></script>
 <script src="acesso.js?v=20261130aud"></script>
-<script src="inicio.js?v=20261130a"></script>
+<script src="inicio.js?v=20261201a"></script>
 <script src="faturamento.js?v=20261130a"></script>
-<script src="financeiro.js?v=20261130aud"></script>
-<script src="funil.js?v=20261130b"></script>
-<script src="clientes.js?v=20261130a"></script>
+<script src="financeiro.js?v=20261201a"></script>
+<script src="funil.js?v=20261201e"></script>
+<script src="busca.js?v=20261201a"></script>
+<script src="clientes.js?v=20261201a"></script>
 <script src="menu.js?v=20261130b"></script>
 <script src="telas2.js?v=20261127q2"></script>
-<script src="painel.js?v=20261130a"></script>
+<script src="painel.js?v=20261201c"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261130aud"></script>
 <script src="assistente.js?v=20261029b"></script>

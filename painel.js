@@ -104,14 +104,18 @@
       off += d;
     });
     return '<div class="pnl-rosca" role="img" aria-label="' + esc(lista.map(function (f) { return f.rot + ' ' + Math.round(pct(f.valor, tot)) + '%'; }).join(', ')) + '"><svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">' + (tot ? s.join('') : '<circle cx="75" cy="75" r="' + r.toFixed(1) + '" fill="none" stroke="#EFEBF7" stroke-width="22"/>') + '</svg><div><b>' + centro + '</b><span>' + esc(rotCentro) + '</span></div></div>' +
-      '<div class="pnl-lista">' + lista.map(function (f, i) { return '<div><i style="background:' + (f.cor || PAL[i % PAL.length]) + '"></i><span>' + esc(f.rot) + '</span><b class="pnl-mono">' + fmt(f.valor) + '</b><small>' + Math.round(pct(f.valor, tot)) + '%</small></div>'; }).join('') + '</div>';
+      '<div class="pnl-lista">' + lista.map(function (f, i) {
+        var tg2 = f.ir ? 'button type="button" data-pnl-ir="' + esc(f.ir) + '" aria-label="' + esc('Filtrar por ' + f.rot) + '"' : 'div';
+        return '<' + tg2 + '><i style="background:' + (f.cor || PAL[i % PAL.length]) + '"></i><span>' + esc(f.rot) + '</span><b class="pnl-mono">' + fmt(f.valor) + '</b><small>' + Math.round(pct(f.valor, tot)) + '%</small></' + (f.ir ? 'button' : 'div') + '>';
+      }).join('') + '</div>';
   }
   // lista [{rot, sub, valor, cor, txt}]
   function barrasH(lista, fmt) {
     fmt = fmt || curto;
     var mx = Math.max.apply(null, lista.map(function (x) { return Math.abs(x.valor); }).concat([1]));
     return '<div class="pnl-bh">' + lista.map(function (x) {
-      return '<div><span>' + esc(x.rot) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><div class="pnl-bh-t" aria-hidden="true"><i style="width:' + Math.max(x.valor ? 2 : 0, Math.abs(x.valor) / mx * 100).toFixed(1) + '%;background:' + (x.cor || '#4E38B2') + '"></i></div><b class="pnl-mono">' + (x.txt != null ? esc(x.txt) : fmt(x.valor)) + '</b></div>';
+      var tg2 = x.ir ? 'button type="button" data-pnl-ir="' + esc(x.ir) + '" aria-label="' + esc('Filtrar por ' + x.rot) + '"' : 'div';
+      return '<' + tg2 + '><span>' + esc(x.rot) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><div class="pnl-bh-t" aria-hidden="true"><i style="width:' + Math.max(x.valor ? 2 : 0, Math.abs(x.valor) / mx * 100).toFixed(1) + '%;background:' + (x.cor || '#4E38B2') + '"></i></div><b class="pnl-mono">' + (x.txt != null ? esc(x.txt) : fmt(x.valor)) + '</b></' + (x.ir ? 'button' : 'div') + '>';
     }).join('') + '</div>';
   }
   function sparkline(v) {
@@ -131,9 +135,60 @@
     return '<section class="pnl-bloco"><div class="pnl-bloco-cab"><h3>' + esc(titulo) + '</h3>' + (extra || '') + '</div>' + corpo + (nota ? '<span class="pnl-nota">' + esc(nota) + '</span>' : '') + '</section>';
   }
   function vazio(t) { return '<p class="pnl-vazio">' + esc(t) + '</p>'; }
+
+  // ── ECharts (01/12): gráficos interativos; se o CDN falhar, fica o desenho SVG antigo ──
+  var _ecFila = [], _ecInst = [], _ecSeq = 0, _ecCarregando = null;
+  function comEcharts(cb, fb) {
+    if (global.echarts) return cb();
+    if (!_ecCarregando) {
+      _ecCarregando = new Promise(function (res) {
+        var s = doc.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
+        s.onload = res; s.onerror = res;
+        doc.head.appendChild(s);
+      });
+    }
+    _ecCarregando.then(function () { if (global.echarts) cb(); else if (fb) fb(); });
+  }
+  function ecDiv(altura, option, reserva, aoClicar) {
+    var id = 'pnl-ec-' + (++_ecSeq);
+    _ecFila.push({ id: id, option: option, reserva: reserva || '', aoClicar: aoClicar });
+    return '<div class="pnl-ec" id="' + id + '" style="height:' + altura + 'px;width:100%"></div>';
+  }
+  function ecMontar() {
+    var fila = _ecFila; _ecFila = [];
+    if (!fila.length) return;
+    comEcharts(function () {
+      _ecInst = _ecInst.filter(function (i) { try { if (!doc.body.contains(i.getDom())) { i.dispose(); return false; } } catch (e) { return false; } return true; });
+      fila.forEach(function (f) {
+        var el = doc.getElementById(f.id); if (!el) return;
+        try {
+          var inst = global.echarts.init(el, null, { renderer: 'canvas' });
+          inst.setOption(f.option);
+          if (f.aoClicar) { inst.on('click', f.aoClicar); el.style.cursor = 'pointer'; }
+          _ecInst.push(inst);
+        } catch (e) { if (f.reserva) el.outerHTML = f.reserva; }
+      });
+    }, function () {
+      fila.forEach(function (f) { var el = doc.getElementById(f.id); if (el && f.reserva) el.outerHTML = f.reserva; });
+    });
+  }
+  var _ecResize = null;
+  if (doc.defaultView) doc.defaultView.addEventListener('resize', function () {
+    clearTimeout(_ecResize);
+    _ecResize = setTimeout(function () { _ecInst.forEach(function (i) { try { i.resize(); } catch (e) {} }); }, 150);
+  });
+  var EC_TXT = { fontFamily: '"DM Sans", system-ui, sans-serif' };
+  function ecEixos(cats) {
+    return {
+      xAxis: { type: 'category', data: cats, axisTick: { show: false }, axisLine: { lineStyle: { color: '#E4DFF0' } }, axisLabel: { color: '#8A8499', fontSize: 11.5 } },
+      yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#F0EDF8' } }, axisLabel: { color: '#8A8499', fontSize: 11 } }
+    };
+  }
   // Faixa compacta (trabalho primeiro — Usabilidade 27/11): os números principais numa linha e o
   // painel completo num botão. Lembra a escolha por área neste navegador.
-  function abertoArea(area) { try { return global.localStorage.getItem('mgb_pnl_' + area) === '1'; } catch (e) { return false; } }
+  // 01/12 (Eder): o painel do funil nasce ABERTO; o "Recolher" guarda a escolha como antes.
+  function abertoArea(area) { try { var v = global.localStorage.getItem('mgb_pnl_' + area); return v == null ? area === 'leads' : v === '1'; } catch (e) { return area === 'leads'; } }
   function faixa(area, h) {
     return '<section class="pnl-faixa" aria-label="' + esc(h.titulo) + '"><div class="pnl-faixa-t">' + (h.chip ? '<span>' + esc(h.chip) + '</span>' : '') +
       '<b>' + esc(h.titulo) + ' <em class="pnl-mono" style="color:' + (h.cor || DEST) + '">' + h.valor + '</em></b></div>' +
@@ -145,7 +200,7 @@
   function montar(p) {
     return (p.hero ? hero(p.hero) : '') + cartoes(p.cartoes) +
       (p.grafico || p.pulso ? '<div class="pnl-g2' + (p.pulso ? '' : ' pnl-g1') + '">' + (p.grafico ? bloco(p.grafico.titulo, p.grafico.extra, p.grafico.corpo, p.grafico.nota) : '') + (p.pulso ? pulso(p.pulso) : '') + '</div>' : '') +
-      (p.blocos && p.blocos.length ? '<div class="pnl-g3" style="grid-template-columns:repeat(' + Math.min(3, p.blocos.length) + ',minmax(0,1fr))">' + p.blocos.join('') + '</div>' : '');
+      (p.blocos && p.blocos.length ? '<div class="pnl-g3" style="grid-template-columns:repeat(' + (p.colunas || Math.min(3, p.blocos.length)) + ',minmax(0,1fr))">' + p.blocos.join('') + '</div>' : '');
   }
 
   // id do módulo a partir do id ou do nome ("MB — Móveis Brasília", "Rádio Interna"…)
@@ -154,14 +209,36 @@
     var m = mods.filter(function (mm) { return mm.id === x || String(mm.label).toLowerCase() === String(x).toLowerCase() || String(mm.label).split('—')[0].trim().toLowerCase() === n; })[0];
     return m ? m.id : '';
   }
+  // Abre o CRM com um único filtro aplicado (limpa os demais); initLeadsFiltros antes, pro select já ter as opções.
+  function funilFiltrado(campo, valor) {
+    try {
+      if (typeof global.initLeadsFiltros === 'function') global.initLeadsFiltros();
+      ['leads-f-busca', 'leads-f-prod', 'leads-f-estagio', 'leads-f-origem', 'leads-f-resp', 'leads-f-mes', 'leads-f-ano', 'leads-f-ini', 'leads-f-fim'].forEach(function (fid) { var e2 = doc.getElementById(fid); if (e2) e2.value = ''; });
+      var alvo = doc.getElementById(campo); if (alvo) alvo.value = valor;
+    } catch (e) {}
+    if (typeof global.goPage === 'function') global.goPage('leads');
+    try { global.buildLeads(); } catch (e) {}
+    global.scrollTo(0, 0);
+  }
+  function irPara(v) {
+    if (v.indexOf('mod:') === 0) { var id = v.slice(4); if (typeof global.drillMod === 'function') { global.drillMod(id); global.scrollTo(0, 0); } }
+    else if (v === 'fat' && typeof global.fatAbrirFaturamento === 'function') global.fatAbrirFaturamento();
+    else if (v.indexOf('funil:') === 0) funilFiltrado('leads-f-estagio', v.slice(6));
+    else if (v.indexOf('funilp:') === 0) funilFiltrado('leads-f-prod', v.slice(7));
+    else if (v.indexOf('funilr:') === 0) funilFiltrado('leads-f-resp', v.slice(7));
+    else if (v.indexOf('lead:') === 0) { // abre direto a ficha do lead (01/12)
+      var lid = v.slice(5);
+      var ld = (ler('leads', []) || []).filter(function (x) { return String(x.id) === lid; })[0];
+      if (typeof global.goPage === 'function') global.goPage('leads');
+      if (ld) { try { global.openLeadModal('edit', ld.id); } catch (e) {} }
+      global.scrollTo(0, 0);
+    }
+  }
   function clique(ev) {
     var tg = ev.target.closest && ev.target.closest('[data-pnl-toggle]');
     if (tg) { var ar = tg.getAttribute('data-pnl-toggle'); try { global.localStorage.setItem('mgb_pnl_' + ar, abertoArea(ar) ? '0' : '1'); } catch (e) {} desenhar(ar); return; }
     var b = ev.target.closest && ev.target.closest('[data-pnl-ir]');
-    if (!b) return;
-    var v = b.getAttribute('data-pnl-ir');
-    if (v.indexOf('mod:') === 0) { var id = v.slice(4); if (typeof global.drillMod === 'function') { global.drillMod(id); global.scrollTo(0, 0); } }
-    else if (v === 'fat' && typeof global.fatAbrirFaturamento === 'function') global.fatAbrirFaturamento();
+    if (b) irPara(b.getAttribute('data-pnl-ir'));
   }
 
   // ── adaptadores por área ─────────────────────────────────────────────────
@@ -187,25 +264,59 @@
     var etapas = ST.map(function (s) {
       var ls = L.filter(function (l) { return l.estagio === s.id; }), v = ls.reduce(function (a, l) { return a + (Number(l.valor) || 0); }, 0);
       var at = ls.filter(vencido).length;
-      return { titulo: String(s.label).replace(/\s*[✅❌]/g, ''), valor: String(ls.length), sub: (v ? curto(v) + '/mês' : 'sem valor') + (at ? ' · ' + at + ' atrasado' + (at > 1 ? 's' : '') : ''), chip: at ? ['retorno atrasado', 'erro'] : null, tom: s.id === 'fechado' ? 'saudavel' : s.id === 'perdido' ? 'critico' : at ? 'atencao' : 'neutro', barra: [pct(ls.length, L.length), cores[s.id] || '#4E38B2'] };
+      return { ir: 'funil:' + s.id, titulo: String(s.label).replace(/\s*[✅❌]/g, ''), valor: String(ls.length), sub: (v ? curto(v) + '/mês' : 'sem valor') + (at ? ' · ' + at + ' atrasado' + (at > 1 ? 's' : '') : ''), chip: at ? ['retorno atrasado', 'erro'] : null, tom: s.id === 'fechado' ? 'saudavel' : s.id === 'perdido' ? 'critico' : at ? 'atencao' : 'neutro', barra: [pct(ls.length, L.length), cores[s.id] || '#4E38B2'] };
     });
     var porProd = {}; abertos.forEach(function (l) { var p = l.produto || 'outro'; porProd[p] = (porProd[p] || 0) + 1; });
     var NOME_P = { radio: 'Rádio', tv: 'TV Interna', condo: 'Condomínio', elev: 'Tela Vertical', vaapty: 'Vaapty', mb: 'MB' };
-    var prod = Object.keys(porProd).map(function (p) { return { rot: NOME_P[p] || cap(p), valor: porProd[p] }; }).sort(function (a, b) { return b.valor - a.valor; });
+    var prod = Object.keys(porProd).map(function (p) { return { rot: NOME_P[p] || cap(p), valor: porProd[p], ir: 'funilp:' + p }; }).sort(function (a, b) { return b.valor - a.valor; });
     var porResp = {}; abertos.forEach(function (l) { var r = l.responsavel || 'Sem responsável'; porResp[r] = porResp[r] || { n: 0, v: 0 }; porResp[r].n++; porResp[r].v += Number(l.valor) || 0; });
-    var resp = Object.keys(porResp).map(function (r) { return { rot: r, valor: porResp[r].v, sub: porResp[r].n + ' em aberto' }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
+    var resp = Object.keys(porResp).map(function (r) { return { rot: r, valor: porResp[r].v, sub: porResp[r].n + ' em aberto', ir: r === 'Sem responsável' ? '' : 'funilr:' + r }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
+    // Funil de verdade (ECharts): etapas na ordem do kanban, largura = quantidade
+    var fIds = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) { return s.id; });
+    var fDados = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) {
+      var ls = L.filter(function (l) { return l.estagio === s.id; });
+      return { name: String(s.label).replace(/\s*[✅❌]/g, ''), value: ls.length,
+        v: ls.reduce(function (a2, l) { return a2 + (Number(l.valor) || 0); }, 0),
+        itemStyle: { color: cores[s.id] || '#4E38B2' } };
+    });
+    var funilEC = ecDiv(236, {
+      aria: { enabled: true }, textStyle: EC_TXT,
+      tooltip: { trigger: 'item', formatter: function (pr) {
+        var d2 = fDados[pr.dataIndex] || {};
+        return pr.name + ': <b>' + pr.value + '</b> lead' + (pr.value === 1 ? '' : 's') + (d2.v ? ' · R$ ' + brl(d2.v) + '/mês' : '');
+      } },
+      series: [{ type: 'funnel', sort: 'none', orient: 'vertical', left: 4, right: 4, top: 6, bottom: 6,
+        minSize: '24%', maxSize: '100%', gap: 3,
+        label: { show: true, position: 'inside', formatter: '{b}  {c}', color: '#fff', fontSize: 12.5, fontWeight: 600 },
+        emphasis: { label: { fontSize: 13.5 } },
+        itemStyle: { borderWidth: 0, borderRadius: 3 },
+        data: fDados }]
+    }, vazio('Gráfico indisponível sem internet.'), function (pr) { if (fIds[pr.dataIndex]) irPara('funil:' + fIds[pr.dataIndex]); });
     return {
       hero: { chip: 'Funil de vendas · ' + MESES_N[H.mes], titulo: 'Em negociação', valor: 'R$ ' + brl(valNeg) + '<small>/mês</small>', frase: neg.length + (neg.length === 1 ? ' negócio em negociação · ' : ' negócios em negociação · ') + abertos.length + ' em aberto somam R$ ' + brl(valAb) + '/mês.',
         nums: [['leads novos no mês', String(doMes.length)], ['fechados', String(fech.length), 'ticket ' + curto(ticket)], ['retornos atrasados', String(atras.length)], ['perdidos', String(perd.length)]],
         anel: [conv, 'conversão'] },
       cartoes: etapas,
-      grafico: { titulo: 'Leads por mês', extra: '<span class="pnl-sub">últimos 6 meses</span>', corpo: barras(serie, { rotA: 'leads', rotB: 'fechados', fmt: function (v) { return Math.round(v); }, rotulo: 'Leads novos e fechados por mês' }) + legenda([['background:#4E38B2', 'leads novos'], ['background:#E0A458', 'viraram cliente']]) },
+      grafico: { titulo: 'Leads por mês', extra: '<span class="pnl-sub">últimos 6 meses</span>', corpo: ecDiv(228, {
+        aria: { enabled: true }, textStyle: EC_TXT,
+        grid: { left: 6, right: 6, top: 30, bottom: 2, containLabel: true },
+        legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: '#5D5868', fontSize: 11.5 } },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        xAxis: ecEixos(serie.map(function (m) { return m.rot; })).xAxis,
+        yAxis: ecEixos([]).yAxis,
+        series: [
+          { name: 'Leads novos', type: 'bar', data: serie.map(function (m) { return m.a; }), itemStyle: { color: '#4E38B2', borderRadius: [3, 3, 0, 0] }, barMaxWidth: 18 },
+          { name: 'Viraram cliente', type: 'bar', data: serie.map(function (m) { return m.b; }), itemStyle: { color: '#E0A458', borderRadius: [3, 3, 0, 0] }, barMaxWidth: 18 }
+        ]
+      }, barras(serie, { rotA: 'leads', rotB: 'fechados', fmt: function (v) { return Math.round(v); }, rotulo: 'Leads novos e fechados por mês' }) + legenda([['background:#4E38B2', 'leads novos'], ['background:#E0A458', 'viraram cliente']])) },
       pulso: { titulo: 'Pulso do funil', sub: 'leads novos nos últimos 6 meses', sigla: 'FN', spark: serie.map(function (m) { return m.a; }),
         tiles: [['CONVERSÃO', Math.round(conv) + '%', '#4ADE80', 'fechados ÷ decididos'], ['EM ABERTO', String(abertos.length), '#FFFFFF', curto(valAb) + '/mês'], ['ATRASADOS', String(atras.length), atras.length ? '#FCA5A5' : '#FFFFFF', 'retornos vencidos'], ['TICKET MÉDIO', curto(ticket), '#C9BEFA', 'dos fechados'], ['NO MÊS', String(doMes.length), DEST, 'leads novos'], ['FECHADOS NO MÊS', String(fechMes.length), '#4ADE80', 'contratos']] },
+      colunas: 2,
       blocos: [
+        bloco('Funil por etapa', chip(Math.round(conv) + '% de conversão', conv >= 50 ? 'ok' : 'acao'), funilEC),
         bloco('Em aberto por produto', chip(abertos.length + ' leads', 'acao'), prod.length ? rosca(prod, String(abertos.length), 'em aberto', function (v) { return String(v); }) : vazio('Nenhum lead em aberto.')),
         bloco('Por responsável', '<span class="pnl-sub">valor em aberto</span>', resp.length ? barrasH(resp, function (v) { return curto(v); }) : vazio('Nenhum lead em aberto.')),
-        bloco('Retornos atrasados', atras.length ? chip(String(atras.length), 'erro') : chip('em dia', 'ok'), atras.length ? '<div class="pnl-itens">' + atras.slice(0, 6).map(function (l) { return '<div><i style="background:#B42318"></i><span>' + esc(l.nome) + '<small>' + esc((l.responsavel || '') + (l.lembrete ? ' · era ' + String(l.lembrete).slice(8, 10) + '/' + String(l.lembrete).slice(5, 7) : '')) + '</small></span></div>'; }).join('') + '</div>' : vazio('Nenhum retorno atrasado.'))
+        bloco('Retornos atrasados', atras.length ? chip(String(atras.length), 'erro') : chip('em dia', 'ok'), atras.length ? '<div class="pnl-itens">' + atras.slice(0, 6).map(function (l) { return '<button type="button" data-pnl-ir="lead:' + esc(String(l.id)) + '" aria-label="' + esc('Abrir o lead ' + l.nome) + '"><i style="background:#B42318"></i><span>' + esc(l.nome) + '<small>' + esc((l.responsavel || '') + (l.lembrete ? ' · era ' + String(l.lembrete).slice(8, 10) + '/' + String(l.lembrete).slice(5, 7) : '')) + '</small></span><em aria-hidden="true">abrir ›</em></button>'; }).join('') + '</div>' : vazio('Nenhum retorno atrasado.'))
       ]
     };
   };
@@ -589,8 +700,8 @@
       if (ref && ref.parentNode) ref.parentNode.insertBefore(box, ref.nextSibling); else pg.insertBefore(box, pg.firstChild);
     }
     box.setAttribute('data-area', area);
-    if (dados.hero && !abertoArea(area)) box.innerHTML = faixa(area, dados.hero);
-    else box.innerHTML = montar(dados) + (dados.hero ? '<div class="pnl-recolher"><button type="button" class="pnl-bt2" data-pnl-toggle="' + esc(area) + '" aria-expanded="true">Recolher painel</button></div>' : '');
+    if (dados.hero && !abertoArea(area)) { box.innerHTML = faixa(area, dados.hero); _ecFila = []; }
+    else { box.innerHTML = montar(dados) + (dados.hero ? '<div class="pnl-recolher"><button type="button" class="pnl-bt2" data-pnl-toggle="' + esc(area) + '" aria-expanded="true">Recolher painel</button></div>' : ''); ecMontar(); }
   }
   function atual() {
     var p = ler('curPage', '');
@@ -648,9 +759,9 @@
     '.pnl-spark{width:100%;height:44px;display:block}.pnl-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}' +
     '.pnl-tiles>div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}.pnl-tiles span{font-size:13px;letter-spacing:.08em;font-weight:700;color:#C9C0E6}.pnl-tiles b{font-size:18px;font-weight:500;color:#fff}.pnl-tiles small{font-size:13px;color:#C9C0E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.pnl-rosca{position:relative;width:150px;height:150px;margin:0 auto}.pnl-rosca svg{display:block}.pnl-rosca>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.pnl-rosca b{font:500 18px "DM Mono",ui-monospace,monospace}.pnl-rosca span{font-size:13px;color:#5D5868}' +
-    '.pnl-lista>div,.pnl-itens>div{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px}.pnl-lista i,.pnl-itens i{width:9px;height:9px;border-radius:3px;flex:none}.pnl-itens i{border-radius:50%}' +
+    '.pnl-lista>div,.pnl-lista>button,.pnl-itens>div,.pnl-itens>button{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px}.pnl-lista>button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px;cursor:pointer;font-family:inherit;color:inherit}.pnl-lista>button:hover span,.pnl-lista>button:focus-visible span{text-decoration:underline}.pnl-itens>button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:5px 0;border-top:1px solid #EFEBF7;font-size:13px;cursor:pointer;font-family:inherit;color:inherit}.pnl-itens>button em{font-style:normal;font-size:11.5px;color:#4E38B2;font-weight:600;opacity:0;transition:opacity .12s}.pnl-itens>button:hover em,.pnl-itens>button:focus-visible em{opacity:1}.pnl-itens>button:hover span{text-decoration:underline}.pnl-lista i,.pnl-itens i{width:9px;height:9px;border-radius:3px;flex:none}.pnl-itens i{border-radius:50%}' +
     '.pnl-lista span,.pnl-itens span{flex:1;min-width:0;display:flex;flex-direction:column}.pnl-itens small{font-size:13px;color:#5D5868}.pnl-lista b,.pnl-itens b{font-size:13px;font-weight:500;white-space:nowrap}.pnl-lista small{width:34px;text-align:right;font-size:13px;color:#5D5868}' +
-    '.pnl-bh{display:flex;flex-direction:column}.pnl-bh>div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;align-items:center;gap:10px;padding:4px 0}.pnl-bh span{font-size:13px;min-width:0;display:flex;flex-direction:column;overflow:hidden}.pnl-bh span small{font-size:13px;color:#5D5868}' +
+    '.pnl-bh{display:flex;flex-direction:column}.pnl-bh>div,.pnl-bh>button{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;align-items:center;gap:10px;padding:4px 0}.pnl-bh>button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 70px;align-items:center;gap:10px;width:100%;padding:4px 0;cursor:pointer;font-family:inherit;color:inherit}.pnl-bh>button:hover span,.pnl-bh>button:focus-visible span{text-decoration:underline}.pnl-bh span{font-size:13px;min-width:0;display:flex;flex-direction:column;overflow:hidden}.pnl-bh span small{font-size:13px;color:#5D5868}' +
     '.pnl-bh-t{position:relative;height:12px;background:#F6F4FA;border-radius:6px;overflow:hidden}.pnl-bh-t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.pnl-bh b{font-size:13px;font-weight:500;text-align:right;white-space:nowrap}' +
     '.pnl-vazio{margin:0;font-size:13px;color:#5D5868}' +
     '.pnl-com-secoes .hub-nav{display:none!important}.pnl-secoes{font-family:\"DM Sans\",system-ui,sans-serif;max-width:1240px;margin:0 auto;padding:6px 22px 4px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}' +
