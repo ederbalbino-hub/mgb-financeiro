@@ -2,18 +2,22 @@
 //
 //   GET /api/avisos              -> calcula o resumo de cobranças e decide se avisa (Vercel Cron, diário ~8h de Brasília)
 //   GET /api/avisos?enviar=sim   -> envia o resumo agora, fora da regra (admin/financeiro logado)
-//   GET /api/avisos?teste=1      -> push de teste pra conferir se o celular recebe (admin/financeiro logado)
+//   GET /api/avisos?teste=1      -> push de teste no celular do Eder; ?teste=karen no da Karen (logado)
 //
-// Regra de envio do cron (pra não virar ruído diário e acabar silenciado):
-//   · dia 1º: fechamento do mês — quantas cobranças de meses encerrados ficaram sem baixa;
-//   · segunda-feira: lembrete, só se houver cobrança de mês encerrado sem baixa;
-//   · demais dias: calcula e não envia (a resposta JSON mostra o resumo mesmo assim).
+// Rotina financeira do cron (pedida pelo Eder em 02/12 — cobrança é DIÁRIA):
+//   · todo dia: se houver cobrança de mês encerrado sem baixa, Eder e Karen recebem a contagem;
+//   · dia 1º: fechamento do mês (Eder e Karen);
+//   · dia 4: alíquota — Eder passa, Karen pede (as notas saem dia 5);
+//   · dia 5: Karen — emitir as notas fiscais do mês;
+//   · no máximo UM push por pessoa por dia (as linhas do dia são juntadas numa mensagem só).
+// Sem atraso e sem rotina no dia, fica quieto (a resposta JSON mostra o resumo mesmo assim).
+// Agenda do Google fica fora: o CRM já cria os eventos de follow-up e o app do Google avisa.
 //
 // As mensagens levam SÓ contagens (nada de nome de cliente nem valor): o tópico do ntfy é
 // secreto, mas trafega pelo servidor público ntfy.sh. Ver lib/ntfy.js.
 //
 // Quem pode chamar: o Vercel Cron (Authorization: Bearer <CRON_SECRET>) ou admin/financeiro logado.
-// Variáveis: CRON_SECRET, NTFY_TOPIC (+ as de lib/estado.js pra ler o estado).
+// Variáveis: CRON_SECRET, NTFY_TOPIC (Eder), NTFY_TOPIC_KAREN (+ as de lib/estado.js).
 
 import crypto from "node:crypto";
 import { cors, exigirLogin, PAPEIS_FINANCEIRO } from "../http.js";
@@ -126,31 +130,84 @@ export function decidirPush(resumo, data, forcar = false) {
   return { titulo: "Hub MGB", mensagem: `Nenhum atraso de mês fechado ✓ ${pend}`, tags: ["white_check_mark"] };
 }
 
+// Rotina do dia: no máximo um push por pessoa, juntando as linhas que valem hoje.
+// destino "eder" usa NTFY_TOPIC; "karen" usa NTFY_TOPIC_KAREN.
+export function rotinaDoDia(resumo, data) {
+  const dia = data.getUTCDate();
+  const cobranca = resumo.atrasadas
+    ? `${resumo.atrasadas} cobrança(s) de meses fechados sem baixa (${resumo.clientesAtrasados} cliente(s)).`
+    : "";
+  const pend = `${resumo.pendentesMes} de ${resumo.totalMes} cobrança(s) do mês ainda sem baixa.`;
+  // Título e tag são por pessoa: quem só tem cobrança no dia recebe título de cobrança,
+  // mesmo que a outra pessoa tenha rotina (ex.: dia 5 é tarefa só da Karen).
+  const d = {
+    eder: { linhas: [], titulo: "Hub MGB — cobranças em aberto", tags: ["moneybag"] },
+    karen: { linhas: [], titulo: "Hub MGB — cobranças em aberto", tags: ["moneybag"] },
+  };
+  const rotula = (p, titulo) => ((p.titulo = titulo), (p.tags = ["spiral_calendar"]));
+
+  if (dia === 1) {
+    const fechado = new Date(Date.UTC(data.getUTCFullYear(), data.getUTCMonth() - 1, 1));
+    const corpo = cobranca || "Nenhuma cobrança de mês fechado em aberto ✓";
+    for (const p of [d.eder, d.karen]) {
+      p.titulo = `Hub MGB — fechamento de ${MESES[fechado.getUTCMonth()]}/${fechado.getUTCFullYear()}`;
+      p.tags = ["calendar"];
+      p.linhas.push(corpo, pend);
+    }
+  } else {
+    if (dia === 4) {
+      rotula(d.eder, "Hub MGB — rotina do dia 4");
+      rotula(d.karen, "Hub MGB — rotina do dia 4");
+      d.eder.linhas.push("Passar a alíquota do mês pra Karen (as notas saem dia 5).");
+      d.karen.linhas.push("Pedir ao Eder a alíquota do mês (as notas saem dia 5).");
+    }
+    if (dia === 5) {
+      rotula(d.karen, "Hub MGB — rotina do dia 5");
+      d.karen.linhas.push(`Emitir as notas fiscais do mês. ${pend}`);
+    }
+    if (cobranca) {
+      // Cobrança é diária: entra todo dia em que houver mês fechado sem baixa.
+      d.eder.linhas.push(cobranca);
+      d.karen.linhas.push(cobranca);
+    }
+  }
+
+  const monta = (destino) =>
+    d[destino].linhas.length
+      ? { destino, titulo: d[destino].titulo, mensagem: `${d[destino].linhas.join(" ")} Confira no hub.`, tags: d[destino].tags, topicEnv: destino === "karen" ? "NTFY_TOPIC_KAREN" : "NTFY_TOPIC" }
+      : null;
+  return [monta("eder"), monta("karen")].filter(Boolean);
+}
+
 export default async function handler(req, res, { env = process.env, fetchFn = fetch, agora = Date.now() } = {}) {
   if (cors(req, res, { metodos: "GET,OPTIONS", env })) return;
   const cron = ehCron(req, env);
   if (!cron && !(await exigirLogin(req, res, PAPEIS_FINANCEIRO, env, fetchFn))) return;
 
   try {
-    if (!cron && String(req.query?.teste) === "1") {
+    const teste = !cron && String(req.query?.teste || "");
+    if (teste) {
+      // ?teste=1 testa o celular do Eder; ?teste=karen testa o da Karen.
+      const topicEnv = teste === "karen" ? "NTFY_TOPIC_KAREN" : "NTFY_TOPIC";
       const ok = await pushNtfy(
-        { titulo: "Hub MGB — teste", mensagem: "Push de teste: se chegou no celular, os avisos estão funcionando.", tags: ["tada"] },
+        { titulo: "Hub MGB — teste", mensagem: "Push de teste: se chegou no celular, os avisos estão funcionando.", tags: ["tada"], topicEnv },
         env,
         fetchFn
       );
-      return res.status(200).json({ ok: true, enviado: ok, motivo: ok ? "teste enviado" : "falta NTFY_TOPIC no Vercel (ou o ntfy falhou)" });
+      return res.status(200).json({ ok: true, enviado: ok, motivo: ok ? "teste enviado" : `falta ${topicEnv} no Vercel (ou o ntfy falhou)` });
     }
 
     const { estado } = await lerEstado(env, fetchFn);
     const data = dataSP(agora);
     const resumo = resumoCobrancas(estado, data);
     const forcar = !cron && String(req.query?.enviar) === "sim";
-    const push = decidirPush(resumo, data, forcar);
-    if (!push) return res.status(200).json({ ok: true, ...resumo, enviado: false, motivo: "fora do dia de aviso (dia 1º ou segunda com atraso)" });
+    const pushes = forcar ? [{ ...decidirPush(resumo, data, true), destino: "eder" }] : rotinaDoDia(resumo, data);
+    if (!pushes.length) return res.status(200).json({ ok: true, ...resumo, enviado: false, motivo: "sem atraso e sem rotina hoje" });
 
-    const ok = await pushNtfy(push, env, fetchFn);
-    console.log(`avisos: push ${ok ? "enviado" : "NÃO enviado"} — ${push.mensagem}`);
-    return res.status(200).json({ ok: true, ...resumo, enviado: ok, motivo: ok ? undefined : "falta NTFY_TOPIC no Vercel (ou o ntfy falhou)" });
+    const resultados = await Promise.all(pushes.map((p) => pushNtfy(p, env, fetchFn)));
+    const enviados = Object.fromEntries(pushes.map((p, i) => [p.destino, resultados[i]]));
+    for (const [i, p] of pushes.entries()) console.log(`avisos: push p/ ${p.destino} ${resultados[i] ? "enviado" : "NÃO enviado"} — ${p.mensagem}`);
+    return res.status(200).json({ ok: true, ...resumo, enviado: resultados.some(Boolean), enviados });
   } catch (e) {
     console.error("avisos:", e.message || e);
     return res.status(502).json({ ok: false, error: "Não consegui calcular os avisos." });

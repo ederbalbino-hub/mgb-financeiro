@@ -51,16 +51,17 @@ export async function avisarFechamentos(antes, depois, quem, env = process.env, 
   const novos = leadsRecemFechados(antes, depois);
   const para = String(env.AVISO_FECHAMENTO_PARA || "").split(",").map((s) => s.trim()).filter(Boolean);
   if (!novos.length) return 0;
-  // Push no celular (ntfy): só a contagem — nome e valor ficam no e-mail e no hub (lib/ntfy.js explica).
-  await pushNtfy(
-    {
-      titulo: "Hub MGB — CRM",
-      mensagem: `${novos.length} cliente(s) fechado(s) no funil, esperando cadastro. Detalhes no e-mail e no hub.`,
-      tags: ["white_check_mark"],
-    },
-    env,
-    fetchFn
-  );
+  // Push no celular (ntfy) pro Eder e pra Karen: só a contagem — nome e valor ficam no e-mail e
+  // no hub (lib/ntfy.js explica). Em paralelo: isto roda no caminho do salvamento do estado.
+  const aviso = {
+    titulo: "Hub MGB — CRM",
+    mensagem: `${novos.length} cliente(s) fechado(s) no funil, esperando cadastro e lançamento. Detalhes no e-mail e no hub.`,
+    tags: ["white_check_mark"],
+  };
+  await Promise.all([
+    pushNtfy(aviso, env, fetchFn),
+    pushNtfy({ ...aviso, topicEnv: "NTFY_TOPIC_KAREN" }, env, fetchFn),
+  ]);
   if (!para.length || !env.RESEND_API_KEY || !env.RESEND_FROM) {
     console.log(`aviso-fechamento: ${novos.length} lead(s) fechado(s), mas falta AVISO_FECHAMENTO_PARA/RESEND_* — e-mail não enviado`);
     return 0;
