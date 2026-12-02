@@ -6,6 +6,8 @@
 //   AVISO_FECHAMENTO_PARA  e-mails separados por vírgula (ex.: karen@…,eder@…). Sem ela, não envia.
 //   RESEND_API_KEY, RESEND_FROM  as mesmas do envio das notas fiscais.
 
+import { pushNtfy } from "./ntfy.js";
+
 const HUB = "https://ederbalbino-hub.github.io/mgb-financeiro/";
 
 // Leads que passaram para "fechado" entre o estado antigo e o novo.
@@ -49,6 +51,16 @@ export async function avisarFechamentos(antes, depois, quem, env = process.env, 
   const novos = leadsRecemFechados(antes, depois);
   const para = String(env.AVISO_FECHAMENTO_PARA || "").split(",").map((s) => s.trim()).filter(Boolean);
   if (!novos.length) return 0;
+  // Push no celular (ntfy): só a contagem — nome e valor ficam no e-mail e no hub (lib/ntfy.js explica).
+  await pushNtfy(
+    {
+      titulo: "Hub MGB — CRM",
+      mensagem: `${novos.length} cliente(s) fechado(s) no funil, esperando cadastro. Detalhes no e-mail e no hub.`,
+      tags: ["white_check_mark"],
+    },
+    env,
+    fetchFn
+  );
   if (!para.length || !env.RESEND_API_KEY || !env.RESEND_FROM) {
     console.log(`aviso-fechamento: ${novos.length} lead(s) fechado(s), mas falta AVISO_FECHAMENTO_PARA/RESEND_* — e-mail não enviado`);
     return 0;

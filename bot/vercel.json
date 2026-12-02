@@ -45,12 +45,20 @@
     {
       "source": "/api/csp",
       "destination": "/api/ponte?alvo=csp"
+    },
+    {
+      "source": "/api/avisos",
+      "destination": "/api/ponte?alvo=avisos"
     }
   ],
   "crons": [
     {
       "path": "/api/conferencia",
       "schedule": "7 11 * * *"
+    },
+    {
+      "path": "/api/avisos",
+      "schedule": "17 11 * * *"
     }
   ]
 }
