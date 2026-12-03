@@ -31,11 +31,11 @@
     T + '#sidebar.menu2 .sb-nav-item:hover,' + T + '#sidebar.menu2 .menu2-cab:hover{background:rgba(255,255,255,.5)!important}' +
     T + '#sidebar .sb-footer{border-top-color:rgba(255,255,255,.6)!important}' + T + '#sidebar>#mgb-pill{border-top-color:rgba(255,255,255,.6)!important}' +
     // cartões e blocos principais
-    sel('.fin2-bloco,.ini-card,.ini-mini,.ini-funil-faixa,.ini-rapido button,.ini-carteira button,.pnl-sec,.cli2-cartao,.cli2-bloco:not(.cli2-sem-pad),.tvf-c,.card,.ferr-card,.fin2-mod,.fin2-contas-lista,.anunc-card,.modal,#mgb-novo .card,.mgbd,#menu2-voo,.pnl-rep,.fat2-etapas>li,.fun2-card,.lead-col') + '{' + V + '}' +
+    sel('.fin2-bloco,.ini-card,.ini-mini,.ini-funil-faixa,.ini-rapido button,.ini-carteira button,.pnl-sec,.cli2-cartao,.cli2-bloco:not(.cli2-sem-pad),.tvf-c,.card,.ferr-card,.fin2-mod,.fin2-contas-lista,.anunc-card,.modal,#mgb-novo .card,.mgbd,#menu2-voo,.pnl-rep,.fat2-etapas>li,.fun2-card,.lead-col,.int2-kpi,.int2-card,.int2-olho') + '{' + V + '}' +
     // caixas com fundo branco escrito no HTML (tabelas, formulários, painéis antigos)
     sel('[id^="page-"] [style*="background:#fff"],[id^="page-"] [style*="background: #fff"],[id^="page-"] [style*="background:#FFF"],[id^="page-"] [style*="background:white"],[id^="page-"] [style*="background:var(--surface)"],[id^="page-"] [style*="background:var(--card)"]') + '{' + V2 + '}' +
     sel('[id^="page-"] table,[id^="page-"] thead,[id^="page-"] th') + '{background:transparent!important}' +
-    sel('.fin2-conta,.ini-item,.cli2-ev') + '{border-color:rgba(255,255,255,.55)!important}' +
+    sel('.fin2-conta,.ini-item,.cli2-ev,.int2-rcol') + '{border-color:rgba(255,255,255,.55)!important}' +
     // faixas escuras (resultado do mês, total a repassar, próximo faturamento): vidro roxo
     sel('.fin2-hero,.pnl-faixa,.pnl-rep-total,.ini-mini.ini-escuro,.ini-card.ini-escuro,.fat2-etapas>li.fat2-on') + '{' + ESC + '}' +
     // campos e botões secundários

@@ -1,0 +1,337 @@
+/* Hub MGB — 📊 Inteligência (02–03/12/2026, pedido do Eder): visão cruzada por módulo
+ * (financeiro × CRM × cobrança) + radar de renovação de contratos. Página SÓ do admin
+ * (acesso.js: 'inteligencia' nas páginas dos perfis admin-*).
+ *
+ * Só LÊ dados — nunca grava, nunca chama scheduleSave. Reusa as contas que o hub já tem:
+ * recModMes / despesaTotalMesMod (financeiro.js), coletaClientesMes (index.html — a MESMA
+ * conta do aviso ntfy no celular, desde jun/2026 e sem o bureau) e contratosLista (index.html).
+ * O vencimento aqui é pelo cadastro (início + meses); o aviso "Renovar por telefone" da Home
+ * refina pela data de assinatura — por isso a contagem pode diferir em 1 contrato.
+ *
+ * Regras puras no topo, testadas em bot/test/inteligencia.test.js (padrão do inicio.js).
+ */
+(function (global) {
+  'use strict';
+  var doc = global.document;
+
+  // ── Regras puras ─────────────────────────────────────────────────────────
+
+  // Atrasos por módulo em meses FECHADOS. mesesLinhas = [[{modId,item,pago,valor}...], ...]
+  // (uma lista por mês, no formato de coletaClientesMes). Bureau fica fora (dados no Rádio Ops).
+  function atrasosPorModulo(mesesLinhas, ignorar) {
+    var fora = ignorar || ['radioops'];
+    var porMod = {}, nomes = {}, total = 0;
+    (mesesLinhas || []).forEach(function (linhas) {
+      (linhas || []).forEach(function (l) {
+        if (!l || l.pago || fora.indexOf(l.modId) !== -1) return;
+        var p = porMod[l.modId] || (porMod[l.modId] = { atrasadas: 0, valor: 0, clientes: 0 });
+        var n = nomes[l.modId] || (nomes[l.modId] = {});
+        p.atrasadas++; p.valor += Number(l.valor) || 0; total++;
+        if (!n[l.item]) { n[l.item] = 1; p.clientes++; }
+      });
+    });
+    return { porMod: porMod, total: total };
+  }
+
+  // CRM por produto. Leads de condomínio são oferta (prédio novo), não venda: ficam fora.
+  // Permuta conta no nº de leads mas não soma no pipeline em R$.
+  function resumoLeads(leads) {
+    var por = {};
+    (leads || []).forEach(function (l) {
+      if (!l || l.produto === 'condo') return;
+      var p = por[l.produto] || (por[l.produto] = { abertos: 0, abertosValor: 0, fechados: 0, perdidos: 0, criados: 0 });
+      p.criados++;
+      if (l.estagio === 'fechado') p.fechados++;
+      else if (l.estagio === 'perdido') p.perdidos++;
+      else { p.abertos++; if (l.formaPg !== 'permuta') p.abertosValor += Number(l.valor) || 0; }
+    });
+    return por;
+  }
+
+  // Linhas da tabela de saúde. mods = MODULES ({id,label,icon}); dados = {receita:{mod:v},
+  // despesa:{mod:v}, despesaEmpresa, linhasMes (coletaClientesMes do mês atual), atrasos
+  // (de atrasosPorModulo), crm (de resumoLeads)}. Devolve {linhas, extras (produtos do CRM
+  // sem módulo, ex. mercadão), total} — total.resultado fecha com o Financeiro do mês.
+  function montarSaude(mods, dados) {
+    var porModMes = {};
+    (dados.linhasMes || []).forEach(function (l) {
+      if (!l) return;
+      var p = porModMes[l.modId] || (porModMes[l.modId] = { clientes: 0, emAberto: 0, receita: 0 });
+      p.clientes++; p.receita += Number(l.valor) || 0;
+      if (!l.pago) p.emAberto++;
+    });
+    var usados = {};
+    var linhas = (mods || []).map(function (m) {
+      usados[m.id] = 1;
+      var mes = porModMes[m.id] || { clientes: 0, emAberto: 0, receita: 0 };
+      var receita = dados.receita && dados.receita[m.id] != null ? Number(dados.receita[m.id]) || 0 : mes.receita;
+      var despesa = Number((dados.despesa || {})[m.id]) || 0;
+      var atraso = (dados.atrasos && dados.atrasos.porMod[m.id]) || { atrasadas: 0, valor: 0, clientes: 0 };
+      return {
+        id: m.id, label: m.label, icon: m.icon, parcial: m.id === 'radioops',
+        receita: receita, despesa: despesa, resultado: receita - despesa,
+        clientes: mes.clientes, emAberto: mes.emAberto,
+        atrasadas: atraso.atrasadas, atrasoValor: atraso.valor,
+        ticket: mes.clientes ? receita / mes.clientes : 0,
+        crm: (dados.crm || {})[m.id] || null
+      };
+    });
+    // Receitas que não são de módulo (avulsas, manual…): uma linha só, pra bater com o Financeiro.
+    var soltas = { clientes: 0, emAberto: 0, receita: 0 };
+    Object.keys(porModMes).forEach(function (id) {
+      if (usados[id]) return;
+      soltas.clientes += porModMes[id].clientes; soltas.emAberto += porModMes[id].emAberto; soltas.receita += porModMes[id].receita;
+    });
+    // Produtos do CRM sem módulo (ex.: mercadão): linha própria, só com o funil.
+    var extras = Object.keys(dados.crm || {}).filter(function (id) { return !usados[id]; }).map(function (id) {
+      return { id: id, crm: dados.crm[id] };
+    });
+    var total = { receita: soltas.receita, despesa: Number(dados.despesaEmpresa) || 0, clientes: soltas.clientes, emAberto: soltas.emAberto, atrasadas: (dados.atrasos || { total: 0 }).total };
+    linhas.forEach(function (l) { total.receita += l.receita; total.despesa += l.despesa; total.clientes += l.clientes; total.emAberto += l.emAberto; });
+    total.resultado = total.receita - total.despesa;
+    return { linhas: linhas, soltas: soltas, extras: extras, total: total };
+  }
+
+  // Radar de contratos. contratos no formato de contratosLista() ({nome,origem,valor,meses,
+  // fimKey,iniKey}); ref = ano*12+mes do mês atual. Mensais (1 mês = renovação tácita) ficam
+  // num contador à parte pra não entupir o radar todo mês.
+  function radarContratos(contratos, ref) {
+    var r = { esteMes: [], proxMes: [], em2a3: [], novos: [], encerrados: [], mensais: 0 };
+    (contratos || []).forEach(function (c) {
+      if (!c) return;
+      if ((parseInt(c.meses, 10) || 12) <= 1) { r.mensais++; return; }
+      if (c.iniKey === ref) r.novos.push(c);
+      if (c.fimKey == null) return;
+      if (c.fimKey === ref) r.esteMes.push(c);
+      else if (c.fimKey === ref + 1) r.proxMes.push(c);
+      else if (c.fimKey === ref + 2 || c.fimKey === ref + 3) r.em2a3.push(c);
+      else if (c.fimKey === ref - 1) r.encerrados.push(c);
+    });
+    var ord = function (a, b) { return (a.fimKey || 0) - (b.fimKey || 0) || String(a.nome).localeCompare(String(b.nome)); };
+    ['esteMes', 'proxMes', 'em2a3', 'novos', 'encerrados'].forEach(function (k) { r[k].sort(ord); });
+    return r;
+  }
+
+  var regras = { atrasosPorModulo: atrasosPorModulo, resumoLeads: resumoLeads, montarSaude: montarSaude, radarContratos: radarContratos };
+  if (typeof module !== 'undefined' && module.exports) module.exports = regras;
+  if (!doc) return;
+
+  // ── Tela (só navegador daqui pra baixo) ──────────────────────────────────
+  var MESES_N = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ler(nome, padrao) { try { var v = Function('return typeof ' + nome + "!=='undefined'?" + nome + ':undefined')(); return v === undefined ? padrao : v; } catch (e) { return padrao; } }
+  function tenta(nome) { try { var fn = global[nome]; return typeof fn === 'function' ? fn.apply(global, Array.prototype.slice.call(arguments, 1)) : undefined; } catch (e) { return undefined; } }
+  function ver() { return !!ler('valuesVisible', false); }
+  function brl(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function din(v) { return ver() ? brl(v) : 'R$ •••'; } // acompanha o olhinho 👁 do hub (togglePrivate)
+
+  function nomeProduto(id) {
+    var m = tenta('leadModPor', id);
+    if (m && m.label) return String(m.label).split('—')[0].trim();
+    return id === 'mercadao' ? 'Mercadão' : id;
+  }
+
+  function estilos() {
+    if (doc.getElementById('int2-css')) return;
+    var s = doc.createElement('style'); s.id = 'int2-css';
+    s.textContent =
+      '#page-inteligencia{padding:28px 28px 40px;box-sizing:border-box}#page-inteligencia>*{max-width:1180px;margin-left:auto;margin-right:auto}#page-inteligencia>*+*{margin-top:16px}' +
+      '.int2-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}' +
+      '.int2-kpi{background:var(--card-bg,#fff);border:1px solid var(--card-line,#E4DFF0);border-radius:14px;padding:14px 16px}' +
+      '.int2-kpi b{display:block;font-size:19px;margin-top:3px}.int2-kpi span{font-size:11.5px;color:var(--muted,#5a6474)}' +
+      '.int2-card{background:var(--card-bg,#fff);border:1px solid var(--card-line,#E4DFF0);border-radius:14px;padding:16px 18px}' +
+      '.int2-card h3{margin:0 0 4px;font-size:14.5px}.int2-sub{font-size:11.5px;color:var(--muted,#5a6474);margin:0 0 10px}' +
+      '.int2-tabwrap{overflow-x:auto}.int2-tab{width:100%;border-collapse:collapse;font-size:12.5px;min-width:860px}' +
+      '.int2-tab th{text-align:right;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#5a6474);padding:6px 8px;border-bottom:1px solid var(--card-line,#E4DFF0);white-space:nowrap}' +
+      '.int2-tab th:first-child,.int2-tab td:first-child{text-align:left}' +
+      '.int2-tab td{padding:7px 8px;border-bottom:1px solid var(--card-line2,#F0EDF8);text-align:right;white-space:nowrap}' +
+      '.int2-tab tr:last-child td{border-bottom:0}.int2-tab .int2-tot td{font-weight:700;border-top:2px solid var(--card-line,#E4DFF0)}' +
+      '.int2-pos{color:var(--green,#1d7a46);font-weight:600}.int2-neg{color:var(--red,#C0392B);font-weight:600}' +
+      '.int2-alerta{color:var(--red,#C0392B);font-weight:700}.int2-zero{opacity:.45}' +
+      '.int2-meta{font-size:10.5px;color:var(--muted,#5a6474);font-weight:400}' +
+      '.int2-radar{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}' +
+      '.int2-rcol{border:1px solid var(--card-line,#E4DFF0);border-radius:12px;padding:10px 12px;min-height:70px}' +
+      '.int2-rcol h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#5a6474)}' +
+      '.int2-rcol h4 b{font-size:14px;color:inherit}.int2-rcol ul{list-style:none;margin:0;padding:0;font-size:12px}' +
+      '.int2-rcol li{padding:3px 0;border-bottom:1px dashed var(--card-line2,#F0EDF8)}.int2-rcol li:last-child{border-bottom:0}' +
+      '.int2-rcol li span{display:block;font-size:10.5px;color:var(--muted,#5a6474)}' +
+      '.int2-urgente{border-color:var(--red,#C0392B)}.int2-urgente h4{color:var(--red,#C0392B)}' +
+      '.int2-olho{border:1px solid var(--card-line,#E4DFF0);background:var(--card-bg,#fff);border-radius:10px;padding:7px 12px;font-size:12px;cursor:pointer;color:inherit}' +
+      '@media (max-width:760px){#page-inteligencia{padding:18px 16px 32px}}';
+    doc.head.appendChild(s);
+  }
+
+  function menu() {
+    if (doc.getElementById('nav-inteligencia')) return;
+    var ancora = doc.getElementById('nav-home');
+    if (!ancora) return;
+    var n = doc.createElement('div');
+    n.className = 'sb-nav-item'; n.id = 'nav-inteligencia'; n.title = 'Inteligência';
+    n.setAttribute('onclick', "goPage('inteligencia')");
+    n.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Inteligência';
+    ancora.parentNode.insertBefore(n, ancora.nextSibling);
+  }
+
+  function pagina() {
+    if (doc.getElementById('page-inteligencia')) return;
+    var home = doc.getElementById('page-home');
+    if (!home) return;
+    var pg = doc.createElement('div');
+    pg.id = 'page-inteligencia'; pg.style.display = 'none';
+    home.parentNode.appendChild(pg);
+  }
+
+  function dadosDoMes(ano, mes) {
+    var MODS = ler('MODULES', []);
+    var receita = {}, despesa = {};
+    MODS.forEach(function (m) {
+      receita[m.id] = tenta('recModMes', m.id, ano, mes) || 0;
+      despesa[m.id] = tenta('despesaTotalMesMod', m.id, ano, mes) || 0;
+    });
+    var linhasMes = tenta('coletaClientesMes', ano, mes) || [];
+    // Meses FECHADOS desde jun/2026 (mesmo corte do aviso ntfy no celular)
+    var meses = [];
+    for (var a = 2026, m = 5; a < ano || (a === ano && m < mes); (m === 11 ? (a++, m = 0) : m++)) {
+      meses.push(tenta('coletaClientesMes', a, m) || []);
+    }
+    return {
+      receita: receita, despesa: despesa,
+      despesaEmpresa: tenta('despesaTotalMesMod', '_empresa', ano, mes) || 0,
+      linhasMes: linhasMes,
+      atrasos: atrasosPorModulo(meses),
+      crm: resumoLeads(ler('leads', []))
+    };
+  }
+
+  function thCrm(c) {
+    if (!c) return '<td class="int2-zero">—</td><td class="int2-zero">—</td>';
+    var ab = c.abertos ? c.abertos + ' <span class="int2-meta">(' + din(c.abertosValor) + ')</span>' : '<span class="int2-zero">0</span>';
+    var fx = c.fechados + '/' + c.criados;
+    return '<td>' + ab + '</td><td>' + (c.criados ? fx : '<span class="int2-zero">—</span>') + '</td>';
+  }
+
+  function desenhar() {
+    var pg = doc.getElementById('page-inteligencia');
+    if (!pg) return;
+    var hoje = new Date(), ano = hoje.getFullYear(), mes = hoje.getMonth();
+    var d = dadosDoMes(ano, mes);
+    var MODS = ler('MODULES', []);
+    var saude = montarSaude(MODS, d);
+    var radar = radarContratos(tenta('contratosLista') || [], ano * 12 + mes);
+    var pipeTotal = 0, pipeN = 0;
+    Object.keys(d.crm).forEach(function (k) { pipeTotal += d.crm[k].abertosValor; pipeN += d.crm[k].abertos; });
+    var venc90 = radar.esteMes.length + radar.proxMes.length + radar.em2a3.length;
+
+    var kpis =
+      '<div class="int2-kpis">' +
+      '<div class="int2-kpi"><span>Receita de ' + MESES_N[mes] + '</span><b>' + din(saude.total.receita) + '</b></div>' +
+      '<div class="int2-kpi"><span>Resultado do mês</span><b class="' + (saude.total.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + din(saude.total.resultado) + '</b></div>' +
+      '<div class="int2-kpi"><span>Cobranças atrasadas</span><b class="' + (saude.total.atrasadas ? 'int2-alerta' : 'int2-pos') + '">' + saude.total.atrasadas + '</b></div>' +
+      '<div class="int2-kpi"><span>Funil em aberto</span><b>' + pipeN + ' <span class="int2-meta">' + din(pipeTotal) + '</span></b></div>' +
+      '<div class="int2-kpi"><span>Contratos vencendo (90 dias)</span><b class="' + (venc90 ? 'int2-alerta' : 'int2-pos') + '">' + venc90 + '</b></div>' +
+      '</div>';
+
+    var linhas = saude.linhas.map(function (l) {
+      var elev = l.id === 'elev';
+      var vazio = !l.receita && !l.despesa && !l.clientes && !l.atrasadas && !(l.crm && l.crm.criados);
+      return '<tr' + (vazio ? ' class="int2-zero"' : '') + '><td>' + esc(l.icon ? l.icon + ' ' : '') + esc(String(l.label).split('—')[0].trim()) +
+        (l.parcial ? ' <span class="int2-meta" title="Os números do bureau vivem no Rádio Ops — aqui entra só o que está no hub">parcial</span>' : '') + '</td>' +
+        '<td>' + din(l.receita) + '</td><td>' + din(l.despesa) + '</td>' +
+        '<td class="' + (l.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + din(l.resultado) +
+        (elev && l.resultado ? '<div class="int2-meta" title="Divisão 50/50 com o Jadson, como no Relatório Anual">sua metade: ' + din(l.resultado / 2) + '</div>' : '') + '</td>' +
+        '<td>' + (l.clientes || '<span class="int2-zero">0</span>') + '</td>' +
+        '<td>' + (l.emAberto ? l.emAberto : '<span class="int2-zero">0</span>') + '</td>' +
+        '<td>' + (l.atrasadas ? '<span class="int2-alerta">' + l.atrasadas + '</span> <span class="int2-meta">(' + din(l.atrasoValor) + ')</span>' : '<span class="int2-pos">✓</span>') + '</td>' +
+        '<td>' + (l.clientes ? din(l.ticket) : '<span class="int2-zero">—</span>') + '</td>' + thCrm(l.crm) + '</tr>';
+    }).join('');
+    var soltas = saude.soltas.clientes
+      ? '<tr><td>➕ Avulsas e manuais</td><td>' + din(saude.soltas.receita) + '</td><td class="int2-zero">—</td><td>' + din(saude.soltas.receita) + '</td>' +
+        '<td>' + saude.soltas.clientes + '</td><td>' + (saude.soltas.emAberto || '<span class="int2-zero">0</span>') + '</td><td class="int2-zero">—</td><td class="int2-zero">—</td><td class="int2-zero">—</td><td class="int2-zero">—</td></tr>'
+      : '';
+    var extras = saude.extras.map(function (x) {
+      return '<tr><td>🛒 ' + esc(nomeProduto(x.id)) + ' <span class="int2-meta">só CRM</span></td><td class="int2-zero" colspan="7">—</td>' + thCrm(x.crm) + '</tr>';
+    }).join('');
+    var emp = d.despesaEmpresa
+      ? '<tr><td>🏢 Empresa <span class="int2-meta">despesas gerais</span></td><td class="int2-zero">—</td><td>' + din(d.despesaEmpresa) + '</td><td class="int2-neg">−' + din(d.despesaEmpresa) + '</td><td class="int2-zero" colspan="6">—</td></tr>'
+      : '';
+    var tabela =
+      '<div class="int2-card"><h3>Saúde por módulo — ' + MESES_N[mes] + '/' + ano + '</h3>' +
+      '<p class="int2-sub">Receita PREVISTA do mês (como a Visão Receita; num mês já fechado o Financeiro usa as notas emitidas e pode diferir) · atrasadas = cobranças de meses fechados sem baixa desde jun/2026, sem o bureau (a mesma conta do aviso no celular) · funil sem leads de condomínio; permuta não soma em R$.</p>' +
+      '<div class="int2-tabwrap"><table class="int2-tab"><thead><tr><th>Módulo</th><th>Receita</th><th>Despesa</th><th>Resultado</th><th>Clientes</th><th>Em aberto</th><th>Atrasadas</th><th>Ticket médio</th><th>Funil aberto</th><th>Fechados/leads</th></tr></thead><tbody>' +
+      linhas + soltas + extras + emp +
+      '<tr class="int2-tot"><td>Total</td><td>' + din(saude.total.receita) + '</td><td>' + din(saude.total.despesa) + '</td>' +
+      '<td class="' + (saude.total.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + din(saude.total.resultado) + '</td>' +
+      '<td>' + saude.total.clientes + '</td><td>' + saude.total.emAberto + '</td><td>' + (saude.total.atrasadas || '✓') + '</td><td colspan="3"></td></tr>' +
+      '</tbody></table></div></div>';
+
+    function rcol(titulo, lista, urgente, dicaVazio) {
+      var itens = lista.length
+        ? '<ul>' + lista.map(function (c) {
+            return '<li><b>' + esc(c.nome) + '</b><span>' + esc(c.origem) + ' · ' + din(c.valor) + '/mês · ' + (parseInt(c.meses, 10) || 12) + ' meses</span></li>';
+          }).join('') + '</ul>'
+        : '<div class="int2-meta">' + esc(dicaVazio || 'Nenhum') + '</div>';
+      return '<div class="int2-rcol' + (urgente && lista.length ? ' int2-urgente' : '') + '"><h4><b>' + lista.length + '</b> · ' + esc(titulo) + '</h4>' + itens + '</div>';
+    }
+    var radarHtml =
+      '<div class="int2-card"><h3>Radar de renovação</h3>' +
+      '<p class="int2-sub">Vencimento pelo cadastro (início + meses) — confirme o telefone/aditivo pelo aviso "Renovar" da Home, que refina pela data de assinatura. ' +
+      (radar.mensais ? radar.mensais + ' contrato(s) mensais (renovação tácita) ficam fora do radar. ' : '') +
+      'Contrato sem prazo preenchido assume 12 meses.</p>' +
+      '<div class="int2-radar">' +
+      rcol('vencem em ' + MESES_N[mes], radar.esteMes, true, 'Nenhum — mês tranquilo') +
+      rcol('vencem em ' + MESES_N[(mes + 1) % 12], radar.proxMes, true) +
+      rcol('vencem em 2–3 meses', radar.em2a3, false) +
+      rcol('novos em ' + MESES_N[mes], radar.novos, false, 'Nenhum contrato novo este mês') +
+      rcol('encerraram em ' + MESES_N[(mes + 11) % 12], radar.encerrados, false, 'Nenhum — ninguém saiu') +
+      '</div></div>';
+
+    pg.innerHTML =
+      '<header style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><div class="page-title">📊 Inteligência</div><div class="page-sub">Cada módulo cruzado com o financeiro, a cobrança e o funil — e os contratos que precisam da sua atenção.</div></div>' +
+      '<button type="button" class="int2-olho" onclick="try{togglePrivate()}catch(e){};MGBInteligencia.desenhar()" title="Mostrar/ocultar os valores em R$">👁 ' + (ver() ? 'Ocultar valores' : 'Mostrar valores') + '</button></header>' +
+      kpis + tabela + radarHtml;
+  }
+
+  // A página é só do admin. O acesso.js normalmente barra antes (pode()), mas no caminho
+  // degradado (Supabase não carregou) a ordem dos wraps de goPage inverte — então a exibição
+  // também confere o perfil aqui, pra nunca abrir dado financeiro pra outro papel.
+  function liberado() {
+    try {
+      var A = global.MGBAcesso;
+      if (!A || typeof A.pode !== 'function' || typeof A.perfil !== 'function') return true; // acesso ainda não carregou
+      var p = A.perfil();
+      return !p || A.pode(p, 'inteligencia');
+    } catch (e) { return true; }
+  }
+
+  function ligar() {
+    estilos(); menu(); pagina();
+    var gp = global.goPage;
+    if (typeof gp === 'function' && !gp.__int2) {
+      var ng = function (p) {
+        var r = gp.apply(this, arguments);
+        var pg = doc.getElementById('page-inteligencia'), nav = doc.getElementById('nav-inteligencia');
+        if (p === 'inteligencia' && liberado()) {
+          if (pg) pg.style.display = 'block'; if (nav) nav.classList.add('on');
+          try { desenhar(); } catch (e) { console.error('inteligencia:', e); }
+        } else { if (pg) pg.style.display = 'none'; if (nav) nav.classList.remove('on'); }
+        return r;
+      };
+      ng.__int2 = true; global.goPage = ng;
+    }
+    // Troca de perfil: esconde o item pra quem não pode e redesenha (ou fecha) a tela aberta.
+    doc.addEventListener('mgb:perfil', function () {
+      var ok = liberado();
+      var nav = doc.getElementById('nav-inteligencia');
+      if (nav) { if (ok) nav.removeAttribute('data-mgb-bloq'); else nav.setAttribute('data-mgb-bloq', ''); }
+      var pg = doc.getElementById('page-inteligencia');
+      if (pg && pg.style.display !== 'none') {
+        if (!ok) { pg.style.display = 'none'; try { global.goPage('home'); } catch (e) {} }
+        else try { desenhar(); } catch (e) {}
+      }
+    });
+  }
+
+  global.MGBInteligencia = Object.assign({ desenhar: desenhar }, regras);
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ligar); else ligar();
+})(typeof window !== 'undefined' ? window : globalThis);
