@@ -110,8 +110,41 @@
 
   function saudacao(hora) { return hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'; }
 
+  // Roteiro do mês da Karen (02/12/2026): a rotina estabelecida, com status medido nos dados.
+  // Mesmo calendário dos avisos do celular (bot/lib/pontes/avisos.js): dia 4 alíquota → dia 5 notas →
+  // conferir números → cobrança todo dia → repasses na virada (janela dos avisos Mercadão/Vaapty:
+  // dia ≤10 = mês anterior, dia ≥25 = mês atual). Status: 'feito' | 'fazer' | 'aguarda' | 'info'.
+  // f: {dia, mesNome, fat:{total,vencidos,semNota[]}, antesN, aliquotaDoMes, merc:{janela,rotulo,enviado},
+  //     vaapty:{janela,temBase,rotulo,enviado}, taroba:{lancadas,unidades}}
+  function roteiroMes(f) {
+    var p = [];
+    p.push({ id: 'aliq', quando: 'dia 4', titulo: 'Alíquota ISS do mês', ir: 'fat',
+      desc: f.aliquotaDoMes ? 'informada — as notas podem sair' : 'pedir ao Eder (as notas saem dia 5)',
+      status: f.aliquotaDoMes ? 'feito' : (f.dia >= 4 ? 'fazer' : 'aguarda') });
+    p.push({ id: 'notas', quando: 'dia 5', titulo: 'Emitir as notas de ' + f.mesNome, ir: 'fat',
+      desc: f.fat.total ? plural(f.fat.total, 'cobrança emitida', 'cobranças emitidas') : (f.dia >= 5 ? 'nada emitido ainda — abrir o Faturamento e emitir' : 'antes: conferir clientes e valores na lista'),
+      status: f.fat.total ? 'feito' : (f.dia >= 5 ? 'fazer' : 'aguarda') });
+    if (f.fat.total) p.push({ id: 'semnota', quando: 'após emitir', titulo: 'Conferir os números das notas', ir: 'fat',
+      desc: f.fat.semNota.length ? plural(f.fat.semNota.length, 'nota ainda sem número na prefeitura', 'notas ainda sem número na prefeitura') : 'todas as notas com número',
+      status: f.fat.semNota.length ? 'fazer' : 'feito' });
+    var venc = (f.fat.vencidos || 0) + (f.antesN || 0);
+    p.push({ id: 'cobranca', quando: 'todo dia', titulo: 'Cobrar vencidos e dar baixa', ir: 'atrasados',
+      desc: venc ? plural(venc, 'cobrança em aberto', 'cobranças em aberto') + ' — cobrar ou dar baixa se pagou por fora' : 'nada vencido agora',
+      status: venc ? 'fazer' : 'feito' });
+    if (f.merc && f.merc.janela) p.push({ id: 'merc', quando: 'virada', titulo: 'Repasse do Mercadão (' + f.merc.rotulo + ')', ir: 'ir:cobranca',
+      desc: f.merc.enviado ? 'relatório enviado' : 'gerar e enviar o relatório ao Mercadão',
+      status: f.merc.enviado ? 'feito' : 'fazer' });
+    if (f.vaapty && f.vaapty.janela && f.vaapty.temBase) p.push({ id: 'vaapty', quando: 'virada', titulo: 'Repasse da Vaapty (' + f.vaapty.rotulo + ')', ir: 'ir:cobranca',
+      desc: f.vaapty.enviado ? 'relatório enviado' : 'gerar e enviar o relatório à franqueadora',
+      status: f.vaapty.enviado ? 'feito' : 'fazer' });
+    if (f.taroba && f.taroba.unidades) p.push({ id: 'taroba', quando: 'quando fechar', titulo: 'Lançar a comissão da Tarobá', ir: 'mod:taroba',
+      desc: f.taroba.lancadas ? f.taroba.lancadas + ' de ' + f.taroba.unidades + ' unidades com valor em ' + f.mesNome : 'quando a comissão fechar, lance no módulo — o cliente entra sozinho no Faturamento',
+      status: f.taroba.lancadas ? 'feito' : 'info' });
+    return p;
+  }
+
   var regras = { resumoFaturamento: resumoFaturamento, proximoFaturamento: proximoFaturamento, contarFunil: contarFunil, saudacao: saudacao,
-    vencidosAnteriores: vencidosAnteriores, aguardandoAssinatura: aguardandoAssinatura, promessasDoDia: promessasDoDia };
+    vencidosAnteriores: vencidosAnteriores, aguardandoAssinatura: aguardandoAssinatura, promessasDoDia: promessasDoDia, roteiroMes: roteiroMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = regras;
   if (!doc) return;
 
@@ -245,6 +278,38 @@
         '<span>' + (ver ? 'passa o mouse para os valores' : '') + '</span></div>' +
         (ver ? '<div id="ini-graf" role="img" aria-label="Gráfico de receita, despesa e lucro dos últimos 12 meses"></div>'
              : '<p class="ini-vazio">🔒 Clique em "Mostrar valores" para ver o gráfico.</p>') + '</section>';
+    }
+
+    // Roteiro do mês (só no Início da Karen — perfil financeiro; "Ver como Karen" também mostra)
+    if (perfil === 'financeiro') {
+      var nc = ler('notaConfig', {}) || {};
+      var jan = (function () { var a = hoje.getFullYear(), m = hoje.getMonth(), d = hoje.getDate();
+        if (d <= 10) { m--; if (m < 0) { m = 11; a--; } return { janela: true, ano: a, mes: m }; }
+        if (d >= 25) return { janela: true, ano: a, mes: m };
+        return { janela: false }; })();
+      var kJan = jan.janela ? jan.ano + '-' + String(jan.mes + 1).padStart(2, '0') : '';
+      var mercC = null, vaapC = null, vaapR = null;
+      try { mercC = typeof global.mercCfg === 'function' ? global.mercCfg() : null; } catch (e) {}
+      try { vaapC = typeof global.vaaptyCfg === 'function' ? global.vaaptyCfg() : null; } catch (e) {}
+      try { vaapR = jan.janela && typeof global.vaaptyRepasseMes === 'function' ? global.vaaptyRepasseMes(jan.ano, jan.mes) : null; } catch (e) {}
+      var tarM = (ler('MODULES', []) || []).filter(function (x) { return x.id === 'taroba'; })[0];
+      var tarL = 0, tarU = tarM ? (tarM.items || []).length : 0;
+      try { if (tarM && typeof global.recOfMes === 'function') tarM.items.forEach(function (i) { if (Number(global.recOfMes('taroba', i, hoje.getFullYear(), hoje.getMonth())) > 0) tarL++; }); } catch (e) {}
+      var rot = roteiroMes({ dia: hoje.getDate(), mesNome: nomeMes, fat: fat, antesN: antes.length,
+        aliquotaDoMes: nc.aliquotaMes != null && nc.atualizadaEm === comp,
+        merc: { janela: jan.janela && !!mercC, rotulo: jan.janela ? MESES[jan.mes] : '', enviado: !!(mercC && (mercC.enviado || {})[kJan]) },
+        vaapty: { janela: jan.janela && !!vaapC, temBase: !!(vaapR && vaapR.base), rotulo: jan.janela ? MESES[jan.mes] : '', enviado: !!(vaapC && (vaapC.enviado || {})[kJan]) },
+        taroba: { lancadas: tarL, unidades: tarU } });
+      var nFazer = rot.filter(function (x) { return x.status === 'fazer'; }).length;
+      var IC = { feito: '✓', fazer: '●', aguarda: '○', info: '○' };
+      h += '<section class="ini-card ini-roteiro" aria-labelledby="ini-rot"><div class="ini-cab"><h2 id="ini-rot">Roteiro do mês</h2><span>' +
+        (nFazer ? plural(nFazer, 'coisa pra fazer agora', 'coisas pra fazer agora') : 'em dia — acompanhe o calendário') + '</span></div>' +
+        rot.map(function (x) {
+          return '<button type="button" class="ini-rot-l ini-rot-' + x.status + '" data-ini="' + x.ir + '">' +
+            '<span class="ini-rot-s" aria-hidden="true">' + IC[x.status] + '</span>' +
+            '<span class="ini-rot-q">' + esc(x.quando) + '</span>' +
+            '<span class="ini-rot-t"><b>' + esc(x.titulo) + '</b><small>' + esc(x.desc) + '</small></span></button>';
+        }).join('') + '</section>';
     }
 
     // Esperando por você
@@ -417,6 +482,16 @@
       '.ini-btn:focus-visible,.ini-atalho:focus-visible,.ini-carteira button:focus-visible,.ini-link:focus-visible{outline:3px solid #6C55DB;outline-offset:2px}' +
       '.ini-link{background:none;border:0;color:#4E38B2;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer;text-decoration:underline}' +
       '.ini-vazio{margin:0;padding:12px 0 2px;font-size:15px;color:#5D5868}.ini-nota{margin:4px 0 0;font-size:14px;color:#5D5868;background:#F6F4FA;border-radius:10px;padding:12px 14px}' +
+      // Roteiro do mês (Karen)
+      '.ini-roteiro .ini-rot-l{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:11px 6px;border-radius:12px;cursor:pointer;font-family:inherit}' +
+      '.ini-roteiro .ini-rot-l:hover{background:#F6F4FA}.ini-roteiro .ini-rot-l+.ini-rot-l{border-top:1px solid #EFECF6}' +
+      '.ini-rot-s{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}' +
+      '.ini-rot-feito .ini-rot-s{background:#E7F4EC;color:#15803D}.ini-rot-fazer .ini-rot-s{background:#FDEDD3;color:#B45309}' +
+      '.ini-rot-aguarda .ini-rot-s,.ini-rot-info .ini-rot-s{background:#F1EFF8;color:#8A8496}' +
+      '.ini-rot-q{flex:none;width:86px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#8A8496}' +
+      '.ini-rot-t{display:flex;flex-direction:column;gap:1px;min-width:0}.ini-rot-t b{font-size:15px;color:#2A1760}.ini-rot-t small{font-size:13px;color:#5D5868}' +
+      '.ini-rot-fazer .ini-rot-t b{color:#8A3B0B}.ini-rot-aguarda .ini-rot-t b,.ini-rot-info .ini-rot-t b{font-weight:600;color:#5D5868}' +
+      '@media(max-width:700px){.ini-rot-q{width:64px}}' +
       '.ini-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}' +
       '.ini-valor{font-size:30px;font-weight:700;letter-spacing:.02em}.ini-sub{font-size:13px;color:#5D5868}' +
       '.ini-barra{display:flex;height:12px;border-radius:999px;overflow:hidden;gap:2px;margin-top:6px}' +

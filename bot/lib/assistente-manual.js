@@ -16,7 +16,7 @@ Atalho útil: Cmd+Shift+R (Ctrl+Shift+R no Windows) recarrega o hub com a versã
 - A lista "Clientes — mês/ano" mostra cada cliente/unidade, valor e o STATUS NO ASAAS (boleto em aberto, pago, vencido).
 - Botão "Conferir com o Asaas" atualiza os status de pagamento a partir do Asaas.
 - "baixa manual" marca como recebido um cliente que pagou fora do Asaas (PIX, dinheiro, transferência).
-- A Tarobá é digitada mês a mês no próprio módulo Tarobá, quando a comissão fecha. Enquanto não digitar, o mês aparece com R$ 0 e a receita do mês seguinte "cai" só por isso.
+- A Tarobá é digitada mês a mês no próprio módulo Tarobá, quando a comissão fecha; quem lança é a Karen. Enquanto não digitar, o mês aparece com R$ 0 e a receita do mês seguinte "cai" só por isso.
 - A receita de um cliente só entra no mês se tiver valor, início e duração (meses) preenchidos.
 
 ## Contabilidade > Faturamento (🚀)
@@ -32,7 +32,7 @@ Serve para emitir nota fiscal e boleto do mês, em lote, via Asaas.
 7. Falta CNPJ/CPF? A linha dá erro "Falta CNPJ/CPF". Cadastre o documento (ver "Cadastrar lojas") e carregue de novo.
 - Caixa "📋 Cadastrar lojas": cole linhas "Nome - telefone - CNPJ/CPF - pago - nota e boleto". Serve para as lojas do Mercadão da Prochet (Rádio Interna). "(renovação)" soma na linha do mesmo cliente.
 - O hub guarda o histórico do que já foi emitido em cada mês; o que já está "emitida" não é emitido de novo.
-- Tarobá e Bureau de Mídia são notas manuais (sem boleto automático); o valor da Tarobá vem do módulo Tarobá na competência.
+- Tarobá e Bureau de Mídia são notas manuais (sem boleto automático); o valor da Tarobá vem do módulo Tarobá na competência. Desde 02/12/2026, cliente Tarobá SEM valor lançado na competência não aparece na lista do Faturamento (nem em Clientes) — lançou o valor no módulo, ele entra sozinho.
 - Léo Cosméticos paga por PIX, sem boleto: só nota fiscal.
 
 ## Contabilidade > Léo Cosméticos

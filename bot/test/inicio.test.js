@@ -58,3 +58,46 @@ test("promessas de pagamento: lembra no dia e depois, some quando paga", () => {
   const r = I.promessasDoDia(prom, em, "2026-11-27");
   assert.deepEqual(r.map((x) => [x.cliente, x.atrasada]), [["Loja B", true], ["Loja A", false]]);
 });
+
+test("roteiro do mês: antes do dia 4 tudo aguarda; contadores nos títulos", () => {
+  const r = I.roteiroMes({ dia: 2, mesNome: "dezembro", fat: { total: 0, vencidos: 0, semNota: [] }, antesN: 0,
+    aliquotaDoMes: false, merc: { janela: false }, vaapty: { janela: false }, taroba: { lancadas: 0, unidades: 4 } });
+  const por = Object.fromEntries(r.map((x) => [x.id, x]));
+  assert.equal(por.aliq.status, "aguarda");
+  assert.equal(por.notas.status, "aguarda");
+  assert.equal(por.semnota, undefined, "sem emissão não há números pra conferir");
+  assert.equal(por.cobranca.status, "feito");
+  assert.equal(por.taroba.status, "info");
+  assert.equal(por.merc, undefined, "fora da janela de repasse");
+});
+
+test("roteiro do mês: dia 5 sem emissão cobra agir; alíquota do mês marca feito", () => {
+  const r = I.roteiroMes({ dia: 5, mesNome: "dezembro", fat: { total: 0, vencidos: 2, semNota: [] }, antesN: 1,
+    aliquotaDoMes: true, merc: { janela: false }, vaapty: { janela: false }, taroba: { lancadas: 1, unidades: 4 } });
+  const por = Object.fromEntries(r.map((x) => [x.id, x]));
+  assert.equal(por.aliq.status, "feito");
+  assert.equal(por.notas.status, "fazer");
+  assert.equal(por.cobranca.status, "fazer");
+  assert.ok(por.cobranca.desc.indexOf("3 cobranças") === 0, "soma mês atual + anteriores");
+  assert.equal(por.taroba.status, "feito");
+  assert.ok(por.taroba.desc.indexOf("1 de 4") === 0);
+});
+
+test("roteiro do mês: emitiu → conferir números; janela de repasse aparece e enviado marca feito", () => {
+  const r = I.roteiroMes({ dia: 7, mesNome: "dezembro", fat: { total: 12, vencidos: 0, semNota: ["Arfix"] }, antesN: 0,
+    aliquotaDoMes: true, merc: { janela: true, rotulo: "novembro", enviado: true },
+    vaapty: { janela: true, temBase: true, rotulo: "novembro", enviado: false }, taroba: { lancadas: 0, unidades: 4 } });
+  const por = Object.fromEntries(r.map((x) => [x.id, x]));
+  assert.equal(por.notas.status, "feito");
+  assert.equal(por.semnota.status, "fazer");
+  assert.equal(por.merc.status, "feito");
+  assert.equal(por.vaapty.status, "fazer");
+});
+
+test("roteiro do mês: Vaapty sem base no mês não aparece", () => {
+  const r = I.roteiroMes({ dia: 26, mesNome: "dezembro", fat: { total: 12, vencidos: 0, semNota: [] }, antesN: 0,
+    aliquotaDoMes: true, merc: { janela: true, rotulo: "dezembro", enviado: false },
+    vaapty: { janela: true, temBase: false, rotulo: "dezembro", enviado: false }, taroba: { lancadas: 4, unidades: 4 } });
+  assert.equal(r.filter((x) => x.id === "vaapty").length, 0);
+  assert.equal(r.filter((x) => x.id === "merc")[0].status, "fazer");
+});
