@@ -6641,7 +6641,7 @@ function copiarSpot() {
       </div>
       <div class="ferr-card" style="margin-top:14px">
         <div class="ferr-t">Clientes ativos na planilha</div>
-        <div class="ferr-d">Tarobá e Bureau de Mídia são <b>valor manual</b> (✋): digite o valor da comissão do mês na própria linha. O padrão é <b>só nota, sem boleto</b>, e eles <b>não entram</b> em "Marcar todos" — marque um a um.</div>
+        <div class="ferr-d"><b>Tarobá</b>: lance a comissão do mês no módulo Tarobá (ou em Novo lançamento) — o cliente <b>aparece aqui sozinho</b> quando a competência tem valor; <b>sem valor, não aparece</b> (nem em Clientes). <b>Bureau de Mídia</b> é valor manual (✋): digite na própria linha. Os dois são <b>só nota, sem boleto</b> por padrão e <b>não entram</b> em "Marcar todos" — marque um a um.</div>
         <div id="f-fat-lista" style="margin-top:10px;overflow-x:auto"></div>
       </div>
     </div>
@@ -7674,9 +7674,42 @@ function fFatInit(){
   if(aliqEl && !aliqEl.value && notaConfig.aliquotaMes!=null) aliqEl.value=fRecNum(notaConfig.aliquotaMes);
   const simEl=document.getElementById('f-fat-simples');
   if(simEl && !simEl.value) simEl.value=fRecNum(impostoSimples());
+  // Lançou valor da Tarobá depois da última carga (aqui ou em outra aba)? Recarrega sozinho.
+  // A recarga automática NÃO mexe na curadoria: guarda quem estava marcado (por id) e reaplica depois,
+  // e avisa o faturamento.js (_fatRecargaAuto) pra não re-marcar todo mundo. Não dispara no meio de
+  // emissão (linha 'emitindo' ou lote em andamento — _fatEmitindoLote).
+  try{
+    const comp=(compEl||{}).value||'';
+    if(fatLinhas.length && window._fatTarAssin!==undefined && fFatTarAssinatura(comp)!==window._fatTarAssin
+       && !fatLinhas.some(r=>r.status==='emitindo') && !window._fatEmitindoLote){
+      const selIds=fatLinhas.filter(r=>r.selecionado).map(r=>r.id);
+      window._fatRecargaAuto=true;
+      Promise.resolve(fFatCarregar())
+        .then(()=>{ try{ fatLinhas.forEach(r=>{ r.selecionado=selIds.indexOf(r.id)>-1; }); fFatLista(); }catch(e){} })
+        .finally(()=>{ window._fatRecargaAuto=false; });
+    }
+  }catch(e){}
   fFatLista();
 }
 function fFatEhManual(modulo){ return FAT_MANUAL_MODULOS.indexOf(modulo)>-1; }
+// Regra 02/12/2026 (Eder): Tarobá só aparece no Faturamento quando a competência tem valor lançado
+// (no módulo Tarobá / Novo lançamento, ou valor salvo na linha) — sem valor, a linha some da lista.
+// Linha com nota do mês já andando (emitida/aguardando/boleto) ou cobrança vencida continua à vista.
+// Só vale pra Tarobá: o Bureau de Mídia não tem de onde puxar o valor além da própria linha.
+function fFatOcultaTaroba(r){
+  return r.modulo==='Tarobá' && !(Number(r.valor)>0)
+    && ['emitida','aguardando-nota','boleto-emitido','emitindo'].indexOf(r.status)===-1
+    && r.statusPagamento!=='vencido';
+}
+// Assinatura dos valores da Tarobá na competência: se mudar (lançou/apagou valor em qualquer lugar,
+// inclusive outra aba via sync), o Faturamento recarrega sozinho ao abrir — sem depender de clique.
+function fFatTarAssinatura(comp){
+  try{
+    const mt=/^(\d{4})-(\d{2})$/.exec(comp||''); const m=(typeof MODULES!=='undefined')&&MODULES.find(x=>x.id==='taroba');
+    if(!mt||!m) return '';
+    return m.items.map(i=>i+'='+(recTarobaGetMes(i,+mt[1],+mt[2]-1)||0)).join('|');
+  }catch(e){ return ''; }
+}
 // ── Histórico do Faturamento: o que já foi enviado a cada cliente em cada mês (sobrevive a recarregar a página) ──
 function fFatKey(r){ const comp=(document.getElementById('f-fat-comp')||{}).value||''; return r.id+'|'+comp; }
 // Clientes criados pelo Novo cliente (têm lead do CRM) que ainda não estão na planilha de faturamento (12/10):
@@ -8069,7 +8102,23 @@ async function fFatSincronizarAsaas(manual){
     if(st) st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ Conferido com o Asaas: '+(n?n+' cliente(s) atualizado(s).':'tudo certo, nada a atualizar.')+'</div>';
   }catch(e){ if(st) st.innerHTML='<div class="ferr-info" style="color:var(--red)">⚠ Não consegui conferir com o Asaas: '+e.message+'</div>'; }
 }
-async function fFatCarregar(){
+function fFatCarregar(){
+  // Guarda de carga: mesma competência em voo → devolve a carga em voo (evita a dupla do fFatInit auto
+  // + clique). Competência DIFERENTE (ex.: aviso da Home abre outubro no meio da carga de dezembro) →
+  // encadeia UMA recarga ao terminar, pra lista nunca ficar de um mês com o seletor em outro.
+  const compDom=()=> (document.getElementById('f-fat-comp')||{}).value||'';
+  const voo=window._fatCargaEmVoo;
+  if(voo){
+    if(voo.comp===compDom()) return voo.promise;
+    if(!voo.reagenda) voo.reagenda=voo.promise.then(()=>fFatCarregar());
+    return voo.reagenda;
+  }
+  const atual={comp:compDom()};
+  atual.promise=(async()=>{ try{ return await _fFatCarregar(); }finally{ if(window._fatCargaEmVoo===atual) window._fatCargaEmVoo=null; } })();
+  window._fatCargaEmVoo=atual;
+  return atual.promise;
+}
+async function _fFatCarregar(){
   const btn=document.getElementById('f-fat-btn-carregar')||{style:{}}; const st=document.getElementById('f-fat-status')||{set innerHTML(v){}};
   btn.disabled=true; btn.style.opacity='.6'; st.innerHTML='<div class="ferr-info">Lendo a planilha…</div>';
   try{
@@ -8115,6 +8164,7 @@ async function fFatCarregar(){
     fatLinhas.forEach(r=>{ if(!r.issRetido&&/^\s*londrina\s*$/i.test(r.cidade||'')&&!r.paymentId&&!fatEmissoes[fFatKey(r)]) r.issRetido=true; });
     st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+fatLinhas.length+' cliente(s) ativo(s) carregado(s).</div>';
     fFatAplicarHistorico();
+    window._fatTarAssin=fFatTarAssinatura(compSel);   // baseline do recarregamento automático (compSel da carga, não o DOM — pode ter mudado)
     fFatSincronizarAsaas(false); // confere com o Asaas o que já foi emitido (não trava a tela)
   }catch(e){
     st.innerHTML='<div class="ferr-info" style="color:var(--red)">⚠ '+e.message+' — se for erro de autorização, abra o link do script uma vez no navegador e clique em Permitir.</div>';
@@ -8253,7 +8303,7 @@ function fFatLista(){
   // guarda a rolagem (da tabela e da página): marcar um cliente redesenha a lista, e ela não pode voltar ao topo
   const _box=el.querySelector('.fat-scroll'), _st=_box?_box.scrollTop:0, _sl=_box?_box.scrollLeft:0, _wy=window.scrollY;
   const _anc=[]; for(let n=el.parentElement;n;n=n.parentElement){ if(n.scrollHeight>n.clientHeight+1&&n.scrollTop>0) _anc.push([n,n.scrollTop]); }
-  const lst=[...fatLinhas].sort(fatOrd==='cliente'?((a,b)=>(a.cliente||'').localeCompare(b.cliente||'','pt-BR',{sensitivity:'base'})):((a,b)=>(a.modulo||'').localeCompare(b.modulo||'')||(a.cliente||'').localeCompare(b.cliente||'','pt-BR',{sensitivity:'base'})));
+  const lst=fatLinhas.filter(r=>!fFatOcultaTaroba(r)).sort(fatOrd==='cliente'?((a,b)=>(a.cliente||'').localeCompare(b.cliente||'','pt-BR',{sensitivity:'base'})):((a,b)=>(a.modulo||'').localeCompare(b.modulo||'')||(a.cliente||'').localeCompare(b.cliente||'','pt-BR',{sensitivity:'base'})));
   el.innerHTML='<style>.fat-tb th{position:sticky;top:0;background:var(--surface,#fff);z-index:2}.fat-tb tr[data-fid]{cursor:pointer}.fat-tb td.fat-nm{position:sticky;left:0;z-index:1;background:var(--surface,#fff);min-width:150px}.fat-tb tr.sel td{background:rgba(108,85,219,.24)}.fat-tb tr.sel td.fat-nm{background:#6C55DB;color:#fff;font-weight:700}.fat-tb tr.sel td.fat-nm a,.fat-tb tr.sel td.fat-nm span{color:#fff!important}.fat-ed{text-decoration:none;margin-right:5px}</style><div class="fat-scroll" style="overflow:auto;max-height:68vh;padding-bottom:12px"><table class="fat-tb" style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:1180px"><tr style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.05em"><th></th><th style="text-align:left;padding:4px 6px;cursor:pointer;text-decoration:underline dotted" title="Agrupar por módulo" onclick="fatOrd=\'modulo\';fFatLista()">Módulo'+(fatOrd!=='cliente'?' ▾':'')+'</th><th style="text-align:left;padding:4px 6px;cursor:pointer;text-decoration:underline dotted" title="Ordenar A–Z pelo nome do cliente" onclick="fatOrd=\'cliente\';fFatLista()">Cliente'+(fatOrd==='cliente'?' ▾ A–Z':'')+'</th><th style="text-align:right;padding:4px 6px">Valor</th><th style="text-align:left;padding:4px 6px">Emitir</th><th style="text-align:right;padding:4px 6px">Boleto</th><th style="text-align:center;padding:4px 6px">Dia venc.</th><th style="text-align:center;padding:4px 6px">Retém ISS</th><th style="text-align:left;padding:4px 6px">Último mês faturado</th><th style="text-align:left;padding:4px 6px">Status</th><th style="text-align:left;padding:4px 6px">Pagamento</th><th style="text-align:left;padding:4px 6px">WhatsApp</th></tr>'+
     lst.map(r=>{
       const manual=fFatEhManual(r.modulo);
@@ -8559,12 +8609,15 @@ async function fFatEmitirSelecionados(){
   const btn=document.getElementById('f-fat-btn-emitir'); const st=document.getElementById('f-fat-status');
   btn.disabled=true; btn.style.opacity='.6';
   let ok=0, falhas=0;
-  for(let i=0;i<selecionados.length;i++){
-    st.innerHTML='<div class="ferr-info">Emitindo '+(i+1)+'/'+selecionados.length+'… ('+selecionados[i].cliente+')</div>';
-    const status=await fFatEmitirUma(selecionados[i]);
-    if(status==='erro') falhas++; else ok++;
-    await new Promise(res=>setTimeout(res,400));
-  }
+  window._fatEmitindoLote=true;   // trava a recarga automática durante o lote (até na pausa de 400ms entre emissões)
+  try{
+    for(let i=0;i<selecionados.length;i++){
+      st.innerHTML='<div class="ferr-info">Emitindo '+(i+1)+'/'+selecionados.length+'… ('+selecionados[i].cliente+')</div>';
+      const status=await fFatEmitirUma(selecionados[i]);
+      if(status==='erro') falhas++; else ok++;
+      await new Promise(res=>setTimeout(res,400));
+    }
+  }finally{ window._fatEmitindoLote=false; }
   // 27/11 (usabilidade): começava com "✓" mesmo com erro, em vermelho miúdo
   st.innerHTML='<div class="ferr-info" style="font-size:14px;font-weight:600;color:'+(falhas?'var(--red)':'var(--green)')+'">'+(falhas?'⚠ '+ok+(ok===1?' cobrança emitida':' cobranças emitidas')+'. '+falhas+(falhas===1?' deu erro':' deram erro')+': abra a linha marcada "Erro ao emitir" para ver o que corrigir.':'✓ '+ok+(ok===1?' cobrança enviada':' cobranças enviadas')+' ao Asaas.')+' Acompanhando a autorização das notas…</div>';
   try{ if(window.mgbAcao) mgbAcao('Emitiu o faturamento: '+ok+' cobrança(s)'+(falhas?', '+falhas+' com erro':'')); }catch(e){}
@@ -16878,15 +16931,15 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="novo.js?v=20261130aud"></script>
 <script src="acesso.js?v=20261203int"></script>
 <script src="inicio.js?v=20261201a"></script>
-<script src="faturamento.js?v=20261130a"></script>
+<script src="faturamento.js?v=20261203"></script>
 <script src="financeiro.js?v=20261201a"></script>
 <script src="funil.js?v=20261202a"></script>
 <script src="busca.js?v=20261201a"></script>
-<script src="clientes.js?v=20261201a"></script>
+<script src="clientes.js?v=20261203"></script>
 <script src="inteligencia.js?v=20261203int"></script>
 <script src="menu.js?v=20261130b"></script>
 <script src="telas2.js?v=20261127q2"></script>
-<script src="painel.js?v=20261201c"></script>
+<script src="painel.js?v=20261203"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261130aud"></script>
 <script src="assistente.js?v=20261029b"></script>

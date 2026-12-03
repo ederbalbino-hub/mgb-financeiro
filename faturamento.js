@@ -121,7 +121,8 @@
     return e.emitidos > 0 && e.emitidos === e.total ? 'acompanhar' : 'emitir';
   }
   function ler(nome, padrao) { try { var v = global.eval('typeof ' + nome + "!=='undefined'?" + nome + ':undefined'); return v === undefined ? padrao : v; } catch (e) { return padrao; } }
-  function linhas() { return ler('fatLinhas', []) || []; }
+  // Tarobá sem valor na competência fica fora da lista (regra de 02/12/2026 — fFatOcultaTaroba no index)
+  function linhas() { var L = ler('fatLinhas', []) || []; var oc = global.fFatOcultaTaroba; return typeof oc === 'function' ? L.filter(function (r) { try { return !oc(r); } catch (e) { return true; } }) : L; }
   function comp() { return (doc.getElementById('f-fat-comp') || {}).value || ''; }
   function ehManual(r) { try { return !!global.fFatEhManual(r.modulo); } catch (e) { return false; } }
   function anterior(r) {
@@ -653,7 +654,8 @@
         return Promise.resolve(r).then(function (x) {
           try {
             var L = linhas();
-            if (L.length && !L.some(function (y) { return y.selecionado; }) && !L.some(emitido)) global.fFatSelecionarTodos();
+            // Recarga automática (_fatRecargaAuto, index) não re-marca ninguém: a seleção da pessoa é reaplicada pelo chamador.
+            if (L.length && !global._fatRecargaAuto && !L.some(function (y) { return y.selecionado; }) && !L.some(emitido)) global.fFatSelecionarTodos();
             else desenharLista();
           } catch (e) {}
           return x;

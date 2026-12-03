@@ -132,7 +132,9 @@
   function dados() {
     var h = new Date();
     return montarClientes({
-      modulos: (ler('MODULES', []) || []).filter(function (m) { return m.id !== 'taroba'; }),
+      // Tarobá entra desde 02/12/2026: item com valor lançado no mês vira cliente (sem valor, o
+      // montarClientes já descarta — c.valor sai 0 porque rec.taroba é mapa mensal, e doMes decide).
+      modulos: ler('MODULES', []) || [],
       rec: ler('rec', {}), clientesInfo: ler('clientesInfo', {}), anunciantes: ler('anunciantes', []),
       recPagamentos: ler('recPagamentos', {}), leads: ler('leads', []), fatEmissoes: ler('fatEmissoes', {}),
       recOfMes: typeof global.recOfMes === 'function' ? global.recOfMes : null,
@@ -217,12 +219,14 @@
         '<div><span>Recebido nos últimos 4 meses</span><b>' + brl(recebidoAno) + '</b><small>' + nCob + (nCob === 1 ? ' cobrança paga' : ' cobranças pagas') + ' em ' + anoAtual + '</small></div></div>' +
       '<section class="cli2-bloco"><h3>Contratos</h3>' + g.contratos.map(function (c) {
         return '<div class="cli2-item"><div class="cli2-item-txt"><b>' + esc(c.modRot) + (c.item !== g.nome ? ' · ' + esc(c.item) : '') + '</b><span>' +
-          esc([brl(c.valor) + '/mês', vigencia(c), c.telas.length ? c.telas.join(', ') : '', c.issRetido ? 'ISS retido pelo cliente' : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+          esc((c.mod === 'taroba'
+            ? [brl(c.doMes) + ' neste mês', 'comissão lançada mês a mês no módulo Tarobá', c.issRetido ? 'ISS retido pelo cliente' : '']
+            : [brl(c.valor) + '/mês', vigencia(c), c.telas.length ? c.telas.join(', ') : '', c.issRetido ? 'ISS retido pelo cliente' : '']).filter(Boolean).join(' · ')) + '</span></div>' +
           pillFim(c) +
           (c.assinadoEm ? pill('Assinado em ' + new Date(c.assinadoEm).toLocaleDateString('pt-BR'), 'ok') : c.assinafy ? pill('Aguardando assinatura', 'atencao') : pill('Sem assinatura no hub', 'neutro')) +
-          (c.aditivoPendente ? pill('Aditivo aguardando assinatura', 'atencao') : podeRenovar(c) ? '<button type="button" class="cli2-btn cli2-peq" data-cli2="renovar:' + esc(c.mod) + '|' + esc(c.item) + '">Renovar (aditivo)</button>' : '') +
+          (c.aditivoPendente ? pill('Aditivo aguardando assinatura', 'atencao') : c.mod !== 'taroba' && podeRenovar(c) ? '<button type="button" class="cli2-btn cli2-peq" data-cli2="renovar:' + esc(c.mod) + '|' + esc(c.item) + '">Renovar (aditivo)</button>' : '') +
           '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="modulo:' + esc(c.mod) + '|' + esc(c.item) + '">Abrir no módulo</button>' +
-          (contratoAtivo(c) ? '<button type="button" class="cli2-btn2 cli2-peq cli2-encerrar" data-cli2="encerrar:' + esc(c.mod) + '|' + esc(c.item) + '">Encerrar contrato</button>' : '') +
+          (contratoAtivo(c) && c.mod !== 'taroba' ? '<button type="button" class="cli2-btn2 cli2-peq cli2-encerrar" data-cli2="encerrar:' + esc(c.mod) + '|' + esc(c.item) + '">Encerrar contrato</button>' : '') +
           (encerrando === c.mod + '|' + c.item ? blocoEncerrar(c) : '') + '</div>';
       }).join('') + '</section>' +
       '<section class="cli2-bloco"><h3>Faturamento</h3>' + g.contratos.map(function (c) {

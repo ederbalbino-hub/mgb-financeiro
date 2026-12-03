@@ -422,7 +422,7 @@
     var rVal = rec.reduce(function (a, r) { return a + (Number(r.valor) || 0); }, 0);
     var leo = ler('leoUnidades', []) || [], leoOk = leo.filter(function (u) { return u.status === 'emitida' || u.status === 'enviada'; }).length;
     var fat = ler('fatEmissoes', {}) || {}, fk = Object.keys(fat).filter(function (kk) { return kk.split('|')[1] === comp; });
-    var nFat = ((ler('fatLinhas', []) || []).filter(function (r) { return !r.soLeo; })).length; // 27/11: era "0/0" com 15 clientes na lista
+    var nFat = ((ler('fatLinhas', []) || []).filter(function (r) { try { return !r.soLeo && !(typeof global.fFatOcultaTaroba === 'function' && global.fFatOcultaTaroba(r)); } catch (e) { return !r.soLeo; } })).length; // 27/11: era "0/0" com 15 clientes na lista; 02/12: Tarobá sem valor fica fora, igual à lista
     var fOk = fk.filter(function (kk) { return /emitid|autoriz|pago|enviad|aguardando|boleto/i.test(fat[kk].status || ''); }).length, fErr = fk.filter(function (kk) { return /erro/i.test(fat[kk].status || ''); }).length;
     var recMes = tenta('finGetRec', H.ano, H.mes) || 0, fech = 0; try { fech = global.mesFechamentoNotas(comp).total || 0; } catch (e) {}
     var porSt = {}; notas.forEach(function (n) { var s = /autoriz|issued|emitid/i.test(n.status || '') ? 'Autorizada' : /erro|error|cancel/i.test(n.status || '') ? 'Com problema' : 'Processando'; porSt[s] = (porSt[s] || 0) + 1; });
