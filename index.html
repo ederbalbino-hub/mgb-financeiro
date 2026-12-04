@@ -1596,6 +1596,8 @@ body{-webkit-font-smoothing:antialiased}
       <div class="hub-tab" data-tab="parceria" onclick="showOpPanel('parceria',this)">✍️ Contrato Condomínio</div>
       <div class="hub-tab" data-tab="tvproposta" onclick="showOpPanel('tvproposta',this)">🛗 Proposta Elevadores</div>
       <div class="hub-tab" data-tab="tvsindicos" onclick="showOpPanel('tvsindicos',this)">🤝 Proposta Síndicos</div>
+      <div class="hub-tab" data-tab="tvtelas" onclick="showOpPanel('tvtelas',this)">🖥️ Painel das telas</div>
+      <div class="hub-tab" data-tab="tvboxes" onclick="showOpPanel('tvboxes',this)">📦 MGB Boxes</div>
       <div class="hub-tab" data-tab="pasta" onclick="showOpPanel('pasta',this)">Contratos Salvos</div>
     </div>
   </div>
@@ -3988,6 +3990,9 @@ vCalc();
 <!-- TELA VERTICAL · propostas (mesmas páginas de telavertical/, carregadas ao abrir a pasta) -->
 <div id="panel-tvproposta" class="hub-panel"><iframe id="tvproposta-frame" style="width:100%;height:calc(100vh - 150px);border:none;display:block;background:#fff"></iframe></div>
 <div id="panel-tvsindicos" class="hub-panel"><iframe id="tvsindicos-frame" style="width:100%;height:calc(100vh - 150px);border:none;display:block;background:#fff"></iframe></div>
+<!-- TELA VERTICAL · plataformas externas abertas dentro do hub (pedido do Eder, 04/12). Nenhuma chave de acesso fica aqui: o login é feito dentro de cada plataforma. -->
+<div id="panel-tvtelas" class="hub-panel"><div class="tvx-barra"><div><b>Painel das telas</b><span>telaverticalmidia.com.br · gestão das telas dos condomínios</span></div><button type="button" onclick="tvxJanela('tvtelas')">Abrir em janela separada</button></div><iframe id="tvtelas-frame" class="tvx-frame" title="Painel das telas"></iframe></div>
+<div id="panel-tvboxes" class="hub-panel"><div class="tvx-barra"><div><b>MGB Boxes</b><span>plataforma dos boxes · entre com a chave de acesso dentro da plataforma</span></div><button type="button" onclick="tvxJanela('tvboxes')">Abrir em janela separada</button></div><div id="tvboxes-aviso" class="tvx-aviso"></div><iframe id="tvboxes-frame" class="tvx-frame" title="MGB Boxes"></iframe></div>
 <div id="panel-parceria" class="hub-panel">
 <style>
 .parc-wrap{max-width:820px;margin:0 auto;padding:24px 20px}
@@ -8637,6 +8642,7 @@ function showOpPanel(name, btn){
   }
   if(name==='tvproposta'){ const f=document.getElementById('tvproposta-frame'); if(f&&!f.src) f.src='telavertical/02-comercial/midia-kit-tela-vertical.html?t='+Date.now(); }
   if(name==='tvsindicos'){ const f=document.getElementById('tvsindicos-frame'); if(f&&!f.src) f.src='telavertical/05-operacao/apresentacao-sindicos-tela-vertical.html?t='+Date.now(); }
+  if(name==='tvtelas'||name==='tvboxes'){ try{ tvxAbrir(name); }catch(e){ console.error('tvxAbrir',e); } }
   if(name==='tvpainel'){ try{ tvPainelRender(); }catch(e){ console.error('tvPainelRender',e); } }
   if(name==='tvcondos'){ try{ tvCondosRender(); }catch(e){ console.error('tvCondosRender',e); } }
   if(name==='tvanunc'||name==='tvdespesas'){ try{ tvGestaoSync(); }catch(e){ console.error('tvGestaoSync',e); } }
@@ -9467,7 +9473,7 @@ function toggleSidebarCollapse(){
 // Grupos do hub operacional: contratos × estúdio de conteúdo
 // 04/12 (vídeo do Eder): Estúdio removido — Gerador de Spots morreu (os spots saem pelo Claude)
 // e os Blocos Rádio moraram pra Ferramentas › 📻 Blocos.
-var OP_GROUPS={contratos:['mercadao','vaapty','pasta'],telavertical:['tvpainel','tvcondos','tvanunc','tvdespesas','elevador','parceria','tvproposta','tvsindicos']};
+var OP_GROUPS={contratos:['mercadao','vaapty','pasta'],telavertical:['tvpainel','tvcondos','tvanunc','tvdespesas','elevador','parceria','tvproposta','tvsindicos','tvtelas','tvboxes']};
 var curOpGroup='contratos';
 function applyOpGroup(){
   var grp=OP_GROUPS[curOpGroup]||OP_GROUPS.contratos;
@@ -16333,11 +16339,11 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="inteligencia.js?v=20261203int"></script>
 <script src="menu.js?v=20261130b"></script>
 <script src="telas2.js?v=20261127q2"></script>
-<script src="painel.js?v=20261203"></script>
+<script src="painel.js?v=20261204a"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261130aud"></script>
 <script src="assistente.js?v=20261029b"></script>
-<script src="usabilidade.js?v=20261130a"></script>
+<script src="usabilidade.js?v=20261204a"></script>
 <script src="compacto.js?v=20261130b"></script>
 <script src="tvfotos.js?v=20261130b"></script>
 <script src="tema-vidro.js?v=20261203int"></script>

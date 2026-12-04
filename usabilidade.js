@@ -57,6 +57,13 @@
         '#tv-sistema-grid{overflow-x:auto;max-width:100%}#panel-tvdespesas{max-width:100%;overflow-x:hidden}' +
         '#einvest-form .anunc-form-row{flex-wrap:wrap}#einvest-form .anunc-form-field{width:100%!important;min-width:0!important;flex:1 1 100%!important}' +
         '#einvest-form .anunc-form-inp{width:100%!important;min-height:44px;font-size:16px}#elev-invest-section{max-width:100%;overflow-x:hidden}}' +
+      // Tela Vertical › Plataformas
+      '.tvx-barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 4px 12px}' +
+      '.tvx-barra b{display:block;font:700 16px Inter,"DM Sans",system-ui,sans-serif;color:#241A38}.tvx-barra span{font-size:13px;color:#625A75}' +
+      '.tvx-barra button{font:600 14px Inter,"DM Sans",system-ui,sans-serif;min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid #CFC7E6;background:#fff;color:#2A1760;cursor:pointer}' +
+      '.tvx-aviso{margin:0 0 12px;padding:14px 16px;border-radius:12px;background:#FFF6E5;border:1px solid #F0D29A;color:#5C3B00;font-size:14px;line-height:1.45}.tvx-aviso[hidden]{display:none}' +
+      '.tvx-aviso.tvx-dica{background:#F6F4FA;border-color:#E4DFF0;color:#625A75;font-size:13px;padding:8px 12px}' +
+      '.tvx-frame{width:100%;height:calc(100vh - 210px);min-height:480px;border:1px solid #E4DFF0;border-radius:12px;background:#fff;display:block}.tvx-frame[hidden]{display:none}' +
       // Visão Receita (vídeo do Eder, 30/11): a tabela passava de 1.500 px numa área de 1.230 e sobrava espaço em branco —
       // os textos não quebravam linha (nowrap). Agora quebram e a tabela cabe na largura da tela.
       '#lanc-rec-body td{white-space:normal!important;vertical-align:top}#lanc-rec-body td:nth-child(2){min-width:160px;overflow-wrap:anywhere}' +
@@ -318,6 +325,29 @@
     novo.__usab = true; global.toggleAcc = novo;
     Array.prototype.forEach.call(doc.querySelectorAll('#page-custos .acc-hdr:not(.open)'), function (h) { var id = h.id.replace('acc-hdr-', ''); try { orig(id); } catch (e) {} });
   }
+
+  // ── Tela Vertical › Plataformas (pedido do Eder, 04/12): abrir dentro do hub, sem aba nova ──
+  // embutir:false = o servidor da plataforma proíbe ser aberto dentro de outra página (X-Frame-Options: DENY);
+  // quando o servidor liberar o hub (frame-ancestors), é só trocar para true. Nenhuma chave de acesso fica aqui.
+  var TVX = {
+    tvtelas: { url: 'https://telaverticalmidia.com.br/admin/telas', embutir: true,
+      dica: 'Se o painel pedir login toda hora ou ficar em branco, use "Abrir em janela separada" — falta um ajuste no site para o login funcionar aqui dentro.' },
+    tvboxes: { url: 'https://167-234-238-157.sslip.io/', embutir: false,
+      dica: 'A plataforma MGB Boxes ainda não permite ser aberta dentro do hub (o servidor dela bloqueia). Por enquanto, use "Abrir em janela separada": ela abre numa janela própria, ao lado do hub.' }
+  };
+  global.tvxAbrir = function (id) {
+    var c = TVX[id]; if (!c) return;
+    var f = doc.getElementById(id + '-frame'), av = doc.getElementById(id + '-aviso');
+    if (!c.embutir) { if (f) f.hidden = true; if (av) { av.hidden = false; av.textContent = c.dica; } return; }
+    if (av) { av.hidden = false; av.textContent = c.dica; av.classList.add('tvx-dica'); }
+    if (f && !f.getAttribute('src')) f.setAttribute('src', c.url);
+  };
+  global.tvxJanela = function (id) {
+    var c = TVX[id]; if (!c) return;
+    var w = Math.min(1400, (global.screen && global.screen.availWidth) || 1280), h = Math.min(900, (global.screen && global.screen.availHeight) || 860);
+    var j = global.open(c.url, 'mgb_' + id, 'popup=yes,width=' + w + ',height=' + h);
+    if (j) { try { j.focus(); } catch (e) {} } else global.location.assign(c.url);
+  };
 
   function ligar() {
     estilos();

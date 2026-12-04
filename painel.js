@@ -501,7 +501,9 @@
         { grupo: 'Vender e fechar', tab: 'elevador', ico: 'contrato', nome: 'Contrato Anunciante', fato: '', sub: 'gerar o contrato de anúncio' },
         { grupo: 'Vender e fechar', tab: 'parceria', ico: 'clientes', nome: 'Contrato Condomínio', fato: '', sub: 'parceria com o condomínio' },
         { grupo: 'Vender e fechar', tab: 'tvproposta', ico: 'tela-vertical', nome: 'Proposta Elevadores', fato: '', sub: 'mídia kit para anunciantes' },
-        { grupo: 'Vender e fechar', tab: 'tvsindicos', ico: 'documento', nome: 'Proposta Síndicos', fato: '', sub: 'apresentação para síndicos' }
+        { grupo: 'Vender e fechar', tab: 'tvsindicos', ico: 'documento', nome: 'Proposta Síndicos', fato: '', sub: 'apresentação para síndicos' },
+        { grupo: 'Plataformas', tab: 'tvtelas', ico: 'tela-vertical', nome: 'Painel das telas', fato: '', sub: 'site · gestão das telas' },
+        { grupo: 'Plataformas', tab: 'tvboxes', ico: 'pasta', nome: 'MGB Boxes', fato: '', sub: 'plataforma dos boxes' }
       ];
     }
     if (g === 'estudio') return [
