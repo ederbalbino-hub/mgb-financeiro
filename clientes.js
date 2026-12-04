@@ -39,10 +39,10 @@
       var d = dig(i.cnpj), k = d.length >= 11 ? 'd' + d : 'n' + norm(nome);
       var g = porChave[k] || porChave['n' + norm(nome)];
       if (!g) {
-        g = { chave: k, nome: nome, razao: '', cnpj: '', tel: '', email: '', responsavel: '', cargo: '', contratos: [], leadId: null };
+        g = { chave: k, nome: nome, razao: '', cnpj: '', tel: '', email: '', responsavel: '', cargo: '', aniversario: '', finNome: '', finTel: '', finEmail: '', contratos: [], leadId: null };
         porChave[k] = g; porChave['n' + norm(nome)] = g; lista.push(g);
       }
-      ['razao', 'cnpj', 'tel', 'email', 'responsavel', 'cargo'].forEach(function (c) { if (!g[c] && i[c]) g[c] = i[c]; });
+      ['razao', 'cnpj', 'tel', 'email', 'responsavel', 'cargo', 'aniversario', 'finNome', 'finTel', 'finEmail'].forEach(function (c) { if (!g[c] && i[c]) g[c] = i[c]; });
       if (!g.razao && i.fantasia && i.fantasia !== nome) g.razao = i.fantasia;
       return g;
     }
@@ -81,7 +81,7 @@
     });
     (f.leads || []).forEach(function (l) {
       var g = porChave['n' + norm(l.itemCriado)] || porChave['n' + norm(l.nome)] || (dig(l.cnpj).length >= 11 ? porChave['d' + dig(l.cnpj)] : null);
-      if (g && !g.leadId) { g.leadId = l.id; g.origem = l.origem || ''; g.leadCriado = l.criado || ''; g.leadHistorico = l.historico || []; ['tel', 'email', 'responsavel'].forEach(function (c) { if (!g[c] && l[c]) g[c] = l[c]; }); }
+      if (g && !g.leadId) { g.leadId = l.id; g.origem = l.origem || ''; g.leadCriado = l.criado || ''; g.leadHistorico = l.historico || []; ['tel', 'email', 'responsavel', 'aniversario', 'finNome', 'finTel', 'finEmail'].forEach(function (c) { if (!g[c] && l[c]) g[c] = l[c]; }); }
     });
     lista.forEach(function (g) {
       g.pagaPorMes = g.contratos.reduce(function (s, c) { return s + c.doMes; }, 0);
@@ -242,12 +242,24 @@
         // 27/11 (usabilidade): o contato era só leitura; corrigir telefone ou e-mail obrigava a ir ao Faturamento
         ? '<section><h3>Contato</h3><form class="cli2-contato" data-cli2-form="contato">' +
             '<label>Responsável<input id="cli2-c-resp" value="' + esc(g.responsavel) + '" autocomplete="off"></label>' +
+            '<label>🎂 Aniversário do responsável (dd/mm)<input id="cli2-c-aniv" value="' + esc(g.aniversario) + '" placeholder="25/03" maxlength="5" autocomplete="off"></label>' +
             '<label>WhatsApp<input id="cli2-c-tel" type="tel" inputmode="tel" value="' + esc(g.tel) + '" placeholder="(43) 99999-0000" autocomplete="off"></label>' +
             '<label>E-mail de cobrança<input id="cli2-c-email" type="email" inputmode="email" autocapitalize="none" value="' + esc(g.email) + '" autocomplete="off"></label>' +
+            // 04/12 (Eder): fechou, o dono passa a cobrança pro financeiro dele — este é o contato da Karen
+            '<p class="cli2-sub" style="margin:4px 0 0;font-weight:700">💰 Financeiro do cliente (cobrança)</p>' +
+            '<label>Nome do financeiro<input id="cli2-c-fin-nome" value="' + esc(g.finNome) + '" placeholder="Ex: Ana (financeiro)" autocomplete="off"></label>' +
+            '<label>WhatsApp do financeiro<input id="cli2-c-fin-tel" type="tel" inputmode="tel" value="' + esc(g.finTel) + '" placeholder="(43) 99999-0000" autocomplete="off"></label>' +
+            '<label>E-mail do financeiro<input id="cli2-c-fin-email" type="email" inputmode="email" autocapitalize="none" value="' + esc(g.finEmail) + '" autocomplete="off"></label>' +
             '<p class="cli2-erro" id="cli2-c-erro" role="alert"></p>' +
             '<div class="cli2-acoes"><button type="button" class="cli2-btn" data-cli2="salvar-contato">Salvar contato</button><button type="button" class="cli2-btn2" data-cli2="cancelar-contato">Cancelar</button></div>' +
-            '<p class="cli2-sub">Vale para a nota, o boleto e o WhatsApp de cobrança.</p></form></section>'
-        : '<section><h3>Contato</h3><dl><dt>Responsável</dt><dd>' + esc(g.responsavel || '—') + (g.cargo ? ' · ' + esc(g.cargo) : '') + '</dd><dt>WhatsApp</dt><dd>' + esc(g.tel || '—') + '</dd><dt>E-mail</dt><dd>' + esc(g.email || '—') + '</dd></dl>' +
+            '<p class="cli2-sub">Com o financeiro preenchido, nota e boleto vão só pro e-mail dele e o WhatsApp de cobrança chama o número dele. O aniversário entra todo ano no Google Agenda (ação de marketing).</p></form></section>'
+        : '<section><h3>Contato</h3><dl><dt>Responsável</dt><dd>' + esc(g.responsavel || '—') + (g.cargo ? ' · ' + esc(g.cargo) : '') + '</dd>' +
+            (g.aniversario ? '<dt>🎂 Aniversário</dt><dd>' + esc(g.aniversario) + '</dd>' : '') +
+            '<dt>WhatsApp</dt><dd>' + esc(g.tel || '—') + '</dd><dt>E-mail</dt><dd>' + esc(g.email || '—') + '</dd>' +
+            ((g.finNome || g.finTel || g.finEmail)
+              ? '<dt style="grid-column:1/-1;margin-top:6px;font-weight:700;color:#4E38B2">💰 Financeiro (cobrança)</dt>' +
+                '<dt>Nome</dt><dd>' + esc(g.finNome || '—') + '</dd><dt>WhatsApp</dt><dd>' + esc(g.finTel || '—') + '</dd><dt>E-mail</dt><dd>' + esc(g.finEmail || '—') + '</dd>'
+              : '') + '</dl>' +
             '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="editar-contato">Editar contato</button></section>') +
       '<section><h3>Histórico</h3>' + (eventos.length ? eventos.slice(-12).reverse().map(function (e) { return '<div class="cli2-ev"><b>' + esc(e.t) + '</b><span>' + esc(e.em) + '</span></div>'; }).join('') : '<p class="cli2-sub">Sem eventos registrados.</p>') + '</section>' +
       '<section><h3><label for="cli2-obs">Observações</label></h3><textarea id="cli2-obs" placeholder="Ex.: prefere receber o boleto pelo WhatsApp">' + esc(obsC ? obsC.obs : '') + '</textarea>' +
@@ -378,12 +390,27 @@
     if (!g || !ci || !g.contratos.length) return;
     var v = function (id) { return String((doc.getElementById(id) || {}).value || '').trim(); };
     var resp = v('cli2-c-resp'), tel = v('cli2-c-tel'), email = v('cli2-c-email').toLowerCase(), erro = doc.getElementById('cli2-c-erro');
+    var finNome = v('cli2-c-fin-nome'), finTel = v('cli2-c-fin-tel'), finEmail = v('cli2-c-fin-email').toLowerCase();
+    var aniv = v('cli2-c-aniv');
+    if (aniv && !/^(\d{2})\/(\d{2})$/.test(aniv)) { erro.textContent = 'Aniversário no formato dd/mm, por exemplo 25/03.'; return; }
     if (tel && dig(tel).length < 10) { erro.textContent = 'O WhatsApp precisa ter DDD e número, por exemplo (43) 99999-0000.'; return; }
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { erro.textContent = 'O e-mail parece incompleto. Confira, por exemplo nome@empresa.com.br.'; return; }
+    if (finTel && dig(finTel).length < 10) { erro.textContent = 'O WhatsApp do financeiro precisa ter DDD e número.'; return; }
+    if (finEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(finEmail)) { erro.textContent = 'O e-mail do financeiro parece incompleto.'; return; }
     g.contratos.forEach(function (c) {
       ci[c.mod] = ci[c.mod] || {}; var i = ci[c.mod][c.item] = ci[c.mod][c.item] || {};
       i.responsavel = resp; i.tel = tel; i.email = email;
+      i.finNome = finNome; i.finTel = finTel; i.finEmail = finEmail; i.aniversario = aniv;
     });
+    // 04/12: a ficha manda no financeiro — escreve de volta no lead do CRM, senão a próxima edição
+    // do lead restaura o valor velho (e apagar aqui nunca apagaria, por causa do fallback do lead)
+    try {
+      var ld = (global.leads || []).filter(function (x) { return x && x.id === g.leadId; })[0];
+      if (ld) {
+        ld.finNome = finNome; ld.finTel = finTel; ld.finEmail = finEmail; ld.aniversario = aniv;
+        if (typeof global.leadAnivSyncCalendar === 'function') try { global.leadAnivSyncCalendar(ld); } catch (e2) {}
+      }
+    } catch (e) {}
     if (typeof global.mgbAcao === 'function') global.mgbAcao('Contato de ' + g.nome + ' atualizado');
     try { global.scheduleSave(); } catch (e) {}
     editContato = false; desenharFicha();

@@ -54,3 +54,31 @@ test("status do mês e vigência", () => {
   assert.equal(C.vigencia({ inicio: "2026-11", meses: 3 }), "desde nov/26 até jan/27");
   assert.equal(C.ativoNoMes({ valor: 1, inicio: "2026-06", meses: 1 }, 2026 * 12 + 6), false);
 });
+
+test("contato do financeiro: vem do cadastro (clientesInfo) e, faltando, do lead do funil", () => {
+  const f2 = JSON.parse(JSON.stringify({ ...fontes, recOfMes: null }));
+  f2.recOfMes = fontes.recOfMes;
+  // No cadastro: ficha mostra o que a Karen salvou
+  f2.clientesInfo.radio["Vaapty JK - Londrina"].finNome = "Ana";
+  f2.clientesInfo.radio["Vaapty JK - Londrina"].finTel = "43 98888-0000";
+  f2.clientesInfo.radio["Vaapty JK - Londrina"].finEmail = "ana@vaapty.com";
+  // Só no lead: ficha herda do CRM
+  f2.leads[0].finNome = "Bia";
+  f2.leads[0].finTel = "43 97777-0000";
+  const L = C.montarClientes(f2, 2026, 10);
+  const jk = L.find((g) => g.nome === "Vaapty JK - Londrina");
+  assert.deepEqual([jk.finNome, jk.finTel, jk.finEmail], ["Ana", "43 98888-0000", "ana@vaapty.com"]);
+  const a = L.find((g) => g.nome === "Arfix");
+  assert.deepEqual([a.finNome, a.finTel, a.finEmail], ["Bia", "43 97777-0000", ""], "lead preenche o que o cadastro não tem");
+});
+
+test("aniversário do responsável: cadastro primeiro, lead como herança", () => {
+  const f3 = { ...fontes };
+  f3.clientesInfo = JSON.parse(JSON.stringify(fontes.clientesInfo));
+  f3.leads = JSON.parse(JSON.stringify(fontes.leads));
+  f3.clientesInfo.radio["Vaapty JK - Londrina"].aniversario = "25/03";
+  f3.leads[0].aniversario = "10/07";
+  const L = C.montarClientes(f3, 2026, 10);
+  assert.equal(L.find((g) => g.nome === "Vaapty JK - Londrina").aniversario, "25/03");
+  assert.equal(L.find((g) => g.nome === "Arfix").aniversario, "10/07", "sem cadastro, herda do lead");
+});

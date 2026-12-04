@@ -38,7 +38,7 @@
       return {
         grupo: 'Leads (funil)', nome: l.nome || '', ico: '🎯',
         det: [PROD[l.produto] || l.produto, EST[l.estagio] || l.estagio, l.valor ? 'R$ ' + brl(l.valor) + '/mês' : '', l.responsavel || ''].filter(Boolean).join(' · '),
-        extra: [l.responsavel, l.tel, l.email, l.obs].filter(Boolean).join(' '),
+        extra: [l.responsavel, l.tel, l.email, l.finNome, l.finTel, l.finEmail, l.obs].filter(Boolean).join(' '),
         ir: function () { try { global.goPage('leads'); } catch (e) {} try { global.openLeadModal('edit', l.id); } catch (e) {} }
       };
     });
@@ -52,7 +52,7 @@
       var mods = []; (g.contratos || []).forEach(function (c) { if (c.modLabel && mods.indexOf(c.modLabel) < 0) mods.push(c.modLabel); });
       return {
         grupo: 'Clientes', nome: g.nome || '', ico: '🏷️', det: mods.join(' · '),
-        extra: [g.responsavel, g.email, (g.contratos || []).map(function (c) { return c.item; }).join(' ')].filter(Boolean).join(' '),
+        extra: [g.responsavel, g.email, g.finNome, g.finTel, g.finEmail, (g.contratos || []).map(function (c) { return c.item; }).join(' ')].filter(Boolean).join(' '),
         ir: function () { try { C.abrirPorNome(g.nome); } catch (e) {} }
       };
     });

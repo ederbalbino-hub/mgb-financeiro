@@ -32,6 +32,7 @@ export function montarEmail(lead, quem) {
     ["Responsável", [lead.responsavel, lead.funcao].filter(Boolean).join(" · ")],
     ["Telefone", lead.tel],
     ["E-mail", lead.email],
+    ["Financeiro (cobrança)", [lead.finNome, lead.finTel, lead.finEmail].filter(Boolean).join(" · ")],
     ["CNPJ", lead.cnpj],
     ["Valor", reais(lead.valor)],
     ["Observações", lead.obs],

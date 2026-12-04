@@ -223,11 +223,11 @@
   var selIds = {}, loteConfirma = false;
   function selLista(L) { return L.filter(function (l) { return selIds[l.id]; }); }
   function csvLote(ls) {
-    var CAB = ['Nome', 'Responsável', 'Função', 'Telefone', 'E-mail', 'Produto', 'Etapa', 'Valor/mês', 'Origem', 'Entrou', 'Retorno', 'Observações'];
+    var CAB = ['Nome', 'Responsável', 'Função', 'Telefone', 'E-mail', 'Produto', 'Etapa', 'Valor/mês', 'Origem', 'Entrou', 'Retorno', 'Observações', 'Financeiro', 'Tel. financeiro', 'E-mail financeiro', 'Aniversário'];
     var cel = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var linhas = ls.map(function (l) {
       return [l.nome, l.responsavel, l.funcao, l.tel, l.email, (PROD[l.produto] || [l.produto || ''])[0], l.estagio,
-        l.valor ? String(l.valor).replace('.', ',') : '', l.origem, l.criado, l.lembrete, l.obs].map(cel).join(';');
+        l.valor ? String(l.valor).replace('.', ',') : '', l.origem, l.criado, l.lembrete, l.obs, l.finNome, l.finTel, l.finEmail, l.aniversario].map(cel).join(';');
     });
     var blob = new Blob(['\ufeff' + CAB.join(';') + '\n' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
     var a2 = doc.createElement('a');
