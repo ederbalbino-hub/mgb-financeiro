@@ -72,6 +72,7 @@ Serve para emitir nota fiscal e boleto do mês, em lote, via Asaas.
 
 ## Repasses mensais (avisos na Home)
 - Do dia 25 ao dia 10 a Home mostra dois cards enquanto o relatório do mês não foi enviado: "Repasse Vaapty" (15% do vendido) e "Repasse Mercadão" (20% das cotas da grade Blocos Rádio, valor por cota R$ 100 por padrão).
+- 📻 BLOCOS RÁDIO (desde 04/12/2026): a aba Estúdio ACABOU — o Gerador de Spots foi desligado (os spots são gerados pelo Claude) e a grade de Blocos Rádio do Mercadão agora fica em Ferramentas › 📻 Blocos Rádio, enxuta: só o nome do cliente em cada um dos 24 slots (8 blocos × 3 spots), sem WhatsApp nem link de Drive por slot. Salvar continua gravando no servidor da grade; "Copiar lista" e "Grade completa" (WhatsApp) continuam. O Cleiton (modo Estúdio) vê só Blocos Rádio e Etiquetas. A KAREN NÃO tem essa aba (quem preenche a grade é o Eder/Cleiton) — mas o relatório do repasse Mercadão dela usa a grade atualizada sozinho (sincroniza do servidor quando o hub abre).
 - Clique no card: abre o relatório já no mês certo (Relatórios > Mercadão ou Vaapty). Gere o PDF, envie, e clique em "✓ Marcar como enviado" para o card sumir. O valor do aviso é uma estimativa: confira anunciantes e valores no relatório antes de enviar.
 
 ## Contabilidade > Nota Fiscal (nota + boleto avulsos)

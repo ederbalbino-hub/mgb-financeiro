@@ -22,7 +22,7 @@
 
   // O token vai nas chamadas para a API pelo api-token.js (carregado no <head>).
 
-  var TODAS = ['home', 'overview', 'custos', 'pessoal', 'contabilidade', 'operacional:contratos', 'operacional:estudio',
+  var TODAS = ['home', 'overview', 'custos', 'pessoal', 'contabilidade', 'operacional:contratos',
     'relatorios', 'ferramentas', 'gerador', 'midiakit', 'apresmgb', 'sindicos', 'leads', 'propvaapty', 'planotaroba', 'radioops', 'planocaixa',
     'operacional:telavertical', 'clientes', 'inteligencia'];
 
@@ -66,14 +66,15 @@
       paginas: ['home', 'radioops'],
       extras: ['ropsPainel']
     },
-    // Cleiton (decisão de 18/11/2026): não entra no hub. "Modo Estúdio": só Gerador de Spots e
-    // Blocos Rádio (Estúdio) e as Etiquetas (Ferramentas), sem menu lateral nem Home.
+    // Cleiton (decisão de 18/11/2026): não entra no hub. "Modo Estúdio": sem menu lateral nem Home.
+    // 04/12/2026 (vídeo do Eder): o Estúdio acabou — Gerador de Spots morreu e os Blocos Rádio
+    // moraram pra Ferramentas › 📻 Blocos. O Cleiton fica com Blocos + Etiquetas.
     programacao: {
       rotulo: 'Cleiton',
-      paginas: ['operacional:estudio', 'ferramentas'],
+      paginas: ['ferramentas'],
       extras: [],
-      abas: { estudio: ['gerador', 'blocos'], ferramentas: ['etq'] },
-      inicio: 'operacional:estudio',
+      abas: { ferramentas: ['blocos', 'etq'] },
+      inicio: 'ferramentas',
       modoEstudio: true
     }
   };
@@ -577,14 +578,14 @@
     bar = doc.createElement('nav');
     bar.id = 'mgb-estudio-bar';
     bar.innerHTML = '<b>🎙️ Estúdio MGB</b>' +
-      '<button type="button" data-ir="estudio">Spots e Blocos</button>' +
-      '<button type="button" data-ir="etq">Etiquetas</button>' +
+      '<button type="button" data-ir="blocos">📻 Blocos Rádio</button>' +
+      '<button type="button" data-ir="etq">🏷️ Etiquetas</button>' +
       '<button type="button" data-ir="sair" class="sair">Sair</button>';
     doc.body.insertBefore(bar, doc.body.firstChild);
     bar.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ir]'); if (!b) return;
       var ir = b.getAttribute('data-ir');
-      if (ir === 'estudio') global.goOperacional('estudio');
+      if (ir === 'blocos') { global.goPage('ferramentas'); global.showFerrTab('blocos'); }
       else if (ir === 'etq') { global.goPage('ferramentas'); global.showFerrTab('etq'); }
       else sair();
     });

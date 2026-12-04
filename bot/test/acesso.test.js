@@ -9,11 +9,10 @@ const A = require("../../acesso.js");
 test("admin: Meu dia por padrão, Visão geral mostra tudo", () => {
   assert.equal(A.perfilEfetivo("admin", "meudia", ""), "admin-meudia");
   assert.equal(A.perfilEfetivo("admin", "geral", ""), "admin-geral");
-  for (const p of ["home", "leads", "planocaixa", "pessoal", "radioops", "operacional:estudio", "ferramentas"]) {
+  for (const p of ["home", "leads", "planocaixa", "pessoal", "radioops", "operacional:contratos", "ferramentas"]) {
     assert.ok(A.pode("admin-geral", p), p);
   }
   assert.ok(A.pode("admin-meudia", "planocaixa"));
-  assert.ok(!A.pode("admin-meudia", "operacional:estudio"), "Estúdio é do Cleiton");
   assert.ok(A.pode("admin-meudia", "relatorios"), "relatório da Tela Vertical ao sócio fica na Cobrança Mensal");
   assert.ok(A.pode("admin-meudia", "custos"), "módulo Tela Vertical");
 });
@@ -26,7 +25,7 @@ test("admin pode ver como outra pessoa; outros papéis não", () => {
 
 test("Karen: financeiro e contratos, sem CRM, propostas, Plano de Caixa e Pessoal", () => {
   for (const p of ["overview", "contabilidade", "relatorios", "radioops", "operacional:contratos", "operacional"]) assert.ok(A.pode("financeiro", p), p);
-  for (const p of ["leads", "planocaixa", "pessoal", "propvaapty", "apresmgb", "operacional:estudio"]) assert.ok(!A.pode("financeiro", p), p);
+  for (const p of ["leads", "planocaixa", "pessoal", "propvaapty", "apresmgb"]) assert.ok(!A.pode("financeiro", p), p);
   assert.ok(A.temExtra("financeiro", "valores"));
   assert.ok(!A.temExtra("financeiro", "pessoal"));
 });
@@ -38,10 +37,11 @@ test("Guina: só Rádio Ops, sem o resumo financeiro da MGB nem valores", () => 
   assert.ok(!A.temExtra("bureau", "valores"));
 });
 
-test("Cleiton: Estúdio e ferramentas, sem financeiro", () => {
-  assert.ok(A.pode("programacao", "operacional:estudio"));
-  assert.ok(A.pode("programacao", "operacional"));
+test("Cleiton: Blocos e Etiquetas em Ferramentas, sem financeiro (Estúdio acabou 04/12)", () => {
+  assert.ok(A.pode("programacao", "ferramentas"));
+  assert.ok(!A.pode("programacao", "operacional"), "o grupo Estúdio saiu do operacional");
   for (const p of ["operacional:contratos", "overview", "radioops", "contabilidade"]) assert.ok(!A.pode("programacao", p), p);
+  assert.equal(A.primeiraAba("programacao", "ferramentas", "pdf"), "blocos", "entra direto nos Blocos");
 });
 
 test("todo papel acessa a Home, menos o Cleiton (modo Estúdio, sem hub)", () => {
@@ -51,9 +51,9 @@ test("todo papel acessa a Home, menos o Cleiton (modo Estúdio, sem hub)", () =>
   }
   assert.ok(!A.pode("programacao", "home"));
   for (const p of ["overview", "custos", "leads", "radioops", "contabilidade", "operacional:contratos"]) assert.ok(!A.pode("programacao", p), p);
-  assert.ok(A.pode("programacao", "operacional:estudio"));
+  assert.ok(A.podeAba("programacao", "ferramentas", "blocos"));
   assert.ok(A.podeAba("programacao", "ferramentas", "etq"));
-  assert.ok(!A.podeAba("programacao", "ferramentas", "backup"), "sem backup: ele só tem as etiquetas");
+  assert.ok(!A.podeAba("programacao", "ferramentas", "backup"), "sem backup: só Blocos e Etiquetas");
 });
 
 test("lê o destino de cada botão do hub", () => {
@@ -78,12 +78,10 @@ test("revisão do Eder: Guina só Rádio Ops (painel), sem Ferramentas", () => {
   assert.ok(A.temExtra("bureau", "ropsPainel"));
 });
 
-test("revisão do Eder: Cleiton só Gerador de Spots e Blocos Rádio no Estúdio", () => {
-  assert.ok(A.podeAba("programacao", "estudio", "gerador"));
-  assert.ok(A.podeAba("programacao", "estudio", "blocos"));
-  assert.ok(!A.podeAba("programacao", "estudio", "linkedin-gerar"));
-  assert.ok(!A.podeAba("programacao", "estudio", "linkedin-plano"));
-  assert.ok(A.podeAba("programacao", "ferramentas", "etq"), "Ferramentas completas para o Cleiton");
+test("revisão do Eder (04/12): Cleiton fica com Blocos Rádio e Etiquetas em Ferramentas", () => {
+  assert.ok(A.podeAba("programacao", "ferramentas", "blocos"));
+  assert.ok(A.podeAba("programacao", "ferramentas", "etq"));
+  assert.ok(!A.podeAba("programacao", "ferramentas", "pdf"), "o resto das Ferramentas não é dele");
 });
 
 test("admin vê tudo nas abas", () => {

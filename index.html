@@ -936,7 +936,6 @@ body{-webkit-font-smoothing:antialiased}
     <div class="sb-grupo">
     <div class="sb-lbl" style="margin-top:10px">Ferramentas</div>
     <div class="sb-nav-item" id="nav-ferramentas" title="Ferramentas" onclick="goPage('ferramentas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.6 4.6 0 0 0-5.9 5.9L3 18l3 3 5.8-5.8a4.6 4.6 0 0 0 5.9-5.9l-2.9 2.9-2.1-.9-.9-2.1z"/></svg>Ferramentas</div>
-    <div class="sb-nav-item" id="nav-estudio" title="Estúdio" onclick="goOperacional('estudio')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Estúdio</div>
     </div>
   </div>
   <div class="sb-footer">
@@ -1022,12 +1021,6 @@ body{-webkit-font-smoothing:antialiased}
             <div class="home-hub-ico">📄</div>
             <div class="home-hub-title">Contratos</div>
             <div class="home-hub-desc">Mercadão · Vaapty · Contratos salvos</div>
-            <div class="home-hub-cta">Abrir →</div>
-          </div>
-          <div class="home-hub-card" style="--accent:#0D9488" onclick="goOperacional('estudio')">
-            <div class="home-hub-ico">🎙️</div>
-            <div class="home-hub-title">Estúdio</div>
-            <div class="home-hub-desc">Spots · Blocos · Posts · Plano semanal</div>
             <div class="home-hub-cta">Abrir →</div>
           </div>
           <div class="home-hub-card" style="--accent:#D97706" onclick="goPage('relatorios')">
@@ -1604,8 +1597,6 @@ body{-webkit-font-smoothing:antialiased}
       <div class="hub-tab" data-tab="tvproposta" onclick="showOpPanel('tvproposta',this)">🛗 Proposta Elevadores</div>
       <div class="hub-tab" data-tab="tvsindicos" onclick="showOpPanel('tvsindicos',this)">🤝 Proposta Síndicos</div>
       <div class="hub-tab" data-tab="pasta" onclick="showOpPanel('pasta',this)">Contratos Salvos</div>
-      <div class="hub-tab" data-tab="gerador" onclick="showOpPanel('gerador',this)">Gerador de Spots</div>
-      <div class="hub-tab" data-tab="blocos" onclick="showOpPanel('blocos',this)">Blocos Rádio</div>
     </div>
   </div>
 <div id="panel-mercadao" class="hub-panel active">
@@ -4531,314 +4522,6 @@ pRender();
 <!-- ═══════════════════════════════ TAB: GERAR ═══════════════════════════════ -->
 <!-- ══════════════════════ PARCERIA CONDOMÍNIO ══════════════════════ -->
 
-<div id="panel-gerador" class="hub-panel">
-<div class="gen-wrap">
-  <div class="gen-hdr">
-    <div class="gen-title">🎙️ Gerador de spots — Rádio interna</div>
-    <div class="gen-sub">Cole o briefing e gere o texto com IA na hora</div>
-  </div>
-  <div class="gen-row">
-    <div class="gen-fs">
-      <label class="glabel">Nome do cliente / loja</label>
-      <input class="ginput" type="text" id="g-loja" placeholder="Ex: Mercadão Prochet...">
-    </div>
-    <div class="gen-fs">
-      <label class="glabel">Duração</label>
-      <select class="gselect" id="g-duracao">
-        <option value="15">15 segundos (~35 palavras)</option>
-        <option value="30" selected>30 segundos (~70 palavras)</option>
-        <option value="60">60 segundos (~140 palavras)</option>
-      </select>
-    </div>
-  </div>
-  <div class="gen-fs">
-    <label class="glabel">Tom da peça</label>
-    <select class="gselect" id="g-tom">
-      <option value="animado e empolgante">🔥 Animado / empolgante</option>
-      <option value="promocional com urgência">💥 Promocional / oferta</option>
-      <option value="caloroso e próximo">❤️ Caloroso e próximo</option>
-      <option value="sofisticado e convidativo">✨ Sofisticado / premium</option>
-      <option value="urgente, última chance">⏰ Urgente / última chance</option>
-      <option value="festivo e comemorativo">🎉 Festivo / comemorativo</option>
-      <option value="divertido e descontraído">😄 Divertido / descontraído</option>
-    </select>
-  </div>
-  <div class="gen-fs">
-    <label class="glabel">Briefing do cliente</label>
-    <textarea class="gtextarea" id="g-briefing" placeholder="Cole aqui o que o cliente mandou. Até uma frase simples já basta."></textarea>
-    <p class="ghint">Quanto mais informação, melhor o resultado.</p>
-  </div>
-  <button class="gbtn" id="g-btn" onclick="gerarSpot()">✨ Gerar spot agora</button>
-  <div class="gloading" id="g-loading">
-    <div class="gdot"></div><div class="gdot"></div><div class="gdot"></div> Gerando o texto...
-  </div>
-  <div class="gresult" id="g-result">
-    <div class="gres-lbl">Spot gerado</div>
-    <div class="gtexto" id="g-texto"></div>
-    <div class="gbtn-row">
-      <button class="gcopy" onclick="copiarSpot()">📋 Copiar texto</button>
-      <button class="gnovo" onclick="gerarSpot()">🔄 Gerar outra versão</button>
-    </div>
-  </div>
-</div>
-</div>
-
-<!-- CONTRATO MERCADÃO — iframe isolado -->
-<div id="panel-blocos" class="hub-panel">
-
-<div class="bw">
-  <div class="bw-hdr">
-    <div>
-      <div class="bw-title">📻 Blocos Rádio — Mercadão Prochet</div>
-      <div class="bw-sub">8 blocos · 3 spots por bloco · 115 execuções/dia · 15 inserções/cliente/dia</div>
-    </div>
-    <div class="bw-stats">
-      <div class="bwstat"><div class="bwstat-n" id="bws-ok">0</div><div class="bwstat-l">Preenchidos</div></div>
-      <div class="bwstat"><div class="bwstat-n" id="bws-vago">24</div><div class="bwstat-l">Vagos</div></div>
-      <div class="bwstat"><div class="bwstat-n" id="bws-link">0</div><div class="bwstat-l">Com áudio</div></div>
-    </div>
-  </div>
-  <div class="bw-acts">
-    <button class="bwact green" onclick="bSalvar()">💾 Salvar</button>
-    <button class="bwact" onclick="bCopiarLista()">📋 Copiar lista</button>
-    <button class="bwact" onclick="bWhatsGeral()">📲 Grade completa</button>
-    <button class="bwact" onclick="bLimpar()">🗑️ Limpar tudo</button>
-  </div>
-  <table class="btable">
-    <thead>
-      <tr>
-        <th class="th-bloco">Bloco</th>
-        <th>Spot 1</th><th class="td-sep"></th>
-        <th>Spot 2</th><th class="td-sep"></th>
-        <th>Spot 3</th>
-      </tr>
-    </thead>
-    <tbody id="blocos-tbody"></tbody>
-  </table>
-  <div class="blegend">
-    <strong>Nome:</strong> cliente do slot &nbsp;·&nbsp; <strong>WhatsApp:</strong> número com DDD &nbsp;·&nbsp; <strong>🔗 Drive:</strong> cole o link do MP3 &nbsp;·&nbsp; <strong>🔗:</strong> ouvir áudio &nbsp;·&nbsp; <strong>📲:</strong> enviar para cliente.
-  </div>
-</div>
-<script>
-(function(){
-const SK='mgb_blocos_v4';
-const NB=8,NS=3;
-const API_URL='https://agenciamgb.com.br/contratos/api_blocos.php';
-
-// Cache local
-function loadLocal(){
-  try{
-    let d=JSON.parse(localStorage.getItem(SK));
-    if(d && Object.keys(d).length>0) return d;
-    for(const old of ['mgb_blocos_v3','mgb_blocos_v2','mgb_blocos']){
-      const prev=JSON.parse(localStorage.getItem(old));
-      if(prev && Object.keys(prev).length>0){
-        localStorage.setItem(SK,JSON.stringify(prev));
-        return prev;
-      }
-    }
-    return {};
-  }catch(e){return{};}
-}
-function load(){return loadLocal();}
-function save(d){
-  try{localStorage.setItem(SK,JSON.stringify(d));}catch(e){}
-}
-
-// Carrega do MySQL
-async function carregarMySQL(){
-  try{
-    const res=await fetch(API_URL+'?action=ler&t='+Date.now());
-    const json=await res.json();
-    if(json.ok && json.dados && Object.keys(json.dados).length>0){
-      localStorage.setItem(SK,JSON.stringify(json.dados));
-      render();
-      console.log('Dados carregados do MySQL');
-    }else{
-      console.log('Nenhum dado no MySQL ainda');
-    }
-  }catch(e){
-    console.error('Erro ao carregar MySQL:', e);
-  }
-}
-
-// Salva no MySQL
-async function salvarMySQL(){
-  const d=load();
-  try{
-    const res=await fetch(API_URL+'?action=salvar',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({blocos:d})
-    });
-    const json=await res.json();
-    if(json.ok){
-      console.log('Salvo no MySQL com sucesso');
-    }else{
-      console.error('Erro ao salvar:', json.erro);
-    }
-  }catch(e){
-    console.error('Erro ao salvar MySQL:', e);
-  }
-}
-
-function mostrarToast(msg){
-  let t=document.getElementById('btoast');
-  if(!t){
-    t=document.createElement('div');
-    t.id='btoast';
-    t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(30,15,50,.97);border:.5px solid rgba(232,25,125,.4);color:#f0e8f8;padding:10px 20px;border-radius:10px;font-size:13px;font-family:DM Sans,sans-serif;z-index:9999;transition:opacity .3s;white-space:nowrap;';
-    document.body.appendChild(t);
-  }
-  t.textContent=msg;t.style.opacity='1';
-  clearTimeout(t._to);
-  t._to=setTimeout(()=>t.style.opacity='0',3000);
-}
-
-
-function contarStats(){
-  const d=load();let tot=0,lnk=0;
-  for(let b=1;b<=NB;b++)for(let s=1;s<=NS;s++){
-    if((d[`b${b}s${s}_nome`]||'').trim())tot++;
-    if((d[`b${b}s${s}_link`]||'').trim())lnk++;
-  }
-  document.getElementById('bws-ok').textContent=tot;
-  document.getElementById('bws-vago').textContent=(NB*NS)-tot;
-  document.getElementById('bws-link').textContent=lnk;
-}
-
-function render(){
-  const d=load();
-  const tbody=document.getElementById('blocos-tbody');
-  tbody.innerHTML='';
-  for(let b=1;b<=NB;b++){
-    const tr=document.createElement('tr');
-    tr.className='brow';
-    let cells=`<td class="td-bloco"><div class="bloco-pill">B${b}</div></td>`;
-    for(let s=1;s<=NS;s++){
-      const k=`b${b}s${s}`;
-      const nome=d[k+'_nome']||'';
-      const tel=d[k+'_tel']||'';
-      const link=d[k+'_link']||'';
-      const hasnome=nome.trim()!=='';
-      const haslink=link.trim()!=='';
-      const cls='scard'+(haslink?' has-link':hasnome?' filled':'');
-      cells+=`<td>
-        <div class="${cls}" id="sc-${k}">
-          <div class="scard-top">
-            <span class="scard-n">${s}</span>
-            <input class="scard-nome" id="${k}-nome" type="text" placeholder="Nome do cliente..." value="${nome.replace(/"/g,'&quot;')}" oninput="bNome('${k}',this)">
-            <div class="scard-dot${hasnome?' ok':''}" id="dot-${k}"></div>
-          </div>
-          <div class="scard-bot">
-            <input class="scard-tel" id="${k}-tel" type="text" placeholder="WhatsApp (DDD)" value="${tel.replace(/"/g,'&quot;')}" oninput="bField('${k}','tel',this)">
-            <input class="scard-drive${haslink?' linked':''}" id="${k}-link" type="text" placeholder="🔗 Link Drive" value="${link.replace(/"/g,'&quot;')}" oninput="bLink('${k}',this)">
-            <div class="scard-btns">
-              <button class="scard-btn" onclick="bAbrirLink('${k}')" title="Ouvir no Drive">🔗</button>
-              <button class="scard-btn" onclick="bWhatsCliente('${k}')" title="Enviar para cliente">📲</button>
-            </div>
-          </div>
-        </div>
-      </td>`;
-      if(s<NS)cells+=`<td class="td-sep"></td>`;
-    }
-    tr.innerHTML=cells;
-    tbody.appendChild(tr);
-  }
-  contarStats();
-}
-
-window.bNome=function(k,el){
-  const d=load();d[k+'_nome']=el.value;save(d);
-  const f=el.value.trim()!=='';
-  document.getElementById('dot-'+k).classList.toggle('ok',f);
-  atualizarCor(k);contarStats();
-};
-window.bField=function(k,campo,el){const d=load();d[k+'_'+campo]=el.value;save(d);};
-window.bLink=function(k,el){
-  const d=load();d[k+'_link']=el.value;save(d);
-  el.classList.toggle('linked',el.value.trim()!=='');
-  atualizarCor(k);contarStats();
-};
-function atualizarCor(k){
-  const d=load();
-  const sc=document.getElementById('sc-'+k);if(!sc)return;
-  const nome=(d[k+'_nome']||'').trim();
-  const link=(d[k+'_link']||'').trim();
-  sc.className='scard'+(link?' has-link':nome?' filled':'');
-}
-window.bAbrirLink=function(k){
-  const d=load();
-  const link=(d[k+'_link']||'').trim();
-  if(!link){alert('Cole o link do Drive primeiro.');return;}
-  window.open(link,'_blank');
-};
-window.bWhatsCliente=function(k){
-  const d=load();
-  const nome=(d[k+'_nome']||'').trim();
-  const tel=(d[k+'_tel']||'').replace(/\D/g,'');
-  const link=(d[k+'_link']||'').trim();
-  if(!nome){alert('Preencha o nome do cliente.');return;}
-  if(!tel||tel.length<10){alert('Preencha o WhatsApp do cliente com DDD.');return;}
-  const aviso=`\n\n⚠️ *Aviso importante:* Este spot é protegido por direitos autorais e está autorizado exclusivamente para veiculação na Rádio Interna do Mercadão Prochet. Para veicular em outras plataformas, entre em contato conosco.\n\n— MGB Mídia`;
-  const msg=link
-    ?`🎙️ *Rádio Mercadão Prochet*\n\nOlá! Segue o spot de rádio para *${nome}* para sua aprovação:\n\n🔗 ${link}\n\nQualquer ajuste é só nos avisar! 😊${aviso}`
-    :`🎙️ *Rádio Mercadão Prochet*\n\nOlá! Seu spot de rádio para *${nome}* está em produção.\nEm breve enviaremos o áudio para aprovação! 😊${aviso}`;
-  window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`,'_blank');
-};
-window.bSalvar=function(){
-  const d=load();
-  for(let b=1;b<=NB;b++)for(let s=1;s<=NS;s++){
-    const k=`b${b}s${s}`;
-    ['nome','tel','link'].forEach(f=>{
-      const el=document.getElementById(`${k}-${f}`);
-      if(el)d[k+'_'+f]=el.value;
-    });
-  }
-  save(d);
-  salvarMySQL();
-  const btn=document.querySelector('.bwact.green');
-  btn.textContent='✅ Salvo!';
-  setTimeout(()=>btn.textContent='💾 Salvar',2000);
-};
-window.bLimpar=function(){
-  if(!confirm('Limpar todos os blocos?'))return;
-  save({});render();
-};
-window.bCopiarLista=function(){
-  const d=load();
-  let txt='📻 BLOCOS RÁDIO — MERCADÃO PROCHET\n'+'─'.repeat(34)+'\n';
-  for(let b=1;b<=NB;b++){
-    txt+=`\nBLOCO ${b}:\n`;
-    for(let s=1;s<=NS;s++){
-      const k=`b${b}s${s}`;
-      const n=(d[k+'_nome']||'').trim();
-      txt+=`  ${s}. ${n||'(vago)'}\n`;
-    }
-  }
-  navigator.clipboard.writeText(txt).then(()=>{
-    const btn=document.querySelectorAll('.bwact')[1];
-    btn.textContent='✅ Copiado!';
-    setTimeout(()=>btn.textContent='📋 Copiar lista',2000);
-  });
-};
-window.bWhatsGeral=function(){
-  const d=load();
-  let msg='📻 *Blocos Rádio — Mercadão Prochet*\n';
-  for(let b=1;b<=NB;b++){
-    msg+=`\n*Bloco ${b}:*\n`;
-    for(let s=1;s<=NS;s++){
-      const n=(d[`b${b}s${s}_nome`]||'').trim();
-      msg+=`  ${s}. ${n||'(vago)'}\n`;
-    }
-  }
-  window.open(`https://wa.me/5543996960078?text=${encodeURIComponent(msg)}`,'_blank');
-};
-render();
-carregarMySQL();
-})();
-</script>
-</div>
 
 <!-- ══════════════════════ PASTA CONTRATOS ══════════════════════ -->
 <!-- LinkedIn (Gerar Post e Plano Semanal) retirado em 23/11/2026, decisão do Eder no mapa do hub -->
@@ -4882,523 +4565,6 @@ carregarMySQL();
   });
 </script>
 
-</body>
-</html>
-
-<script>
-
-(function(){
-const SK='mgb_blocos_v4';
-const NB=8,NS=3;
-const API_URL='https://agenciamgb.com.br/contratos/api_blocos.php';
-
-// Cache local
-function loadLocal(){
-  try{
-    let d=JSON.parse(localStorage.getItem(SK));
-    if(d && Object.keys(d).length>0) return d;
-    for(const old of ['mgb_blocos_v3','mgb_blocos_v2','mgb_blocos']){
-      const prev=JSON.parse(localStorage.getItem(old));
-      if(prev && Object.keys(prev).length>0){
-        localStorage.setItem(SK,JSON.stringify(prev));
-        return prev;
-      }
-    }
-    return {};
-  }catch(e){return{};}
-}
-function load(){return loadLocal();}
-function save(d){
-  try{localStorage.setItem(SK,JSON.stringify(d));}catch(e){}
-}
-
-// Carrega do MySQL
-async function carregarMySQL(){
-  try{
-    const res=await fetch(API_URL+'?action=ler&t='+Date.now());
-    const json=await res.json();
-    if(json.ok && json.dados && Object.keys(json.dados).length>0){
-      localStorage.setItem(SK,JSON.stringify(json.dados));
-      render();
-      console.log('Dados carregados do MySQL');
-    }else{
-      console.log('Nenhum dado no MySQL ainda');
-    }
-  }catch(e){
-    console.error('Erro ao carregar MySQL:', e);
-  }
-}
-
-// Salva no MySQL
-async function salvarMySQL(){
-  const d=load();
-  try{
-    const res=await fetch(API_URL+'?action=salvar',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({blocos:d})
-    });
-    const json=await res.json();
-    if(json.ok){
-      console.log('Salvo no MySQL com sucesso');
-    }else{
-      console.error('Erro ao salvar:', json.erro);
-    }
-  }catch(e){
-    console.error('Erro ao salvar MySQL:', e);
-  }
-}
-
-function mostrarToast(msg){
-  let t=document.getElementById('btoast');
-  if(!t){
-    t=document.createElement('div');
-    t.id='btoast';
-    t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(30,15,50,.97);border:.5px solid rgba(232,25,125,.4);color:#f0e8f8;padding:10px 20px;border-radius:10px;font-size:13px;font-family:DM Sans,sans-serif;z-index:9999;transition:opacity .3s;white-space:nowrap;';
-    document.body.appendChild(t);
-  }
-  t.textContent=msg;t.style.opacity='1';
-  clearTimeout(t._to);
-  t._to=setTimeout(()=>t.style.opacity='0',3000);
-}
-
-
-function contarStats(){
-  const d=load();let tot=0,lnk=0;
-  for(let b=1;b<=NB;b++)for(let s=1;s<=NS;s++){
-    if((d[`b${b}s${s}_nome`]||'').trim())tot++;
-    if((d[`b${b}s${s}_link`]||'').trim())lnk++;
-  }
-  document.getElementById('bws-ok').textContent=tot;
-  document.getElementById('bws-vago').textContent=(NB*NS)-tot;
-  document.getElementById('bws-link').textContent=lnk;
-}
-
-function render(){
-  const d=load();
-  const tbody=document.getElementById('blocos-tbody');
-  tbody.innerHTML='';
-  for(let b=1;b<=NB;b++){
-    const tr=document.createElement('tr');
-    tr.className='brow';
-    let cells=`<td class="td-bloco"><div class="bloco-pill">B${b}</div></td>`;
-    for(let s=1;s<=NS;s++){
-      const k=`b${b}s${s}`;
-      const nome=d[k+'_nome']||'';
-      const tel=d[k+'_tel']||'';
-      const link=d[k+'_link']||'';
-      const hasnome=nome.trim()!=='';
-      const haslink=link.trim()!=='';
-      const cls='scard'+(haslink?' has-link':hasnome?' filled':'');
-      cells+=`<td>
-        <div class="${cls}" id="sc-${k}">
-          <div class="scard-top">
-            <span class="scard-n">${s}</span>
-            <input class="scard-nome" id="${k}-nome" type="text" placeholder="Nome do cliente..." value="${nome.replace(/"/g,'&quot;')}" oninput="bNome('${k}',this)">
-            <div class="scard-dot${hasnome?' ok':''}" id="dot-${k}"></div>
-          </div>
-          <div class="scard-bot">
-            <input class="scard-tel" id="${k}-tel" type="text" placeholder="WhatsApp (DDD)" value="${tel.replace(/"/g,'&quot;')}" oninput="bField('${k}','tel',this)">
-            <input class="scard-drive${haslink?' linked':''}" id="${k}-link" type="text" placeholder="🔗 Link Drive" value="${link.replace(/"/g,'&quot;')}" oninput="bLink('${k}',this)">
-            <div class="scard-btns">
-              <button class="scard-btn" onclick="bAbrirLink('${k}')" title="Ouvir no Drive">🔗</button>
-              <button class="scard-btn" onclick="bWhatsCliente('${k}')" title="Enviar para cliente">📲</button>
-            </div>
-          </div>
-        </div>
-      </td>`;
-      if(s<NS)cells+=`<td class="td-sep"></td>`;
-    }
-    tr.innerHTML=cells;
-    tbody.appendChild(tr);
-  }
-  contarStats();
-}
-
-window.bNome=function(k,el){
-  const d=load();d[k+'_nome']=el.value;save(d);
-  const f=el.value.trim()!=='';
-  document.getElementById('dot-'+k).classList.toggle('ok',f);
-  atualizarCor(k);contarStats();
-};
-window.bField=function(k,campo,el){const d=load();d[k+'_'+campo]=el.value;save(d);};
-window.bLink=function(k,el){
-  const d=load();d[k+'_link']=el.value;save(d);
-  el.classList.toggle('linked',el.value.trim()!=='');
-  atualizarCor(k);contarStats();
-};
-function atualizarCor(k){
-  const d=load();
-  const sc=document.getElementById('sc-'+k);if(!sc)return;
-  const nome=(d[k+'_nome']||'').trim();
-  const link=(d[k+'_link']||'').trim();
-  sc.className='scard'+(link?' has-link':nome?' filled':'');
-}
-window.bAbrirLink=function(k){
-  const d=load();
-  const link=(d[k+'_link']||'').trim();
-  if(!link){alert('Cole o link do Drive primeiro.');return;}
-  window.open(link,'_blank');
-};
-window.bWhatsCliente=function(k){
-  const d=load();
-  const nome=(d[k+'_nome']||'').trim();
-  const tel=(d[k+'_tel']||'').replace(/\D/g,'');
-  const link=(d[k+'_link']||'').trim();
-  if(!nome){alert('Preencha o nome do cliente.');return;}
-  if(!tel||tel.length<10){alert('Preencha o WhatsApp do cliente com DDD.');return;}
-  const aviso=`\n\n⚠️ *Aviso importante:* Este spot é protegido por direitos autorais e está autorizado exclusivamente para veiculação na Rádio Interna do Mercadão Prochet. Para veicular em outras plataformas, entre em contato conosco.\n\n— MGB Mídia`;
-  const msg=link
-    ?`🎙️ *Rádio Mercadão Prochet*\n\nOlá! Segue o spot de rádio para *${nome}* para sua aprovação:\n\n🔗 ${link}\n\nQualquer ajuste é só nos avisar! 😊${aviso}`
-    :`🎙️ *Rádio Mercadão Prochet*\n\nOlá! Seu spot de rádio para *${nome}* está em produção.\nEm breve enviaremos o áudio para aprovação! 😊${aviso}`;
-  window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`,'_blank');
-};
-window.bSalvar=function(){
-  const d=load();
-  for(let b=1;b<=NB;b++)for(let s=1;s<=NS;s++){
-    const k=`b${b}s${s}`;
-    ['nome','tel','link'].forEach(f=>{
-      const el=document.getElementById(`${k}-${f}`);
-      if(el)d[k+'_'+f]=el.value;
-    });
-  }
-  save(d);
-  salvarMySQL();
-  const btn=document.querySelector('.bwact.green');
-  btn.textContent='✅ Salvo!';
-  setTimeout(()=>btn.textContent='💾 Salvar',2000);
-};
-window.bLimpar=function(){
-  if(!confirm('Limpar todos os blocos?'))return;
-  save({});render();
-};
-window.bCopiarLista=function(){
-  const d=load();
-  let txt='📻 BLOCOS RÁDIO — MERCADÃO PROCHET\n'+'─'.repeat(34)+'\n';
-  for(let b=1;b<=NB;b++){
-    txt+=`\nBLOCO ${b}:\n`;
-    for(let s=1;s<=NS;s++){
-      const k=`b${b}s${s}`;
-      const n=(d[k+'_nome']||'').trim();
-      txt+=`  ${s}. ${n||'(vago)'}\n`;
-    }
-  }
-  navigator.clipboard.writeText(txt).then(()=>{
-    const btn=document.querySelectorAll('.bwact')[1];
-    btn.textContent='✅ Copiado!';
-    setTimeout(()=>btn.textContent='📋 Copiar lista',2000);
-  });
-};
-window.bWhatsGeral=function(){
-  const d=load();
-  let msg='📻 *Blocos Rádio — Mercadão Prochet*\n';
-  for(let b=1;b<=NB;b++){
-    msg+=`\n*Bloco ${b}:*\n`;
-    for(let s=1;s<=NS;s++){
-      const n=(d[`b${b}s${s}_nome`]||'').trim();
-      msg+=`  ${s}. ${n||'(vago)'}\n`;
-    }
-  }
-  window.open(`https://wa.me/5543996960078?text=${encodeURIComponent(msg)}`,'_blank');
-};
-render();
-carregarMySQL();
-})();
-
-</script>
-<script>
-
-
-function getGroqKey(){
-  let k=localStorage.getItem('GROQ_KEY');
-  if(!k){
-    k=prompt('Cole sua chave Groq API (gsk_...) — fica salva só no seu navegador:');
-    if(k && k.startsWith('gsk_')) localStorage.setItem('GROQ_KEY', k);
-    else return '';
-  }
-  return k;
-}
-// Lazy — só pede a chave quando o usuário clica em gerar (não no load)
-let tipoSelecionado = 'visibilidade';
-
-const TIPOS = {
-  visibilidade: { emoji:'📡', nome:'Visibilidade', desc:'mostrar que MGB Mídia existe e o que faz — alcançar quem não me conhece' },
-  credibilidade: { emoji:'🏆', nome:'Credibilidade', desc:'case real, bastidor, aprendizado — posicionar como especialista em comunicação indoor' },
-  conexao:       { emoji:'🤝', nome:'Conexão',      desc:'reunião, evento, parceria — humanizar a marca MGB Mídia' },
-  engajamento:   { emoji:'💬', nome:'Engajamento',  desc:'pergunta, opinião ou contra-argumento — gerar comentários e debate' }
-};
-
-const CONTEXT = `Você é o ghostwriter do Eder Balbino, fundador da MGB Mídia, agência de mídia indoor de Londrina/PR.
-
-SOBRE EDER:
-- Fundador da MGB Mídia (telas digitais em elevadores de condomínios, rádio interna, TV corporativa)
-- Diretor Administrativo Financeiro da Câmara Municipal de Londrina
-- Empreendedor prático, resolve problemas, não é coach nem palestrante
-- Baseado em Londrina, Paraná
-
-SOBRE A MGB MÍDIA:
-- Coloca telas de mídia em elevadores de condomínios e empresas
-- Opera rádio interna (ex: Rádio Mercadão Prochet) e TV corporativa
-- Clientes: síndicos, administradoras, redes de supermercado, franquias
-- Cases reais: Mercadão Prochet, Leo Cosméticos, Móveis Brasília, Clube Arel
-- Mercado local: Londrina e região, Paraná
-
-TOM DE VOZ DO EDER (CRÍTICO):
-- Fala como empreendedor do interior do Paraná
-- Frases curtas e diretas
-- Conta o bastidor, não só o resultado
-- ZERO palavras corporativas: sem "sinergia", "ecossistema", "jornada", "disruptivo", "game changer"
-- Não é coach, não dá lição de vida
-- Fala do concreto: o que aconteceu, o que resolveu, o que aprendeu
-- Pode usar "a gente", "aqui em Londrina", "nosso cliente"
-- Tom de conversa, não de apresentação
-
-FORMATO DOS POSTS:
-- Primeira linha = gancho que para o scroll (sem "Eu", sem "Hoje aprendi")
-- Sem introdução longa
-- Parágrafos de 1-2 linhas
-- Bullets quando listar
-- Final com CTA leve ou reflexão — nunca forçado
-- Máximo 3 hashtags no final
-- No máximo 1-2 emojis, só se natural
-- Máximo 150 palavras`;
-
-function selecionaTipo(el, tipo) {
-  document.querySelectorAll('.tipo-card').forEach(c => c.classList.remove('selected'));
-  el.classList.add('selected');
-  tipoSelecionado = tipo;
-}
-
-function setTab(id, el) {
-  const map = { gerar: 'linkedin-gerar', plano: 'linkedin-plano' };
-  if (typeof showPanel === 'function' && map[id]) {
-    const tabs = Array.from(document.querySelectorAll('.hub-tab'));
-    const idx = tabs.findIndex(t => t === el);
-    showPanel(map[id], idx >= 0 ? idx : (id === 'gerar' ? 6 : 7));
-  }
-}
-
-function irGerar(tipo) {
-  document.querySelectorAll('.tipo-card').forEach(c => {
-    if(c.querySelector('.tipo-nome').textContent.toLowerCase().includes(
-      {visibilidade:'visib',credibilidade:'credib',conexao:'conex',engajamento:'engaj'}[tipo]
-    )) { c.classList.add('selected'); tipoSelecionado = tipo; }
-    else c.classList.remove('selected');
-  });
-  showPanel('linkedin-gerar', 7);
-  document.getElementById('input-conteudo').focus();
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-
-async function gerarPost() {
-  const input = document.getElementById('input-conteudo').value.trim();
-  if (!input) { alert('Conta o que aconteceu antes de gerar!'); return; }
-
-  const tipo = TIPOS[tipoSelecionado];
-  document.getElementById('btn-gerar').disabled = true;
-  document.getElementById('loading').classList.add('show');
-  document.getElementById('resultado').classList.remove('show');
-
-  const prompt = `${CONTEXT}
-
-TIPO DE POST: ${tipo.emoji} ${tipo.nome} — ${tipo.desc}
-
-O QUE O EDER QUER CONTAR:
-"${input}"
-
-INSTRUÇÕES:
-1. Escreva o post principal entre as marcações [POST] e [/POST]
-2. Após o post, escreva 3 ganchos alternativos para a primeira linha entre [GANCHOS] e [/GANCHOS]
-3. Siga rigorosamente o tom de voz
-4. Máximo 150 palavras no post principal`;
-
-  try {
-    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer ' + getGroqKey()},
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages:[{role:'user',content:prompt}],
-        temperature: 0.8,
-        max_tokens: 800
-      })
-    });
-    const data = await r.json();
-    const txt = data.choices?.[0]?.message?.content || 'Erro ao gerar. Tente novamente.';
-
-    const postMatch = txt.match(/\[POST\]([\s\S]*?)\[\/POST\]/);
-    const ganchosMatch = txt.match(/\[GANCHOS\]([\s\S]*?)\[\/GANCHOS\]/);
-
-    const postPrincipal = postMatch ? postMatch[1].trim() : txt.split('[GANCHOS]')[0].trim();
-    const ganchos = ganchosMatch ? ganchosMatch[1].trim() : '';
-
-    document.getElementById('post-principal').textContent = postPrincipal;
-
-    if (ganchos) {
-      document.getElementById('post-ganchos').textContent = ganchos;
-      document.getElementById('box-ganchos').style.display = 'block';
-    } else {
-      document.getElementById('box-ganchos').style.display = 'none';
-    }
-
-    document.getElementById('resultado').classList.add('show');
-    document.getElementById('btn-copy').classList.remove('ok');
-    document.getElementById('btn-copy').textContent = '📋 Copiar post';
-
-    setTimeout(() => document.getElementById('resultado').scrollIntoView({behavior:'smooth', block:'start'}), 100);
-
-  } catch(e) {
-    alert('Erro de conexão. Verifique sua internet e tente novamente.');
-  }
-
-  document.getElementById('btn-gerar').disabled = false;
-  document.getElementById('loading').classList.remove('show');
-}
-
-function copiarPost() {
-  const txt = document.getElementById('post-principal').textContent;
-  navigator.clipboard.writeText(txt).then(() => {
-    const btn = document.getElementById('btn-copy');
-    btn.textContent = '✅ Copiado!';
-    btn.classList.add('ok');
-    setTimeout(() => { btn.textContent = '📋 Copiar post'; btn.classList.remove('ok'); }, 2500);
-  });
-}
-
-function novoPost() {
-  document.getElementById('input-conteudo').value = '';
-  document.getElementById('resultado').classList.remove('show');
-  document.getElementById('input-conteudo').focus();
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-
-// ═══ MICROFONE ═══
-let recognition = null;
-let gravando = false;
-
-function toggleMic() {
-  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-    alert('Seu navegador não suporta gravação de voz. Use o Chrome ou Safari.');
-    return;
-  }
-  if (gravando) {
-    pararGravacao();
-  } else {
-    iniciarGravacao();
-  }
-}
-
-function iniciarGravacao() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  recognition = new SR();
-  recognition.lang = 'pt-BR';
-  recognition.continuous = true;
-  recognition.interimResults = true;
-
-  let textoFinal = '';
-  const inputAtual = document.getElementById('input-conteudo').value;
-
-  recognition.onstart = () => {
-    gravando = true;
-    document.getElementById('btn-mic').style.background = 'rgba(232,25,125,.3)';
-    document.getElementById('btn-mic').style.borderColor = '#e8197d';
-    document.getElementById('btn-mic').style.color = '#fff';
-    document.getElementById('mic-label').textContent = 'Parar';
-    document.getElementById('mic-status').style.display = 'flex';
-  };
-
-  recognition.onresult = (e) => {
-    let interino = '';
-    textoFinal = '';
-    for (let i = 0; i < e.results.length; i++) {
-      if (e.results[i].isFinal) textoFinal += e.results[i][0].transcript + ' ';
-      else interino += e.results[i][0].transcript;
-    }
-    document.getElementById('input-conteudo').value = (inputAtual ? inputAtual + '\n' : '') + textoFinal + interino;
-  };
-
-  recognition.onerror = (e) => {
-    if (e.error === 'not-allowed') alert('Permissão de microfone negada. Permita o acesso ao microfone no navegador.');
-    pararGravacao();
-  };
-
-  recognition.onend = () => {
-    if (gravando) recognition.start(); // mantém gravando até o usuário parar
-  };
-
-  recognition.start();
-}
-
-function pararGravacao() {
-  gravando = false;
-  if (recognition) { recognition.onend = null; recognition.stop(); recognition = null; }
-  document.getElementById('btn-mic').style.background = 'rgba(232,25,125,.1)';
-  document.getElementById('btn-mic').style.borderColor = 'rgba(232,25,125,.28)';
-  document.getElementById('btn-mic').style.color = '#D6367F';
-  document.getElementById('mic-label').textContent = 'Gravar';
-  document.getElementById('mic-status').style.display = 'none';
-}
-// ═══ FIM MICROFONE ═══
-
-
-
-
-function copiarPrompt(id, btn) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  navigator.clipboard.writeText(el.textContent).then(() => {
-    const original = btn.textContent;
-    btn.textContent = '✅ Copiado!';
-    setTimeout(() => { btn.textContent = original; }, 1800);
-  });
-}
-
-
-</script>
-<script>
-
-/* showPanel substituído por showOpPanel */
-
-async function gerarSpot() {
-  const loja    = document.getElementById('g-loja').value.trim() || 'cliente';
-  const dur     = document.getElementById('g-duracao').value;
-  const tom     = document.getElementById('g-tom').value;
-  const brief   = document.getElementById('g-briefing').value.trim();
-  if (!brief) { document.getElementById('g-briefing').focus(); return; }
-  const pal = dur==='15'?'~35 palavras':dur==='30'?'~70 palavras':'~140 palavras';
-  const prompt = `Você é um redator publicitário especialista em rádio interna e spots comerciais brasileiros.\n\nCrie um spot de rádio de ${dur} segundos (${pal}) para o cliente "${loja}".\nTom: ${tom}.\nBriefing: ${brief}\n\nRegras:\n- Apenas texto do locutor, sem indicações técnicas\n- Linguagem brasileira informal e envolvente\n- Abertura impactante\n- Inclua o nome do cliente no final\n- Sem aspas no texto`;
-  const btn=document.getElementById('g-btn');
-  const load=document.getElementById('g-loading');
-  const res=document.getElementById('g-result');
-  const txt=document.getElementById('g-texto');
-  const key = getGroqKey();
-  if(!key){ txt.textContent='Chave Groq não informada. Clique em gerar novamente e cole sua chave gsk_...'; res.classList.add('show'); return; }
-  btn.disabled=true; load.style.display='flex'; res.classList.remove('show');
-  try {
-    const r = await fetch('https://api.groq.com/openai/v1/chat/completions',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-      body:JSON.stringify({model:'llama-3.3-70b-versatile',max_tokens:1000,messages:[{role:'user',content:prompt}]})
-    });
-    const d = await r.json();
-    txt.textContent = d.choices?.[0]?.message?.content || ('Erro da API: '+(d.error?.message||'sem resposta')+'. Verifique sua chave Groq.');
-    res.classList.add('show');
-  } catch(e) {
-    txt.textContent = 'Erro de conexão. Verifique sua internet e tente novamente.';
-    res.classList.add('show');
-    console.error(e);
-  }
-  load.style.display='none'; btn.disabled=false;
-}
-
-function copiarSpot() {
-  navigator.clipboard.writeText(document.getElementById('g-texto').textContent).then(()=>{
-    const b=document.querySelector('.gcopy'); b.textContent='✅ Copiado!';
-    setTimeout(()=>b.textContent='📋 Copiar texto',2000);
-  });
-}
-
-</script>
 </div>
 
   <!-- PAGE: RELATÓRIOS -->
@@ -6055,6 +5221,7 @@ function copiarSpot() {
       <span class="ferr-tab" onclick="showFerrTab('video',this)">Vídeo</span>
       <span class="ferr-tab" onclick="showFerrTab('qr',this)">QR &amp; Links</span>
       <span class="ferr-tab" onclick="showFerrTab('etq',this)">🏷️ Etiquetas</span>
+      <span class="ferr-tab" onclick="showFerrTab('blocos',this)">📻 Blocos Rádio</span>
       <span class="ferr-tab" onclick="showFerrTab('calc',this)">Calculadoras</span>
       <span class="ferr-tab" onclick="showFerrTab('backup',this)">Backup</span>
       <span class="ferr-tab" onclick="showFerrTab('status',this)">📡 Monitoramento</span>
@@ -6262,6 +5429,30 @@ function copiarSpot() {
     </div>
 
     <!-- ══════ ETIQUETAS (box) ══════ -->
+    <!-- 📻 Blocos Rádio (04/12, vídeo do Eder): saiu do Estúdio, enxuto — só o nome do cliente por
+         spot (WhatsApp e link do Drive saíram: "os caras resolvem tudo pelo WhatsApp"). Mesmo
+         armazenamento de antes: localStorage mgb_blocos_v4 + MySQL api_blocos.php (dados antigos
+         de tel/link ficam guardados, só não aparecem). -->
+    <div id="ferr-blocos" style="display:none;padding:4px 2px 30px;max-width:860px">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px">
+        <div>
+          <div style="font-size:19px;font-weight:800">📻 Blocos Rádio — Mercadão Prochet</div>
+          <div style="font-size:12px;color:var(--muted)">8 blocos · 3 spots por bloco · 15 inserções/cliente/dia</div>
+        </div>
+        <div style="display:flex;gap:14px">
+          <div style="text-align:center"><div id="fb-ok" style="font-size:22px;font-weight:800;color:var(--green)">0</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Preenchidos</div></div>
+          <div style="text-align:center"><div id="fb-vago" style="font-size:22px;font-weight:800;color:var(--muted)">24</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Vagos</div></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <button type="button" class="anunc-btn" id="fb-salvar" onclick="fbSalvar()" style="color:var(--green);border-color:rgba(24,154,102,.5)">💾 Salvar</button>
+        <button type="button" class="anunc-btn" id="fb-copiar" onclick="fbCopiarLista()">📋 Copiar lista</button>
+        <button type="button" class="anunc-btn" onclick="fbWhatsGeral()">📲 Grade completa</button>
+        <button type="button" class="anunc-btn" onclick="fbLimpar()" style="color:var(--red);border-color:rgba(214,54,74,.4)">🗑️ Limpar tudo</button>
+      </div>
+      <div id="fb-aviso" role="alert" style="display:none;margin-bottom:12px;padding:10px 12px;border:1px solid rgba(214,54,74,.4);border-radius:10px;color:var(--red);font-size:13px"></div>
+      <div id="fb-grade"></div>
+    </div>
     <div id="ferr-etq" style="display:none">
       <style>
         .mgb-etq,.mgb-etq *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
@@ -7121,12 +6312,132 @@ function fRecReimprimir(id){ const r=recibos.find(x=>x.id===id); if(r) fRecAbrir
 function fRecEditar(id){ const r=recibos.find(x=>x.id===id); if(!r) return; const s=(i,v)=>{ const el=document.getElementById(i); if(el) el.value=v||''; }; s('f-rec-num',r.numero); s('f-rec-data',r.data); s('f-rec-cli',r.mod?r.mod+'|'+r.cliente:''); document.getElementById('f-rec-cli').dataset.livre=r.mod?'':(r.cliente||''); if(_cpForm.rec) _cpForm.rec.definir(r.cliente); document.getElementById('f-rec-mod').textContent='Módulo: '+(r.modLabel||''); s('f-rec-pagador',r.pagador); s('f-rec-doc',r.doc); s('f-rec-desc',r.desc); fRecCompSet(r.comp); s('f-rec-valor',fRecNum(r.valor)); s('f-rec-forma',r.forma||'pix'); s('f-rec-obs',r.obs); fRecPreview(); window.scrollTo({top:0,behavior:'smooth'}); }
 function fRecExcluir(id){ const r=recibos.find(x=>x.id===id); if(!r) return; if(!confirm('Excluir o recibo '+r.numero+'?')) return; recibos=recibos.filter(x=>x.id!==id); try{ scheduleSave(); }catch(e){} fRecLista(); }
 function showFerrTab(t, el){
-  ['pdf','img','video','qr','etq','calc','backup','status'].forEach(k=>{ const d=document.getElementById('ferr-'+k); if(d)d.style.display=k===t?'block':'none'; });
+  ['pdf','img','video','qr','etq','blocos','calc','backup','status'].forEach(k=>{ const d=document.getElementById('ferr-'+k); if(d)d.style.display=k===t?'block':'none'; });
   const pg=document.getElementById('page-ferramentas');
   if(pg) pg.querySelectorAll('.ferr-tab').forEach(x=>x.classList.remove('on'));
   if(el)el.classList.add('on');
   if(t==='status') loadFerrStatus();
   if(t==='etq') fEtqInit();
+  if(t==='blocos') fbInit();
+}
+
+// Toast global (revisor 04/12): as travas do saveToSheets e o pós-venda chamam mostrarToast,
+// mas a única definição morava DENTRO do painel antigo do Estúdio (IIFE) — nunca foi global, e
+// avisos como "outra sessão também mexeu em X" eram engolidos pelo try/catch. Agora existe de verdade.
+function mostrarToast(msg){
+  let t=document.getElementById('btoast');
+  if(!t){
+    t=document.createElement('div'); t.id='btoast';
+    t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(36,26,56,.97);color:#fff;border:1px solid rgba(108,85,219,.5);border-radius:12px;padding:12px 18px;font:600 13.5px "DM Sans",system-ui,sans-serif;z-index:99999;max-width:min(92vw,560px);box-shadow:0 8px 30px rgba(0,0,0,.35);transition:opacity .3s;opacity:0';
+    document.body.appendChild(t);
+  }
+  t.textContent=msg; t.style.opacity='1';
+  clearTimeout(t._to); t._to=setTimeout(()=>{ t.style.opacity='0'; },4000);
+}
+
+// ── 📻 Blocos Rádio (Ferramentas) — versão enxuta, só nome por spot ──────────
+const FB_SK='mgb_blocos_v4', FB_NB=8, FB_NS=3, FB_API='https://agenciamgb.com.br/contratos/api_blocos.php';
+let _fbPronto=false, _fbTravado=false;
+function fbLoad(){ try{ return JSON.parse(localStorage.getItem(FB_SK))||{}; }catch(e){ return {}; } }
+function fbSave(d){ try{ localStorage.setItem(FB_SK,JSON.stringify(d)); }catch(e){} }
+// Busca a grade no servidor e atualiza o cache local.
+// Retorna: true = aplicou; 'vazio' = servidor sem dados (não sobrescreve o local);
+// 'digitando' = alguém com o cursor na grade (não atropela o que está sendo digitado).
+function fbSync(){
+  return fetch(FB_API+'?action=ler&t='+Date.now()).then(r=>r.json()).then(j=>{
+    if(!(j.ok&&j.dados&&Object.keys(j.dados).length)) return 'vazio';
+    const foco=document.activeElement;
+    if(foco&&foco.closest&&foco.closest('#fb-grade')) return 'digitando';
+    fbSave(j.dados);
+    if(_fbPronto) fbRender();
+    return true;
+  });
+}
+// Sync de BOOT (revisor 04/12 🔴): o relatório do repasse Mercadão (relLerBlocos) e o painel leem
+// mgb_blocos_v4 direto do localStorage — antes o painel antigo do Estúdio sincronizava em todo boot.
+// Sem isto, a Karen emitiria o repasse com uma grade congelada.
+window.addEventListener('load', function(){ setTimeout(function(){ fbSync().catch(function(){}); }, 1500); });
+function fbAviso(msg){
+  const av=document.getElementById('fb-aviso');
+  if(av){ av.style.display=msg?'block':'none'; av.textContent=msg||''; }
+}
+function fbInit(){
+  if(_fbPronto){ fbRender(); return; }
+  _fbPronto=true;
+  // Grade TRAVADA até a primeira leitura do servidor responder (revisor 04/12): senão dava pra
+  // digitar por cima de uma cópia local velha e o Salvar subia ela por cima do servidor.
+  _fbTravado=true;
+  fbRender();
+  fbSync().then(function(){ _fbTravado=false; fbRender(); fbAviso(''); })
+    .catch(function(){
+      _fbTravado=false; fbRender();
+      fbAviso('⚠ Não consegui ler a grade do servidor — confira a internet antes de salvar, senão o Salvar sobe esta cópia local (possivelmente velha) por cima.');
+    });
+}
+function fbRender(){
+  const d=fbLoad(), box=document.getElementById('fb-grade'); if(!box) return;
+  let h='';
+  for(let b=1;b<=FB_NB;b++){
+    h+='<div style="display:grid;grid-template-columns:44px 1fr 1fr 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">'+
+      '<div style="font-weight:800;font-size:12px;background:rgba(108,85,219,.12);color:var(--purple);border-radius:8px;text-align:center;padding:7px 0">B'+b+'</div>';
+    for(let s=1;s<=FB_NS;s++){
+      const k='b'+b+'s'+s, nome=d[k+'_nome']||'';
+      h+='<input class="anunc-form-inp"'+(_fbTravado?' disabled':'')+' style="width:100%;margin:0'+(nome.trim()?';border-color:rgba(24,154,102,.55)':'')+'" placeholder="'+(_fbTravado?'carregando…':s+' · vago')+'" value="'+nome.replace(/"/g,'&quot;')+'" onfocus="this.dataset.fb0=this.value" oninput="fbNome(\''+k+'\',this)" onchange="fbTrocaNome(\''+k+'\',this)">';
+    }
+    h+='</div>';
+  }
+  box.innerHTML=h;
+  fbStats();
+}
+function fbStats(){
+  const d=fbLoad(); let tot=0;
+  for(let b=1;b<=FB_NB;b++)for(let s=1;s<=FB_NS;s++) if((d['b'+b+'s'+s+'_nome']||'').trim()) tot++;
+  const ok=document.getElementById('fb-ok'), vg=document.getElementById('fb-vago');
+  if(ok) ok.textContent=tot; if(vg) vg.textContent=(FB_NB*FB_NS)-tot;
+}
+function fbNome(k,el){
+  const d=fbLoad(); d[k+'_nome']=el.value; fbSave(d);
+  el.style.borderColor=el.value.trim()?'rgba(24,154,102,.55)':'';
+  fbStats();
+}
+// Quando o slot TROCA de cliente (sai do campo com nome diferente do que tinha ao entrar),
+// o telefone/link herdados da época do Estúdio morrem junto — senão o relatório do repasse
+// Mercadão (relLerBlocos) grudava o telefone do cliente antigo no nome do novo.
+function fbTrocaNome(k,el){
+  const antes=String(el.dataset.fb0||'').trim().toLowerCase(), agora=el.value.trim().toLowerCase();
+  if(!antes||antes===agora) return;
+  const d=fbLoad(); delete d[k+'_tel']; delete d[k+'_link']; fbSave(d);
+}
+function fbSalvar(){
+  if(_fbTravado){ fbAviso('⏳ Ainda carregando a grade do servidor — espera um instante.'); return; }
+  fetch(FB_API+'?action=salvar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({blocos:fbLoad()})})
+    .then(r=>r.json()).then(j=>{
+      const b=document.getElementById('fb-salvar');
+      if(b){ b.textContent=j.ok?'✅ Salvo!':'⚠ Não salvou'; setTimeout(()=>b.textContent='💾 Salvar',2000); }
+    }).catch(()=>{ const b=document.getElementById('fb-salvar'); if(b){ b.textContent='⚠ Sem conexão'; setTimeout(()=>b.textContent='💾 Salvar',2000); } });
+}
+function fbLista(){
+  const d=fbLoad();
+  let txt='📻 BLOCOS RÁDIO — MERCADÃO PROCHET\n'+'─'.repeat(34)+'\n';
+  for(let b=1;b<=FB_NB;b++){
+    txt+='\nBLOCO '+b+':\n';
+    for(let s=1;s<=FB_NS;s++){ const n=(d['b'+b+'s'+s+'_nome']||'').trim(); txt+='  '+s+'. '+(n||'(vago)')+'\n'; }
+  }
+  return txt;
+}
+function fbCopiarLista(){
+  navigator.clipboard.writeText(fbLista()).then(()=>{
+    const b=document.getElementById('fb-copiar'); if(b){ b.textContent='✅ Copiado!'; setTimeout(()=>b.textContent='📋 Copiar lista',2000); }
+  });
+}
+function fbWhatsGeral(){ window.open('https://wa.me/5543996960078?text='+encodeURIComponent(fbLista().replace(/─/g,'')),'_blank'); }
+function fbLimpar(){
+  if(!confirm('Limpar os 24 slots? (isso também limpa no servidor quando você salvar)')) return;
+  const d=fbLoad();
+  // Leva junto os telefones/links herdados do Estúdio: slot limpo vai receber cliente novo,
+  // e o relatório do Mercadão não pode grudar o telefone do antigo nele.
+  for(let b=1;b<=FB_NB;b++)for(let s=1;s<=FB_NS;s++){ const k='b'+b+'s'+s; delete d[k+'_nome']; delete d[k+'_tel']; delete d[k+'_link']; }
+  fbSave(d); fbRender();
 }
 function showContabTab(t, el){
   ['recibo','nota','leo','fat'].forEach(k=>{ const d=document.getElementById('ferr-'+k); if(d)d.style.display=k===t?'block':'none'; });
@@ -10154,7 +9465,9 @@ function toggleSidebarCollapse(){
 
 // ── PAGES ─────────────────────────────────────────────────────────────────
 // Grupos do hub operacional: contratos × estúdio de conteúdo
-var OP_GROUPS={contratos:['mercadao','vaapty','pasta'],telavertical:['tvpainel','tvcondos','tvanunc','tvdespesas','elevador','parceria','tvproposta','tvsindicos'],estudio:['gerador','blocos']};
+// 04/12 (vídeo do Eder): Estúdio removido — Gerador de Spots morreu (os spots saem pelo Claude)
+// e os Blocos Rádio moraram pra Ferramentas › 📻 Blocos.
+var OP_GROUPS={contratos:['mercadao','vaapty','pasta'],telavertical:['tvpainel','tvcondos','tvanunc','tvdespesas','elevador','parceria','tvproposta','tvsindicos']};
 var curOpGroup='contratos';
 function applyOpGroup(){
   var grp=OP_GROUPS[curOpGroup]||OP_GROUPS.contratos;
@@ -10172,18 +9485,13 @@ function applyOpGroup(){
   if(curOpGroup==='telavertical'){
     if(ttl){ ttl.innerHTML='<span style="display:inline-block;height:44px;width:124px;vertical-align:middle">'+TV_LOGO_BRANCO.replace('<svg ','<svg style="height:44px;width:auto;display:block" ')+'</span>'; }
     if(sub){ sub.textContent='Mês e sócio · Condomínios e despesas · Anunciantes · Despesas gerais · Contratos · Propostas'; sub.style.color='rgba(255,255,255,.75)'; }
-  } else if(curOpGroup==='estudio'){
-    if(ico) ico.textContent='🎙️';
-    if(ttl) ttl.textContent='Estúdio';
-    if(sub) sub.textContent='Spots · Blocos de rádio · Posts LinkedIn · Plano semanal';
   } else {
     if(ico) ico.textContent='📄';
     if(ttl) ttl.textContent='Contratos';
     if(sub) sub.textContent='Mercadão · Vaapty · Contratos salvos';
   }
-  var nc=document.getElementById('nav-contratos'), ne=document.getElementById('nav-estudio');
+  var nc=document.getElementById('nav-contratos');
   if(nc) nc.classList.toggle('on',curOpGroup==='contratos');
-  if(ne) ne.classList.toggle('on',curOpGroup==='estudio');
   var ntv=document.getElementById('nav-telavertical'); if(ntv) ntv.classList.toggle('on',curOpGroup==='telavertical');
 }
 var curOpTab=null;
@@ -10216,7 +9524,7 @@ function goPage(p){
   });
   var target=document.getElementById('page-'+p);
   if(target) target.style.display='block';
-  ['nav-home','nav-custos','nav-pessoal','nav-contabilidade','nav-contratos','nav-estudio','nav-relatorios','nav-ferramentas','nav-gerador','nav-midiakit','nav-apresmgb','nav-sindicos','nav-leads','nav-propvaapty','nav-planotaroba','nav-radioops','nav-telavertical'].forEach(id=>{
+  ['nav-home','nav-custos','nav-pessoal','nav-contabilidade','nav-contratos','nav-relatorios','nav-ferramentas','nav-gerador','nav-midiakit','nav-apresmgb','nav-sindicos','nav-leads','nav-propvaapty','nav-planotaroba','nav-radioops','nav-telavertical'].forEach(id=>{
     var el=document.getElementById(id);
     if(el) el.classList.remove('on');
   });
@@ -15838,7 +15146,7 @@ function relRefresh(){
   const lista=relLista();
   const container=g('rel-clientes');
   if(!lista.length){
-    container.innerHTML='<div style="text-align:center;padding:24px;color:var(--hint);font-size:12px">Nenhum cliente na grade de Blocos Rádio.<br>Preencha em Operacional → 📻 Blocos Rádio, ou use <b>＋ Lançar manual</b>.</div>';
+    container.innerHTML='<div style="text-align:center;padding:24px;color:var(--hint);font-size:12px">Nenhum cliente na grade de Blocos Rádio.<br>Preencha em Ferramentas → 📻 Blocos Rádio, ou use <b>＋ Lançar manual</b>.</div>';
     g('rel-resumo').textContent='—';
     return;
   }
@@ -17015,7 +16323,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="lancar.js?v=20261127q2"></script>
 <script src="dialogo.js?v=20261201a"></script>
 <script src="novo.js?v=20261130aud"></script>
-<script src="acesso.js?v=20261203int"></script>
+<script src="acesso.js?v=20261204"></script>
 <script src="inicio.js?v=20261203"></script>
 <script src="faturamento.js?v=20261203"></script>
 <script src="financeiro.js?v=20261201a"></script>

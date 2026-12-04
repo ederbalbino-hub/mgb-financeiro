@@ -14,7 +14,7 @@
 //                tira o cliente do aviso "Fechados no CRM, esperando cadastro" da Home.
 //                Quando o Eder fecha um lead, Karen e Eder recebem e-mail (lib/notificacao.js).
 //   bureau       Guina: Home + Rádio Ops. O Rádio Ops vem do sistema próprio dele, não do estado.
-//   programacao  Cleiton: Home + Estúdio + Ferramentas. Só as Etiquetas (Ferramentas) usam o estado;
+//   programacao  Cleiton: Ferramentas (Blocos Rádio + Etiquetas, 04/12/2026). Só as Etiquetas usam o estado;
 //                Spots não guardam nada e os Blocos de rádio ficam em outro servidor.
 //
 // "migracoes" (marcas das migrações já aplicadas) vai para todos: sem ela o navegador acharia que
