@@ -2917,7 +2917,7 @@ function eGerar(){
       '<div style=&quot;width:5px;height:40px;background:#C0A062;border-radius:3px;flex-shrink:0&quot;></div>'+
       '<div>'+
         '<div style=&quot;font-family:Inter,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-.5px;color:#16294F&quot;>Tela Vertical</div>'+
-        '<div style=&quot;font-size:10px;color:#8A7A55;margin-top:1px&quot;>Mídia em elevadores · uma empresa MGB Comunicação e Marketing Ltda.</div>'+
+        '<div style=&quot;font-size:10px;color:#8A7A55;margin-top:1px&quot;>Mídia em elevadores · empresa gerida pela MGB Mídia</div>'+
       '</div>'+
     '</div>'+
     '<div style=&quot;text-align:right&quot;>'+
@@ -2939,7 +2939,7 @@ function eGerar(){
       erow('Responsável',egv('e-resp')+(egv('e-cargo')?' ('+egv('e-cargo')+')':''))+erow('Telefone',egv('e-tel'))+erow('E-mail',egv('e-email'))+'</div>'+
 
       '<div>'+
-        '<div class=&quot;contract-section&quot;><h3>2. Dados da Contratada</h3>'+erow('Razão Social','MGB Comunicação e Marketing Ltda.')+erow('Nome Fantasia','Tela Vertical')+erow('CNPJ','23.770.170/0001-50')+erow('Endereço','Londrina / PR')+erow('Contato','contato@telavertical.com.br · (43) 99696-0078')+'</div>'+
+        '<div class=&quot;contract-section&quot;><h3>2. Dados da Contratada</h3>'+erow('Razão Social','MGB Comunicação e Marketing Ltda.')+erow('Nome Fantasia','Tela Vertical')+erow('Gestão','Empresa gerida pela MGB Mídia')+erow('CNPJ','23.770.170/0001-50')+erow('Endereço','Londrina / PR')+erow('Contato','comercial@telavertical.com.br · (43) 99696-0078')+'</div>'+
         '<div class=&quot;contract-section&quot; style=&quot;margin-top:10px&quot;><h3>4. Plano e Investimento</h3>'+erow('Plano',plano.nome+' ('+meses+(meses===1?' mês':' meses')+')')+erow('Vigência',(inicio?new Date(inicio+'T00:00:00').toLocaleDateString('pt-BR'):'___/___/______')+' a '+(fimDate||'___/___/______'))+erow('Valor/Tela/Mês','R$ '+vtM.toLocaleString('pt-BR',{minimumFractionDigits:2})+(mult>1?' ('+mult+'x)':''))+(desc>0?erow('Desconto',desc.toFixed(2).replace('.',',')+'%'):'')+erow('Pagamento',pgtoTxt)+'</div>'+
         '<div style=&quot;display:flex;gap:20px;margin-top:10px;padding:10px 12px;background:linear-gradient(135deg,rgba(232,121,176,.08),rgba(155,114,207,.1));border-radius:8px;border:1px solid rgba(232,121,176,.2)&quot;>'+
           '<div><div style=&quot;font-size:9px;color:#6B7280;text-transform:uppercase;font-weight:600&quot;>Mensal</div><div style=&quot;font-size:18px;font-weight:800;color:#C0A062&quot;>R$ '+mensal.toLocaleString('pt-BR',{minimumFractionDigits:2})+'</div></div>'+
@@ -4239,7 +4239,7 @@ vCalc();
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
         <div>
           <div style="height:58px;width:163px;margin:-6px 0 0 -10px">${TV_LOGO_NAVY.replace('<svg ','<svg style="height:58px;width:auto;display:block" ')}</div>
-          <div style="font-size:10px;color:#999;font-style:italic;margin-top:0">Mídia em elevadores · uma empresa MGB</div>
+          <div style="font-size:10px;color:#999;font-style:italic;margin-top:0">Mídia em elevadores · empresa gerida pela MGB Mídia</div>
         </div>
         <div style="text-align:right">
           <div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:#16294F;letter-spacing:.5px">CONTRATO DE PARCERIA</div>
@@ -4258,7 +4258,7 @@ vCalc();
         </div>
         <div style="border:1px solid #E3D8BF;border-radius:8px;padding:12px 14px">
           <div style="font-size:10px;font-weight:700;color:#16294F;letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px">Contratada</div>
-          ${R('Razão Social','MGB Comunicação e Marketing Ltda.')}${R('Nome fantasia','Tela Vertical')}${R('CNPJ','23.770.170/0001-50')}${R('Endereço','Londrina – PR')}${R('Representante','Eder Balbino')}${R('E-mail','comercial@agenciamgb.com.br')}${R('WhatsApp','(43) 99696-0078')}
+          ${R('Razão Social','MGB Comunicação e Marketing Ltda.')}${R('Nome fantasia','Tela Vertical')}${R('Gestão','Empresa gerida pela MGB Mídia')}${R('CNPJ','23.770.170/0001-50')}${R('Endereço','Londrina – PR')}${R('Representante','Eder Balbino')}${R('E-mail','comercial@telavertical.com.br')}${R('WhatsApp','(43) 99696-0078')}
         </div>
       </div>
       <div style="font-family:Syne,sans-serif;font-size:11.5px;font-weight:700;color:#16294F;margin:14px 0 4px;letter-spacing:.3px">2. OBJETO</div>
@@ -4282,7 +4282,7 @@ vCalc();
       <div style="color:#444;line-height:1.55;font-size:11.5px;margin-bottom:8px">3.1. Realizar a instalação dos equipamentos no prazo de até 60 (sessenta) dias corridos após a assinatura deste contrato, sem custo de instalação ao CONTRATANTE.<br>3.2. Garantir o funcionamento contínuo dos equipamentos 24 horas por dia, 7 dias por semana, realizando manutenção preventiva periódica e manutenção corretiva em até 48 (quarenta e oito) horas úteis após o registro do chamado técnico.<br>3.3. Reservar na parte inferior das telas uma faixa fixa de avisos institucionais do condomínio, destinada à exibição permanente de comunicados, informes, atas e demais informações internas, gerenciada diretamente pelo síndico ou administradora sem necessidade de solicitação prévia à CONTRATADA e sem custo adicional.<br>3.4. Responsabilizar-se integralmente por seus colaboradores durante a instalação e manutenção, bem como por eventuais danos estruturais, estéticos ou elétricos causados ao condomínio exclusivamente em decorrência das atividades técnicas da CONTRATADA.<br>3.5. Zelar pela qualidade do conteúdo veiculado, assegurando que as peças publicitárias estejam em conformidade com as normas do CONAR e a legislação vigente.<br>3.6. Manter sigilo sobre dados e informações internas do condomínio a que tiver acesso em decorrência deste contrato.</div>
 
       <div style="font-weight:700;color:#16294F;font-size:12px;margin-bottom:3px">CLÁUSULA 4ª — DAS OBRIGAÇÕES DO CONTRATANTE</div>
-      <div style="color:#444;line-height:1.55;font-size:11.5px;margin-bottom:8px">4.1. Disponibilizar o local indicado para instalação em condições adequadas, limpo, desimpedido e com ponto de energia elétrica ativo e estabilizado, bem como conexão de internet ativa e funcional (proveniente do sistema de câmeras do condomínio) necessária à atualização remota dos conteúdos publicitários e institucionais do condomínio exibidos nas telas.<br>4.2. Permitir o acesso dos técnicos da CONTRATADA para instalação, manutenção e remoção dos equipamentos, mediante agendamento prévio.<br>4.3. Não interferir, modificar, remover, cobrir ou danificar os equipamentos instalados, sob pena de responsabilização pelos danos causados.<br>4.4. Comunicar imediatamente à CONTRATADA qualquer falha, dano ou irregularidade verificada nos equipamentos, por meio dos canais: (43) 99696-0078 | comercial@agenciamgb.com.br.<br>4.5. Garantir que os conteúdos institucionais enviados pelo condomínio para veiculação não contenham material ilegal, ofensivo, difamatório ou que viole direitos de terceiros, sendo de sua exclusiva responsabilidade o conteúdo por ele produzido.</div>
+      <div style="color:#444;line-height:1.55;font-size:11.5px;margin-bottom:8px">4.1. Disponibilizar o local indicado para instalação em condições adequadas, limpo, desimpedido e com ponto de energia elétrica ativo e estabilizado, bem como conexão de internet ativa e funcional (proveniente do sistema de câmeras do condomínio) necessária à atualização remota dos conteúdos publicitários e institucionais do condomínio exibidos nas telas.<br>4.2. Permitir o acesso dos técnicos da CONTRATADA para instalação, manutenção e remoção dos equipamentos, mediante agendamento prévio.<br>4.3. Não interferir, modificar, remover, cobrir ou danificar os equipamentos instalados, sob pena de responsabilização pelos danos causados.<br>4.4. Comunicar imediatamente à CONTRATADA qualquer falha, dano ou irregularidade verificada nos equipamentos, por meio dos canais: (43) 99696-0078 | comercial@telavertical.com.br.<br>4.5. Garantir que os conteúdos institucionais enviados pelo condomínio para veiculação não contenham material ilegal, ofensivo, difamatório ou que viole direitos de terceiros, sendo de sua exclusiva responsabilidade o conteúdo por ele produzido.</div>
 
       <div style="font-weight:700;color:#16294F;font-size:12px;margin-bottom:3px">CLÁUSULA 5ª — DA GRATUIDADE E DA CONTRAPRESTAÇÃO</div>
       <div style="color:#444;line-height:1.55;font-size:11.5px;margin-bottom:8px">5.1. A cessão do espaço pelo CONTRATANTE à CONTRATADA é feita a título <strong>GRATUITO</strong>, configurando contrapartida suficiente a própria instalação dos equipamentos em comodato e a prestação dos serviços descritos neste contrato, sem qualquer ônus financeiro ao condomínio.<br>5.2. O CONTRATANTE não fará jus a qualquer participação nos resultados comerciais obtidos pela CONTRATADA com a exploração publicitária das telas.</div>
@@ -4319,7 +4319,7 @@ vCalc();
     </div>
     <div style="background:#16294F;color:#EFE6D2;padding:12px 28px;font-size:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">
       <span>MGB Comunicação e Marketing Ltda. · CNPJ: 23.770.170/0001-50 · Londrina – PR</span>
-      <span style="color:#C0A062">comercial@agenciamgb.com.br · (43) 99696-0078</span>
+      <span style="color:#C0A062">comercial@telavertical.com.br · (43) 99696-0078</span>
     </div>`;
     document.getElementById('parc-form').style.display='none';
     document.getElementById('parc-preview').style.display='block';
@@ -7248,7 +7248,7 @@ function fFatGuardar(r){
   // status de pagamento mais velho que a emissão = sobra do mês anterior — não entra no registro novo
   const pgOk=r.statusPagamento&&!(r.statusPagamentoEm&&(new Date(r.statusPagamentoEm)<new Date(em)));
   const ant=fatEmissoes[fFatKey(r)];
-  fatEmissoes[fFatKey(r)]={ status:r.status, modo:r.modo, valor:r.valor, boleto:fFatBoleto(r), paymentId:r.paymentId||null, invoiceId:r.invoiceId||null,
+  fatEmissoes[fFatKey(r)]={ status:r.status, modo:r.modo, valor:r.valor, boleto:fFatBoleto(r), paymentId:r.paymentId||null, invoiceId:r.invoiceId||null, iss:!!r.issRetido,
     boletoUrl:r.boletoUrl||null, erro:r.erro||null, em:em, nf:r.nfNumero||null, cliente:r.apelido||r.cliente||null,
     pg:pgOk?(r.statusPagamento||null):null, pgEm:pgOk?(r.statusPagamentoEm||null):null };
   // auditoria 27/11: a baixa manual (dinheiro, Pix direto) é marcada só aqui; regravar o registro (ex.: sincronizar
@@ -7260,6 +7260,7 @@ function fFatAplicarHistorico(){
   fatLinhas.forEach(r=>{
     const h=fatEmissoes[fFatKey(r)];
     if(h){ Object.assign(r,{ status:h.status, paymentId:h.paymentId, invoiceId:h.invoiceId, boletoUrl:h.boletoUrl, erro:h.erro, emitidoEm:h.em, nfNumero:h.nf });
+      if(h.iss!==undefined&&(h.paymentId||h.invoiceId)) r.issRetido=!!h.iss;   // o que foi emitido manda: o boleto mostrado tem de bater com a nota
       // Status de pagamento ANTERIOR à emissão = resto do mês velho (gravado por aba com código desatualizado).
       // Apaga do registro — o sincronizar com o Asaas traz o status verdadeiro da cobrança nova.
       const pgVelho=h.pg&&h.pgEm&&h.em&&(new Date(h.pgEm)<new Date(h.em));
@@ -7490,7 +7491,8 @@ async function _fFatCarregar(){
     // Retenção de ISS automática: cliente de Londrina retém (regra da planilha). Linhas criadas pelo hub não trazem a coluna
     // preenchida; sem isto o DM Auto Center saiu sem retenção. Só vale para o que ainda não foi emitido (boleto/nota já
     // criados ficam como estão, para o valor do boleto continuar batendo com a nota).
-    fatLinhas.forEach(r=>{ if(!r.issRetido&&/^\s*londrina\s*$/i.test(r.cidade||'')&&!r.paymentId&&!fatEmissoes[fFatKey(r)]) r.issRetido=true; });
+    // 06/12 (Eder, caso DM Auto Center): além do automático, cada cliente pode ter a retenção escolhida à mão (✏️ Editar).
+    fFatAplicarIss();
     st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+fatLinhas.length+' cliente(s) ativo(s) carregado(s).</div>';
     fFatAplicarHistorico();
     window._fatTarAssin=fFatTarAssinatura(compSel);   // baseline do recarregamento automático (compSel da carga, não o DOM — pode ter mudado)
@@ -7498,6 +7500,21 @@ async function _fFatCarregar(){
   }catch(e){
     st.innerHTML='<div class="ferr-info" style="color:var(--red)">⚠ '+e.message+' — se for erro de autorização, abra o link do script uma vez no navegador e clique em Permitir.</div>';
   }finally{ btn.disabled=false; btn.style.opacity='1'; }
+}
+// Retenção de ISS de cada linha. Ordem: escolha manual do cliente (notaConfig.fatIss[id] = 'sim' | 'nao') > coluna da
+// planilha > automático (cidade Londrina). O que JÁ foi emitido na competência não muda: o boleto precisa bater com a nota.
+// "Já emitido" olha SÓ o registro desta competência: o paymentId que vem da planilha é do último mês faturado e fazia
+// a escolha manual ser ignorada a cada recarga (revisor 06/12).
+function fFatIssEmitida(r){ const h=fatEmissoes[fFatKey(r)]; return !!(h&&(h.paymentId||h.invoiceId)&&h.status!=='cancelada'); }
+function fFatIssAuto(r){ return !!r._issBase || /^\s*londrina\s*([-\/,]\s*pr\.?)?\s*$/i.test(r.cidade||''); }
+function fFatAplicarIss(){
+  const I=(notaConfig&&notaConfig.fatIss)||{};
+  fatLinhas.forEach(r=>{
+    if(r._issBase===undefined) r._issBase=!!r.issRetido;
+    if(fFatIssEmitida(r)) return;
+    const o=I[r.id];
+    r.issRetido = o==='sim' ? true : o==='nao' ? false : fFatIssAuto(r);
+  });
 }
 function fFatSelecionarTodos(){ fatLinhas.forEach(r=>{ if(!fFatEhManual(r.modulo)&&r.status!=='emitida'&&r.status!=='aguardando-nota'&&!(r.modo!=='nota'&&fFatPagoManual(r))) r.selecionado=true; }); fFatLista(); }
 function fFatLimparSelecao(){ fatLinhas.forEach(r=>r.selecionado=false); fFatLista(); }
@@ -7646,7 +7663,7 @@ function fFatLista(){
         '<td style="padding:4px 6px;border-top:1px solid var(--border2)">'+('<select onchange="fFatModo(\''+r.id+'\',this.value)" style="font-size:11px;padding:3px 5px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text)"><option value="ambos"'+((r.modo||'ambos')==='ambos'?' selected':'')+'>Nota + boleto</option><option value="nota"'+(r.modo==='nota'?' selected':'')+'>Só nota</option><option value="boleto"'+(r.modo==='boleto'?' selected':'')+'>Só boleto</option></select>')+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:right;white-space:nowrap">'+((r.modo==='nota')?'—':f(fFatBoleto(r))+(r.issRetido&&r.modo!=='boleto'&&Number(notaConfig.aliquotaMes)>0?' <span title="valor da nota menos o ISS retido" style="font-size:9px;color:var(--muted)">líq.</span>':''))+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:center">'+((r.modo==='nota')?'—':'<input type="number" min="1" max="28" value="'+fFatVencDia(r)+'" onchange="fFatSetVencDia(\''+r.id+'\',this.value)" title="Dia do vencimento do boleto deste cliente (1–28)" style="width:44px;text-align:center;font-size:11px;padding:3px 4px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text)">')+'</td>'+
-        '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:center">'+(r.issRetido?'sim':'não')+'</td>'+
+        '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:center">'+(r.issRetido?'sim':'não')+(((notaConfig.fatIss||{})[r.id])?' <span title="escolhido à mão no ✏️ Editar">✋</span>':'')+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2)">'+(r.ultimoMesFaturado?String(r.ultimoMesFaturado).slice(0,7):'—')+(jaFaturado?' <span style="color:#B45309">⚠ já faturado este mês</span>':'')+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2)">'+fFatBadge(r.status)+(r.emitidoEm&&r.status!=='pendente'?' <span style="font-size:9px;color:var(--muted)">'+new Date(r.emitidoEm).toLocaleDateString('pt-BR')+(r.nfNumero?' · NF '+r.nfNumero:'')+'</span>':'')+(r.erro?' <span style="color:var(--red)" title="'+String(r.erro).replace(/"/g,'')+'">(!)</span>':'')+(r.boletoUrl?' <a href="'+r.boletoUrl+'" target="_blank">boleto</a>':'')+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2)">'+fFatBadgePagamento(r)+linkBaixa+'</td>'+
@@ -7774,6 +7791,13 @@ function fFatEditar(id){
     '<label class="ferr-lbl">E-mail (mais de um: separe por vírgula)</label><input id="fe-email" class="ferr-in" value="'+esc(E.email||r.email)+'" style="width:100%">'+
     '<label class="ferr-lbl" style="margin-top:8px">WhatsApp (DDD + número)</label><input id="fe-tel" class="ferr-in" value="'+esc(E.tel||r.whatsapp||r.tel||'')+'" inputmode="numeric" style="width:100%">'+
     '<label class="ferr-lbl" style="margin-top:8px">CNPJ / CPF</label><input id="fe-cnpj" class="ferr-in" value="'+esc(E.cnpj||r.cnpj)+'" style="width:100%">'+
+    '<label class="ferr-lbl" style="margin-top:8px">ISS na nota</label>'+
+    (()=>{ const o=((notaConfig.fatIss||{})[id])||'', auto=fFatIssAuto(r);
+      return '<select id="fe-iss" class="ferr-in" style="width:100%">'+
+        '<option value=""'+(o===''?' selected':'')+'>Automático — hoje: '+(auto?'cliente retém (Londrina)':'não retém')+'</option>'+
+        '<option value="sim"'+(o==='sim'?' selected':'')+'>Cliente retém o ISS (boleto sai menor que a nota)</option>'+
+        '<option value="nao"'+(o==='nao'?' selected':'')+'>Não retém (boleto = valor da nota)</option></select>'+
+        (fFatIssEmitida(r)?'<div style="font-size:11.5px;color:var(--muted);margin-top:4px">Este mês já foi emitido para este cliente: a mudança vale a partir da próxima emissão. Para corrigir este mês, cancele a cobrança e emita de novo.</div>':''); })()+
     '<div id="fe-erro" style="color:var(--red);font-size:11.5px;margin-top:6px"></div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="document.getElementById(\'f-fat-edit-modal\').remove()">Cancelar</button><button class="ferr-btn" onclick="fFatEditarSalvar(\''+id+'\')">Salvar</button></div></div>';
   document.body.appendChild(m); setTimeout(()=>{ const i=document.getElementById('fe-email'); if(i) i.focus(); },50);
@@ -7785,30 +7809,21 @@ function fFatEditarSalvar(id){
   if(email && !email.split(/[,;]\s*/).every(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.trim()))){ erro.textContent='O e-mail parece incompleto.'; return; }
   if(tel && (tel.length<10||tel.length>13)){ erro.textContent='WhatsApp: informe DDD + número.'; return; }
   const ed=notaConfig.fatEdicoes[id]={...(notaConfig.fatEdicoes[id]||{}), email, tel, cnpj, em:new Date().toISOString()};
+  { const iss=(document.getElementById('fe-iss')||{}).value||''; const I=(notaConfig.fatIss=notaConfig.fatIss||{}); if(iss==='sim'||iss==='nao') I[id]=iss; else delete I[id]; }
   if(r.hubMod && r.hubItem && r.hubMod!=='_avulsa'){            // cliente do hub: atualiza o cadastro dele também
     const ci=(clientesInfo[r.hubMod]=clientesInfo[r.hubMod]||{}); const inf=(ci[r.hubItem]=ci[r.hubItem]||{});
     if(email) inf.email=email; if(tel) inf.tel=tel; if(cnpj) inf.cnpj=cnpj;
   }
-  fFatAplicarEdicoes();
+  fFatAplicarEdicoes(); fFatAplicarIss();
+  if(r.hubMod && r.hubItem && r.hubMod!=='_avulsa' && clientesInfo[r.hubMod] && clientesInfo[r.hubMod][r.hubItem]) clientesInfo[r.hubMod][r.hubItem].issRetido=!!r.issRetido;   // a ficha em Clientes mostra "ISS retido pelo cliente"
   document.getElementById('f-fat-edit-modal').remove();
   fFatLista(); try{ scheduleSave(); }catch(e){}
 }
 // Abre o WhatsApp com a mensagem do boleto pronta. Telefone: cadastro do cliente → último digitado (salvo por cliente).
 function fFatEnviarWhats(id){
   const r=fatLinhas.find(x=>x.id===id); if(!r||!r.boletoUrl) return;
-  notaConfig.fatTel=notaConfig.fatTel||{};
-  const info=(r.hubMod&&((clientesInfo||{})[r.hubMod]||{})[r.hubItem])||{};
-  // 04/12 (Eder): a cobrança fala com o FINANCEIRO do cliente quando ele existe (finTel, da ficha/CRM) —
-  // só o número digitado na hora (fatTel) e o editado na linha (whatsapp) passam na frente.
-  let tel=String(notaConfig.fatTel[r.id]||r.whatsapp||info.finTel||r.telefone||info.tel||info.whatsapp||info.telefone||info.celular||'').replace(/\D/g,'');
-  if(tel.length<10){
-    const v=prompt('WhatsApp de '+(r.apelido||r.cliente)+' (com DDD):','');
-    if(v==null) return;
-    tel=String(v).replace(/\D/g,'');
-    if(tel.length<10){ alert('Número inválido — informe com DDD.'); return; }
-    notaConfig.fatTel[r.id]=tel; try{ scheduleSave(); }catch(e){}
-  }
-  if(tel.length<=11) tel='55'+tel;
+  // 04/12 (Eder): a cobrança fala com o FINANCEIRO do cliente quando ele existe; 06/12: busca no cadastro antes de perguntar.
+  const tel=fFatTelCobranca(r); if(!tel) return;
   const comp=(document.getElementById('f-fat-comp')||{}).value||'';
   const compBr=comp?comp.slice(5,7)+'/'+comp.slice(0,4):'';
   const nome=r.apelido||r.cliente;
@@ -7822,6 +7837,82 @@ function fFatEnviarWhats(id){
     +'Após o pagamento, não precisa enviar comprovante, a baixa é automática. Qualquer dúvida, é só responder esta mensagem.\n\n'
     +'Obrigado pela parceria! 🙌\n*MGB Mídia*';
   window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(msg),'_blank');
+}
+// ── Cobrança de boleto em atraso pelo WhatsApp (06/12, pedido do Eder para a Karen) ─────────────
+// Junta os meses VENCIDOS do cliente (o mês da tela + os 4 anteriores), sem os que tiveram baixa manual.
+function fFatVencidosDe(r){
+  const comp=(document.getElementById('f-fat-comp')||{}).value||''; if(!/^\d{4}-\d{2}$/.test(comp)) return [];
+  const NOMES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const out=[]; let a=+comp.slice(0,4), m=+comp.slice(5,7)-1;
+  for(let i=0;i<5;i++){
+    const c=a+'-'+String(m+1).padStart(2,'0'), h=fatEmissoes[r.id+'|'+c];
+    let item=null, alvos=[];
+    try{ alvos=(fFatAlvos(r,coletaClientesMes(a,m))||[]).map(al=>((recPagamentos[al.mod]||{})[al.item]||{})[recPagKey(a,m)]).filter(Boolean); }catch(e){}
+    const baixado=alvos.length&&alvos.every(pg=>pg.pago||pg.fonte==='manual');   // baixa pela Visão Receita não marca pgManual
+    if(i===0){ if(h&&!h.pgManual&&r.statusPagamento==='vencido'&&!fFatPagoManual(r)) item={valor:Number(h.boleto)||fFatBoleto(r),url:r.boletoUrl||h.boletoUrl||''}; }
+    else if(h&&(h.pgManual||h.pg)){ if(!h.pgManual&&h.pg==='vencido'&&!baixado) item={valor:Number(h.boleto)||Number(h.valor)||0,url:h.boletoUrl||''}; }
+    else { alvos.forEach(pg=>{ if(!pg.pago&&pg.fonte!=='manual'&&pg.asaas&&pg.asaas.st==='vencido'){ item=item||{valor:0,url:''};
+        item.valor=Math.max(item.valor,Number(pg.asaas.valor)||0);   // cada loja guarda o boleto INTEIRO da linha: não somar
+        item.url=item.url||pg.asaas.boletoUrl||''; } }); }
+    if(item) out.push({comp:c,nome:NOMES[m]+'/'+a,valor:Math.round(item.valor*100)/100,url:item.url});
+    m--; if(m<0){ m=11; a--; }
+  }
+  return out;
+}
+// Telefone da cobrança: digitado na hora > editado na linha > FINANCEIRO do cliente > cadastro. Pede e guarda se não tiver.
+function fFatTelAchar(r){
+  const dig=v=>String(v||'').replace(/\D/g,''), ok=v=>{ const t=dig(v); return t.length>=10?t:''; };
+  const nrm=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const info=(r.hubMod&&((clientesInfo||{})[r.hubMod]||{})[r.hubItem])||{};
+  let tel=ok((notaConfig.fatTel||{})[r.id])||ok(r.whatsapp)||ok(info.finTel)||ok(info.tel)||ok(info.whatsapp)||ok(info.telefone)||ok(info.celular);
+  if(tel) return tel;
+  // 06/12 (Eder): antes de perguntar, procura no CADASTRO do cliente (ficha de Clientes + CRM), por CNPJ ou pelo nome exato.
+  // Só casamento exato: cobrança no número errado é pior do que perguntar.
+  const cn=dig(r.cnpj), nomes=[r.hubItem,r.apelido,r.cliente].map(nrm).filter(Boolean);
+  const bate=(doc,...ns)=>(cn.length>=11&&dig(doc)===cn)||ns.some(n=>{ n=nrm(n); return n&&nomes.indexOf(n)>-1; });
+  try{ Object.keys(clientesInfo||{}).some(mid=>Object.keys(clientesInfo[mid]||{}).some(item=>{ const i=clientesInfo[mid][item]||{};
+      if(!bate(i.cnpj,item,i.fantasia,i.razao)) return false; tel=ok(i.finTel)||ok(i.tel)||ok(i.whatsapp)||ok(i.telefone)||ok(i.celular); return !!tel; })); }catch(e){}
+  if(!tel){ try{ const l=(leads||[]).find(l=>bate(l.cnpj,l.itemCriado,l.nome)&&(ok(l.finTel)||ok(l.tel))); if(l) tel=ok(l.finTel)||ok(l.tel); }catch(e){} }
+  return tel||ok(r.telefone)||ok(r.tel);
+}
+// Telefone da cobrança: digitado na hora > editado na linha > FINANCEIRO do cliente > cadastro (ficha/CRM). Só pergunta (e guarda) se não achar.
+function fFatTelCobranca(r){
+  notaConfig.fatTel=notaConfig.fatTel||{};
+  let tel=fFatTelAchar(r);
+  if(tel.length<10){
+    const v=prompt('Não achei o WhatsApp de '+(r.apelido||r.cliente)+' no cadastro. Informe com DDD (fica guardado):','');
+    if(v==null) return null;
+    tel=String(v).replace(/\D/g,'');
+    if(tel.length<10){ alert('Número inválido — informe com DDD.'); return null; }
+    notaConfig.fatTel[r.id]=tel; try{ scheduleSave(); }catch(e){}
+  }
+  return tel.length<=11?'55'+tel:tel;
+}
+function fFatCobrancaMsg(r,venc,quem,para){
+  const total=Math.round(venc.reduce((t,x)=>t+x.valor,0)*100)/100, um=venc.length===1;
+  const txt=[r.cliente,r.apelido,r.hubItem,r.descricao].join(' ');
+  const servico=/mercad|prochet/i.test(txt)?'à veiculação da sua loja na *Rádio Interna do Mercadão da Prochet*'
+    :({'Rádio Interna':'à veiculação na *Rádio Interna*','TV Interna':'à veiculação na *TV Interna*','Vaapty':'ao serviço *TV Vaapty*','Elevadores':'à veiculação nas *telas dos elevadores*','Rádio Interna + TV':'à veiculação na *Rádio e TV Interna*'}[r.modulo]||'aos *serviços de mídia contratados*');
+  const linhas=venc.slice().reverse().map(x=>'• *'+x.nome+'* — '+(x.valor>0?f(x.valor):'valor do contrato')+(x.url?'\n  '+x.url:'')).join('\n');
+  return 'Olá, '+para+'! Tudo bem? 👋\n\n'
+    +'Aqui é '+quem+', do *financeiro da MGB Mídia*.\n\n'
+    +(um?'Identificamos que o boleto abaixo, referente '+servico+', está *em aberto*:':'Identificamos que os boletos abaixo, referentes '+servico+', estão *em aberto*:')+'\n\n'
+    +linhas+'\n'
+    +(um||!(total>0)?'':'\n💰 *Total em aberto:* '+f(total)+'\n')
+    +'\n'+(venc.some(x=>x.url)?'Pelo link você paga na hora, com o código de barras ou por *PIX*.\n\n':'')
+    +'Consegue regularizar *ainda hoje*? Se precisar de outra data, me diz o dia que eu anoto aqui. E se já pagou, é só me mandar o comprovante que eu dou baixa. 🙏\n\n'
+    +'Agradeço a parceria!\n*'+quem+' · Financeiro MGB Mídia*';
+}
+function fFatCobrarWhats(id){
+  const r=fatLinhas.find(x=>x.id===id); if(!r) return;
+  const venc=fFatVencidosDe(r);
+  if(!venc.length){ (typeof mgbAviso==='function'?mgbAviso:alert)('Não achei boleto vencido de '+(r.apelido||r.cliente)+' nos últimos meses.'); return; }
+  const tel=fFatTelCobranca(r); if(!tel) return;
+  const info=(r.hubMod&&((clientesInfo||{})[r.hubMod]||{})[r.hubItem])||{};
+  const u=(window.MGBAcesso&&MGBAcesso.usuario&&MGBAcesso.usuario())||{};
+  const quem=String(u.nome||'Karen').trim().split(/\s+/)[0];
+  const para=String(info.finNome||'').trim().split(/\s+/)[0]||(r.apelido||r.cliente);
+  window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(fFatCobrancaMsg(r,venc,quem,para)),'_blank');
 }
 // Cancela no Asaas o boleto e a nota emitidos neste mês para o cliente (ex.: faltou reter o ISS) e deixa a linha pronta
 // para emitir de novo. Nunca em boleto pago.
@@ -7842,6 +7933,7 @@ async function fFatCancelar(id){
     }
     delete fatEmissoes[fFatKey(r)];
     Object.assign(r,{status:'pendente',paymentId:null,invoiceId:null,boletoUrl:null,statusPagamento:null,statusPagamentoEm:null,erro:null,emitidoEm:null,nfNumero:null,selecionado:false});
+    fFatAplicarIss();   // cancelou para corrigir a retenção: a nova emissão já sai com a escolha do ✏️ Editar
     try{ scheduleSave(); }catch(e){}
     if(st) st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+(r.apelido||r.cliente)+': cobrança cancelada no Asaas. Marque a linha e emita de novo.</div>';
   }catch(e){
@@ -16330,14 +16422,14 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="dialogo.js?v=20261201a"></script>
 <script src="novo.js?v=20261130aud"></script>
 <script src="acesso.js?v=20261204"></script>
-<script src="inicio.js?v=20261203"></script>
-<script src="faturamento.js?v=20261203"></script>
+<script src="inicio.js?v=20261206"></script>
+<script src="faturamento.js?v=20261206"></script>
 <script src="financeiro.js?v=20261201a"></script>
 <script src="funil.js?v=20261204"></script>
 <script src="busca.js?v=20261204"></script>
 <script src="clientes.js?v=20261204"></script>
 <script src="inteligencia.js?v=20261203int"></script>
-<script src="menu.js?v=20261130b"></script>
+<script src="menu.js?v=20261206"></script>
 <script src="telas2.js?v=20261127q2"></script>
 <script src="painel.js?v=20261204a"></script>
 <script src="historico.js?v=20261127"></script>

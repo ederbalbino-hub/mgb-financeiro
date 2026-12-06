@@ -247,6 +247,9 @@
       '#sidebar.menu2 .sb-scroll{padding:6px 12px 12px;flex:1 1 auto;min-height:0;overflow-y:auto}' +
       // pé do menu (resumo do mês + conta) com altura própria: em tela baixa só a lista de áreas rola (bug de 24/11)
       '#sidebar.menu2 .logo-area,#sidebar.menu2 .sb-footer,#sidebar.menu2>#mgb-pill{flex-shrink:0}' +
+      // 06/12 (tela da Karen, notebook baixo): topo e pé fixos deixavam a lista de módulos com 3 itens e barra de rolagem.
+      // Em tela baixa o resumo Receita/Despesa/Lucro sai do menu (a Home e o Financeiro já mostram; o botão do visual e o aviso de Salvando/Salvo ficam) e o topo aperta.
+      '@media (max-height:780px){#sidebar.menu2 .sb-footer>*:not(#tema-bt-menu):not(#tema-ap-menu):not(#sync-status){display:none!important}#sidebar.menu2 .sb-footer{padding:6px 4px 4px!important}#sidebar.menu2 .logo-area{padding:8px 20px 4px!important}#sidebar.menu2 .sb-scroll{padding-top:2px}#sidebar.menu2 .sb-nav-item,#sidebar.menu2 .menu2-cab{min-height:38px!important}#sidebar.menu2 .menu2-varios>.sb-nav-item{min-height:34px!important}}' +
       '@media (max-height:760px){#sidebar.menu2 .logo-area{padding:14px 20px 8px}#sidebar.menu2 .sb-footer{padding:8px 4px 4px}#sidebar.menu2 .sb-footer #sb-mes-lbl{margin-bottom:4px!important}#sidebar.menu2>#mgb-pill{padding:6px 12px}}' +
       '#sidebar.menu2 .sb-lbl{display:none}' +
       '#sidebar.menu2 .sb-nav-item,#sidebar.menu2 .menu2-cab{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;margin:0 0 2px;border-radius:10px;font:600 15px "DM Sans",system-ui,sans-serif;color:#3A3446;box-shadow:none;cursor:pointer}' +

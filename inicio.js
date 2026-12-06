@@ -13,6 +13,7 @@
   var doc = global.document;
 
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var AVISOS_NO_ROTEIRO = ['home-merc-alert', 'home-vaapty-alert', 'home-fat-pend'];   // já são etapas do Roteiro do mês da Karen
   var AVISOS_ANTIGOS = ['home-merc-alert', 'home-vaapty-alert', 'home-fat-virada', 'home-fat-pend', 'home-rops-alert'];
 
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -76,6 +77,21 @@
     return out.sort(function (a, b) { return a.comp < b.comp ? -1 : a.comp > b.comp ? 1 : a.cliente.localeCompare(b.cliente, 'pt-BR'); });
   }
 
+  // Cobranças de meses anteriores ainda não pagas — MESMA regra do aviso antigo da Home (fatPendAnterioresHome): qualquer
+  // idade, vencido ou ainda "aguardando" (o status de mês antigo só atualiza quando alguém abre aquele mês). O Roteiro da
+  // Karen usa esta lista para poder esconder o aviso antigo sem perder nada (revisor 06/12).
+  function abertosAnteriores(emissoes, comp) {
+    var out = [];
+    Object.keys(emissoes || {}).forEach(function (k) {
+      var i = k.lastIndexOf('|'), mes = i < 0 ? '' : k.slice(i + 1);
+      if (!/^\d{4}-\d{2}$/.test(mes) || mes >= comp) return;
+      var e = emissoes[k] || {};
+      if (!e.paymentId || e.pgManual || e.pg === 'pago' || e.pg === 'cancelado' || e.status === 'cancelada') return;
+      out.push({ cliente: e.cliente || k.slice(0, i).replace(/^hub-[a-z]+-/, ''), comp: mes, valor: Number(e.boleto) || Number(e.valor) || 0, vencido: e.pg === 'vencido' });
+    });
+    return out.sort(function (a, b) { return a.comp < b.comp ? -1 : a.comp > b.comp ? 1 : a.cliente.localeCompare(b.cliente, 'pt-BR'); });
+  }
+
   // Promessas de pagamento (27/11): as que chegaram no dia (ou passaram) e o boleto ainda não foi pago.
   function promessasDoDia(promessas, emissoes, hojeISO) {
     var out = [];
@@ -125,16 +141,17 @@
       desc: f.fat.total ? plural(f.fat.total, 'cobrança emitida', 'cobranças emitidas') : (f.dia >= 5 ? 'nada emitido ainda — abrir o Faturamento e emitir' : 'antes: conferir clientes e valores na lista'),
       status: f.fat.total ? 'feito' : (f.dia >= 5 ? 'fazer' : 'aguarda') });
     if (f.fat.total) p.push({ id: 'semnota', quando: 'após emitir', titulo: 'Conferir os números das notas', ir: 'fat',
-      desc: f.fat.semNota.length ? plural(f.fat.semNota.length, 'nota ainda sem número na prefeitura', 'notas ainda sem número na prefeitura') : 'todas as notas com número',
+      desc: f.fat.semNota.length ? plural(f.fat.semNota.length, 'nota ainda sem número na prefeitura', 'notas ainda sem número na prefeitura') + ': ' + f.fat.semNota.slice(0, 4).join(', ') + (f.fat.semNota.length > 4 ? '…' : '') : 'todas as notas com número',
       status: f.fat.semNota.length ? 'fazer' : 'feito' });
     var venc = (f.fat.vencidos || 0) + (f.antesN || 0);
-    p.push({ id: 'cobranca', quando: 'todo dia', titulo: 'Cobrar vencidos e dar baixa', ir: 'atrasados',
-      desc: venc ? plural(venc, 'cobrança em aberto', 'cobranças em aberto') + ' — cobrar ou dar baixa se pagou por fora' : 'nada vencido agora',
+    var vNomes = (f.vencNomes || []).filter(Boolean);
+    p.push({ id: 'cobranca', quando: 'todo dia', titulo: 'Cobrar vencidos e dar baixa', ir: f.irVenc || 'atrasados',
+      desc: venc ? plural(venc, 'cobrança em aberto', 'cobranças em aberto') + (vNomes.length ? ': ' + vNomes.slice(0, 4).join(', ') + (vNomes.length > 4 ? '…' : '') : '') + ' — cobrar ou dar baixa se pagou por fora' : 'nada vencido agora',
       status: venc ? 'fazer' : 'feito' });
-    if (f.merc && f.merc.janela) p.push({ id: 'merc', quando: 'virada', titulo: 'Repasse do Mercadão (' + f.merc.rotulo + ')', ir: 'ir:cobranca',
+    if (f.merc && f.merc.janela) p.push({ id: 'merc', quando: 'virada', titulo: 'Repasse do Mercadão (' + f.merc.rotulo + ')', ir: 'card:home-merc-alert',
       desc: f.merc.enviado ? 'relatório enviado' : 'gerar e enviar o relatório ao Mercadão',
       status: f.merc.enviado ? 'feito' : 'fazer' });
-    if (f.vaapty && f.vaapty.janela && f.vaapty.temBase) p.push({ id: 'vaapty', quando: 'virada', titulo: 'Repasse da Vaapty (' + f.vaapty.rotulo + ')', ir: 'ir:cobranca',
+    if (f.vaapty && f.vaapty.janela && f.vaapty.temBase) p.push({ id: 'vaapty', quando: 'virada', titulo: 'Repasse da Vaapty (' + f.vaapty.rotulo + ')', ir: 'card:home-vaapty-alert',
       desc: f.vaapty.enviado ? 'relatório enviado' : 'gerar e enviar o relatório à franqueadora',
       status: f.vaapty.enviado ? 'feito' : 'fazer' });
     if (f.taroba && f.taroba.unidades) p.push({ id: 'taroba', quando: 'quando fechar', titulo: 'Lançar a comissão da Tarobá', ir: 'mod:taroba',
@@ -143,7 +160,21 @@
     return p;
   }
 
-  var regras = { resumoFaturamento: resumoFaturamento, proximoFaturamento: proximoFaturamento, contarFunil: contarFunil, saudacao: saudacao,
+  // Etapa FEITA aparece marcada no dia em que ficou pronta e some no dia seguinte (06/12, pedido do Eder:
+  // a Karen via a mesma tarefa em cima e embaixo, e as já feitas continuavam na lista). `feitos` = {id: 'AAAA-MM-DD'}
+  // do primeiro dia em que a etapa foi vista como feita; etapa que volta a ter o que fazer perde a data.
+  function roteiroDoDia(passos, feitos, hojeISO) {
+    var novo = {}, vis = [], saiu = 0;
+    (passos || []).forEach(function (p) {
+      if (p.status !== 'feito') { vis.push(p); return; }
+      var d = (feitos || {})[p.id]; if (!d || d > hojeISO) d = hojeISO;
+      novo[p.id] = d;
+      if (d === hojeISO) vis.push(p); else saiu++;
+    });
+    return { passos: vis, feitos: novo, saiu: saiu };
+  }
+
+  var regras = { roteiroDoDia: roteiroDoDia, abertosAnteriores: abertosAnteriores, resumoFaturamento: resumoFaturamento, proximoFaturamento: proximoFaturamento, contarFunil: contarFunil, saudacao: saudacao,
     vencidosAnteriores: vencidosAnteriores, aguardandoAssinatura: aguardandoAssinatura, promessasDoDia: promessasDoDia, roteiroMes: roteiroMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = regras;
   if (!doc) return;
@@ -188,7 +219,8 @@
 
     // Precisa de você hoje
     var itens = [];
-    if (fat.vencidos) itens.push(item('#B42318', plural(fat.vencidos, 'boleto de ' + nomeMes + ' vencido', 'boletos de ' + nomeMes + ' vencidos'),
+    var noRoteiro = perfil === 'financeiro';   // cobrança, notas sem número e repasses já estão no Roteiro do mês
+    if (fat.vencidos && !noRoteiro) itens.push(item('#B42318', plural(fat.vencidos, 'boleto de ' + nomeMes + ' vencido', 'boletos de ' + nomeMes + ' vencidos'),
       'Cobrar ou dar baixa se o cliente pagou por fora · ' + esc(fat.vencidosNomes.slice(0, 4).join(', ')) + (fat.vencidosNomes.length > 4 ? '…' : ''), 'Cobrar', 'atrasados', true, [['Caiu um Pix', 'ir:pix']]));
     if (fat.erros.length) itens.push(item('#B42318', plural(fat.erros.length, 'cobrança de ' + nomeMes + ' deu erro', 'cobranças de ' + nomeMes + ' deram erro'),
       esc(fat.erros.slice(0, 4).join(', ')) + (fat.erros.length > 4 ? '…' : '') + ' · não foi cobrado; corrija os dados e emita de novo', 'Ver', 'fat', !fat.vencidos));
@@ -201,7 +233,7 @@
         ' · veja se o dinheiro caiu e dê baixa, ou cobre de novo', 'Ver boletos', 'fat:' + prom[0].comp, false, [['Caiu um Pix', 'ir:pix']]));
     }
     var antes = vencidosAnteriores(emissoes, comp, 3);
-    if (antes.length) itens.push(item('#B42318', plural(antes.length, 'boleto vencido de mês anterior', 'boletos vencidos de meses anteriores'),
+    if (antes.length && !noRoteiro) itens.push(item('#B42318', plural(antes.length, 'boleto vencido de mês anterior', 'boletos vencidos de meses anteriores'),
       esc(antes.slice(0, 4).map(function (v) { return v.cliente + ' (' + MESES[+v.comp.slice(5) - 1] + ')'; }).join(', ')) + (antes.length > 4 ? '…' : '') + ' · ainda sem pagamento no Asaas',
       'Cobrar', 'fatv:' + antes[0].comp, !fat.vencidos, [['Caiu um Pix', 'ir:pix']]));
     var assin = aguardandoAssinatura(ler('clientesInfo', {}), hoje);
@@ -221,7 +253,7 @@
       'Faltaram ' + (ver ? esc(reais(-rpA.resultado)) : 'R$ ••••') + ' · o valor entra no investido de quem cobrir', 'Decidir', 'tvrel:' + kA, true));
     if (eder && kA >= '2026-11' && !((rel.tvEnviado || {})[kA])) itens.push(item('#4E38B2', 'Relatório da Tela Vertical de ' + MESES[mA.getMonth()] + ' para o Jadson',
       'Ainda não marcado como enviado · o painel mostra o repasse de 50% para cada sócio', 'Abrir painel', 'tvrel:' + kA));
-    if (fat.semNota.length) itens.push(item('#B45309', plural(fat.semNota.length, 'nota de ' + nomeMes + ' sem número', 'notas de ' + nomeMes + ' sem número'),
+    if (fat.semNota.length && !noRoteiro) itens.push(item('#B45309', plural(fat.semNota.length, 'nota de ' + nomeMes + ' sem número', 'notas de ' + nomeMes + ' sem número'),
       esc(fat.semNota.slice(0, 4).join(', ')) + (fat.semNota.length > 4 ? '…' : '') + ' · o boleto saiu, a nota não voltou da prefeitura', 'Conferir', 'fat'));
     if (funil.semCadastro) itens.push(item('#4E38B2', plural(funil.semCadastro, 'cliente fechado esperando cadastro', 'clientes fechados esperando cadastro'),
       eder ? 'A Karen recebe e-mail e cadastra pelo Novo cliente' : 'Entrar em contato, fechar o contrato e cadastrar pelo Novo cliente', eder ? '' : 'Cadastrar', 'novo'));
@@ -295,11 +327,20 @@
       var tarM = (ler('MODULES', []) || []).filter(function (x) { return x.id === 'taroba'; })[0];
       var tarL = 0, tarU = tarM ? (tarM.items || []).length : 0;
       try { if (tarM && typeof global.recOfMes === 'function') tarM.items.forEach(function (i) { if (Number(global.recOfMes('taroba', i, hoje.getFullYear(), hoje.getMonth())) > 0) tarL++; }); } catch (e) {}
-      var rot = roteiroMes({ dia: hoje.getDate(), mesNome: nomeMes, fat: fat, antesN: antes.length,
+      var abertos = abertosAnteriores(emissoes, comp);
+      var rotTodos = roteiroMes({ dia: hoje.getDate(), mesNome: nomeMes, fat: fat, antesN: abertos.length,
+        vencNomes: (fat.vencidosNomes || []).concat(abertos.map(function (v) { return v.cliente + ' (' + MESES[+v.comp.slice(5) - 1] + (v.comp.slice(0, 4) !== String(hoje.getFullYear()) ? '/' + v.comp.slice(2, 4) : '') + ')'; })),
+        irVenc: !fat.vencidos && abertos.length ? 'fatmes:' + abertos[0].comp : 'atrasados',
         aliquotaDoMes: nc.aliquotaMes != null && nc.atualizadaEm === comp,
         merc: { janela: jan.janela && !!mercC, rotulo: jan.janela ? MESES[jan.mes] : '', enviado: !!(mercC && (mercC.enviado || {})[kJan]) },
         vaapty: { janela: jan.janela && !!vaapC, temBase: !!(vaapR && vaapR.base), rotulo: jan.janela ? MESES[jan.mes] : '', enviado: !!(vaapC && (vaapC.enviado || {})[kJan]) },
         taroba: { lancadas: tarL, unidades: tarU } });
+      var K_ROT = 'mgb_roteiro_feitos', rotFeitos = {};
+      try { rotFeitos = JSON.parse(global.localStorage.getItem(K_ROT) || '{}') || {}; } catch (e) { rotFeitos = {}; }
+      var rotDia = roteiroDoDia(rotTodos, rotFeitos, hISO), rot = rotDia.passos;
+      // Só grava as datas com os dados REAIS carregados: antes da carga tudo parece "a fazer" e as datas seriam apagadas
+      // (a etapa feita voltaria a aparecer todo dia).
+      if (ler('_cargaSheetsOk', false)) { try { global.localStorage.setItem(K_ROT, JSON.stringify(rotDia.feitos)); } catch (e) {} }
       var nFazer = rot.filter(function (x) { return x.status === 'fazer'; }).length;
       var IC = { feito: '✓', fazer: '●', aguarda: '○', info: '○' };
       h += '<section class="ini-card ini-roteiro" aria-labelledby="ini-rot"><div class="ini-cab"><h2 id="ini-rot">Roteiro do mês</h2><span>' +
@@ -308,8 +349,9 @@
           return '<button type="button" class="ini-rot-l ini-rot-' + x.status + '" data-ini="' + x.ir + '">' +
             '<span class="ini-rot-s" aria-hidden="true">' + IC[x.status] + '</span>' +
             '<span class="ini-rot-q">' + esc(x.quando) + '</span>' +
-            '<span class="ini-rot-t"><b>' + esc(x.titulo) + '</b><small>' + esc(x.desc) + '</small></span></button>';
-        }).join('') + '</section>';
+            '<span class="ini-rot-t"><b>' + esc(x.titulo) + '</b><small>' + (x.status === 'feito' ? 'feito hoje · ' : '') + esc(x.desc) + '</small></span></button>';
+        }).join('') + (rot.length ? '' : '<p class="ini-vazio">Tudo feito por aqui.</p>') +
+        (rotDia.saiu ? '<p class="ini-nota">' + plural(rotDia.saiu, 'etapa já concluída saiu da lista', 'etapas já concluídas saíram da lista') + '.</p>' : '') + '</section>';
     }
 
     // Esperando por você
@@ -347,9 +389,11 @@
   function trazerAvisos() {
     var outros = doc.getElementById('ini-outros');
     if (!outros) return;
+    var dup = false; try { dup = !!(global.MGBAcesso && global.MGBAcesso.perfil && global.MGBAcesso.perfil() === 'financeiro'); } catch (e) {}
     AVISOS_ANTIGOS.forEach(function (id) {
       var el = doc.getElementById(id);
       if (el && el.parentNode !== outros) outros.appendChild(el);
+      if (el) { if (dup && AVISOS_NO_ROTEIRO.indexOf(id) > -1) el.setAttribute('data-ini-dup', ''); else el.removeAttribute('data-ini-dup'); }
     });
     var renov = doc.getElementById('mgb-renov');
     var slot = doc.getElementById('ini-renov');
@@ -456,6 +500,8 @@
       else if (acao === 'despesa') global.MGBLancar.despesa();
       else if (acao === 'receita') global.MGBLancar.receita();
       else if (acao.indexOf('mod:') === 0) global.drillMod(acao.slice(4));
+      else if (acao.indexOf('card:') === 0) { var cd = doc.getElementById(acao.slice(5)); if (cd && typeof cd.onclick === 'function') cd.onclick(); else global.goPage('relatorios'); }
+      else if (acao.indexOf('fatmes:') === 0) global.fatAbrirFaturamento(acao.slice(7));
       else if (acao.indexOf('ir:') === 0) { var at = ATALHOS.filter(function (x) { return x.id === acao.slice(3); })[0]; if (at) at.ir(); }
     } catch (e) { console.error('inicio:', acao, e); }
   }
@@ -511,6 +557,7 @@
       '.ini-carteira{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));padding:0;gap:0}' +
       '.ini-carteira button{all:unset;cursor:pointer;padding:18px 20px;display:flex;flex-direction:column;gap:4px;border-right:1px solid #EFEBF7}' +
       '.ini-carteira b{font-size:26px}.ini-carteira span{font-size:14px;color:#5D5868}.ini-carteira button:hover{background:#F6F4FA}' +
+      '#ini-outros>[data-ini-dup]{display:none!important}' +
       '#ini-outros>div,#ini-renov>section{margin:10px 0 0!important;background:#fff!important;border:1px solid #E4DFF0!important;border-left:0!important;border-radius:12px!important;color:#241A38!important;box-shadow:none!important;font-family:"DM Sans",system-ui,sans-serif!important}' +
       // 27/11 (usabilidade): no celular, "Precisa de você hoje" e o faturamento vêm antes dos atalhos (antes ficavam abaixo da primeira tela)
       '@media (max-width:640px){#inicio{display:flex;flex-direction:column}#inicio>*{order:4}#inicio>.ini-topo{order:0}#inicio>[aria-labelledby="ini-pend"]{order:1}#inicio>.ini-duas{order:2}#inicio>[aria-labelledby="ini-rapido"]{order:3}}' +

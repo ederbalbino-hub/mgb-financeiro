@@ -417,8 +417,8 @@
     p.innerHTML =
       '<div class="fat2-p-cab"><div><h3>' + esc(r.apelido || r.cliente) + '</h3><span class="fat2-sub">' + esc(r.modulo || '') + (r.issRetido ? ' · ISS retido pelo cliente' : '') + '</span></div>' +
         '<button type="button" class="fat2-icone" data-fat2="fechar" aria-label="Fechar painel">×</button></div>' +
-      (em && r.statusPagamento === 'vencido' && !baixaFeita(r) ? '<div class="fat2-aviso"><b>O boleto de ' + esc(nomeMes(c)) + ' venceu.</b> Cobre pelo WhatsApp ou dê baixa se o cliente pagou por fora.' + blocoPromessa(r, c) + '</div>' : '') +
-      (!em && a && a.st === 'vencido' ? '<div class="fat2-aviso"><b>' + esc(cap(a.mes || nomeMes(mesAnterior(c)))) + ' está em aberto.</b> ' + (em ? '' : 'Este mês sai normalmente; ') + 'cobre pelo WhatsApp ou dê baixa se pagou por fora.' + blocoPromessa(r, mesAnterior(c)) + '</div>' : '') +
+      (em && r.statusPagamento === 'vencido' && !baixaFeita(r) ? '<div class="fat2-aviso"><b>O boleto de ' + esc(nomeMes(c)) + ' venceu.</b> Cobre pelo WhatsApp ou dê baixa se o cliente pagou por fora.' + '<button type="button" class="fat2-btn fat2-cobrar" data-fat2="cobrar:' + id + '">Cobrar pelo WhatsApp</button>' + blocoPromessa(r, c) + '</div>' : '') +
+      (!em && a && a.st === 'vencido' ? '<div class="fat2-aviso"><b>' + esc(cap(a.mes || nomeMes(mesAnterior(c)))) + ' está em aberto.</b> ' + (em ? '' : 'Este mês sai normalmente; ') + 'cobre pelo WhatsApp ou dê baixa se pagou por fora.' + '<button type="button" class="fat2-btn fat2-cobrar" data-fat2="cobrar:' + id + '">Cobrar pelo WhatsApp</button>' + blocoPromessa(r, mesAnterior(c)) + '</div>' : '') +
       '<section><h4>' + esc(nomeMes(c).charAt(0).toUpperCase() + nomeMes(c).slice(1)) + ' · ' + esc(s.rotulo) + '</h4>' +
         (em ? '' : '<div class="fat2-seg" role="group" aria-label="Forma de cobrança">' + [['ambos', 'Nota + boleto'], ['boleto', 'Só boleto'], ['nota', 'Só nota']].map(function (o) {
           return '<button type="button" aria-pressed="' + (r.modo === o[0]) + '" data-fat2="modo:' + id + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>') +
@@ -435,7 +435,7 @@
         (r.boletoUrl && r.modo !== 'nota' ? '<button type="button" class="fat2-btn" data-fat2="whats:' + id + '">Enviar boleto por WhatsApp</button><a class="fat2-btn2" href="' + esc(r.boletoUrl) + '" target="_blank" rel="noopener">Abrir boleto</a>' : '') +
         '<button type="button" class="fat2-btn2" data-fat2="baixa:' + id + '">Recebi (Pix/dinheiro)</button>' +
         '<button type="button" class="fat2-btn2" data-fat2="recibo:' + id + '">Gerar recibo</button>' +
-        '<button type="button" class="fat2-btn2" data-fat2="editar:' + id + '">Editar dados para a nota</button>' +
+        '<button type="button" class="fat2-btn2" data-fat2="editar:' + id + '">Editar dados da nota e retenção de ISS</button>' +
         (r.paymentId || r.invoiceId ? '<button type="button" class="fat2-btn2 fat2-perigo" data-fat2="cancelar:' + id + '">Cancelar esta cobrança</button>' : '') +
       '</section>' +
       '<p class="fat2-sub">Último mês faturado na planilha: ' + esc(r.ultimoMesFaturado ? String(r.ultimoMesFaturado).slice(0, 7) : '—') + '</p>';
@@ -532,6 +532,7 @@
       else if (acao === 'fechar') { aberto = null; var p = doc.getElementById('fat2-painel'); if (p) p.remove(); desenharLista(); }
       else if (partes[0] === 'modo') global.fFatModo(id, partes[2]);
       else if (partes[0] === 'whats') global.fFatEnviarWhats(id);
+      else if (partes[0] === 'cobrar') global.fFatCobrarWhats(id);
       else if (partes[0] === 'baixa') global.fFatBaixaManual(id);
       else if (partes[0] === 'recibo') global.fFatRecibo(id);
       else if (partes[0] === 'editar') global.fFatEditar(id);
@@ -602,6 +603,7 @@
       '.fat2-etapas li{background:#fff;border:1px solid #E4DFF0;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.fat2-etapas span{font-size:13px;color:#5D5868}.fat2-etapas b{font-size:19px}' +
       '.fat2-etapas li.fat2-atual{background:#2A1760;border-color:#2A1760;color:#fff}.fat2-etapas li.fat2-atual span{color:#D9D2F2}' +
       '.fat2-aviso{background:#FDECEA;color:#7A1A12;border-radius:12px;padding:12px 16px;font-size:15px}' +
+      '.fat2-aviso .fat2-cobrar{display:flex;margin-top:10px;background:#128C4A;border-color:#128C4A;color:#fff}' +
       '.fat2-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fat2-aba{min-height:40px;padding:0 14px;border:1px solid #CFC7E6;border-radius:999px;background:#fff;color:#3A3446;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer}' +
       '.fat2-aba.fat2-on{background:#4E38B2;border-color:#4E38B2;color:#fff}.fat2-busca{margin-left:auto}.fat2-busca input{min-height:40px;width:220px;border:1px solid #CFC7E6;border-radius:999px;padding:0 16px;font:14px "DM Sans",system-ui,sans-serif}' +
       '.fat2-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}' +

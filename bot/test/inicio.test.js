@@ -101,3 +101,46 @@ test("roteiro do mês: Vaapty sem base no mês não aparece", () => {
   assert.equal(r.filter((x) => x.id === "vaapty").length, 0);
   assert.equal(r.filter((x) => x.id === "merc")[0].status, "fazer");
 });
+
+test("roteiro do dia: etapa feita aparece no dia e some no dia seguinte", () => {
+  const passos = [{ id: "aliq", status: "feito" }, { id: "notas", status: "fazer" }, { id: "cobranca", status: "feito" }, { id: "taroba", status: "info" }];
+  // 1º dia: tudo que está feito é visto pela primeira vez → aparece marcado e ganha a data
+  const d1 = I.roteiroDoDia(passos, {}, "2026-12-06");
+  assert.deepEqual(d1.passos.map((p) => p.id), ["aliq", "notas", "cobranca", "taroba"]);
+  assert.deepEqual(d1.feitos, { aliq: "2026-12-06", cobranca: "2026-12-06" });
+  assert.equal(d1.saiu, 0);
+  // dia seguinte: as feitas saem, o que falta e o calendário ficam
+  const d2 = I.roteiroDoDia(passos, d1.feitos, "2026-12-07");
+  assert.deepEqual(d2.passos.map((p) => p.id), ["notas", "taroba"]);
+  assert.equal(d2.saiu, 2);
+  // a cobrança volta a ter vencido → reaparece e perde a data; ao resolver de novo, aparece como feita naquele dia
+  const comVencido = passos.map((p) => (p.id === "cobranca" ? { id: "cobranca", status: "fazer" } : p));
+  const d3 = I.roteiroDoDia(comVencido, d2.feitos, "2026-12-08");
+  assert.ok(d3.passos.some((p) => p.id === "cobranca"));
+  assert.equal(d3.feitos.cobranca, undefined);
+  const d4 = I.roteiroDoDia(passos, d3.feitos, "2026-12-09");
+  assert.ok(d4.passos.some((p) => p.id === "cobranca" && p.status === "feito"), "feita hoje aparece hoje");
+});
+
+test("roteiro: a cobrança leva os nomes e o destino (não precisa repetir embaixo)", () => {
+  const r = I.roteiroMes({ dia: 8, mesNome: "dezembro", fat: { total: 5, vencidos: 0, semNota: [] }, antesN: 2,
+    vencNomes: ["Arfix (novembro)", "LMK (novembro)"], irVenc: "fatmes:2026-11" });
+  const c = r.find((p) => p.id === "cobranca");
+  assert.equal(c.status, "fazer");
+  assert.equal(c.ir, "fatmes:2026-11");
+  assert.match(c.desc, /Arfix \(novembro\), LMK \(novembro\)/);
+});
+
+test("abertos de meses anteriores: mesma regra do aviso antigo (qualquer idade, vencido ou aguardando)", () => {
+  const em = {
+    "a|2026-11": { paymentId: "p1", pg: "vencido", cliente: "Arfix", boleto: 600 },
+    "b|2026-06": { paymentId: "p2", pg: "pendente", cliente: "Antiga", boleto: 300 },     // mais de 3 meses e ainda "aguardando"
+    "c|2026-11": { paymentId: "p3", pg: "pago", cliente: "Pagou" },
+    "d|2026-11": { paymentId: "p4", pg: "vencido", pgManual: true, cliente: "Baixa manual" },
+    "e|2026-11": { pg: "vencido", cliente: "Sem boleto" },                                 // só nota, sem paymentId
+    "f|2026-12": { paymentId: "p6", pg: "vencido", cliente: "Mês atual" },
+  };
+  const r = I.abertosAnteriores(em, "2026-12");
+  assert.deepEqual(r.map((x) => x.cliente), ["Antiga", "Arfix"]);
+  assert.equal(r[1].valor, 600);
+});
