@@ -7604,7 +7604,16 @@ function fFatTirarEncerrados(comp){
     const h=fatEmissoes[r.id+'|'+comp]; if(h&&(h.paymentId||h.invoiceId)&&h.status!=='cancelada') return true;   // já emitido: fica (cancelar é decisão de quem emitiu)
     const pi=porId[r.id]; if(pi&&/^\d{4}-\d{2}$/.test(pi.ultimo||'')&&comp>pi.ultimo){ fora.push({id:r.id,nome:r.apelido||r.cliente,ultimo:pi.ultimo}); return false; }
     const cn=String(r.cnpj||'').replace(/\D/g,''), nr=nm(r.apelido||r.cliente), nr2=nm(r.cliente);
-    const e=enc.find(e=>(r.hubMod===e.mod&&r.hubItem===e.item) || (!r.hubMod&&( (cn.length>=11&&cn===e.cnpj&&fSimNome(r.cliente,e.item)>=0.6) || fSimNome(r.apelido||r.cliente,e.item)>=0.9 || (nm(e.item).length>=6&&(nm(e.item)===nr||nm(e.item)===nr2)) )));
+    // 07/12 (caso real): módulo "Emagrecentro Saul" × planilha "Emagrecentro Zona Norte (Saul)", id "tv-emagrecentro-saul",
+    // sem CNPJ no cadastro. Casa também pelo id da planilha (módulo + nome do item) e por "todas as palavras do item estão
+    // no nome da linha, no mesmo módulo".
+    const slug=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    const pal=v=>slug(v).split('-').filter(w=>w.length>=3);
+    const pr=pal((r.apelido||'')+' '+(r.cliente||'')), modR=fNormNome(r.modulo);
+    const mesmoMod=e=>{ const m=MODULES.find(x=>x.id===e.mod); return !!(m&&modR&&fNormNome(m.label).indexOf(modR)>-1); };
+    const e=enc.find(e=>(r.hubMod===e.mod&&r.hubItem===e.item) || (!r.hubMod&&( (cn.length>=11&&cn===e.cnpj&&fSimNome(r.cliente,e.item)>=0.6) || fSimNome(r.apelido||r.cliente,e.item)>=0.9 || (nm(e.item).length>=6&&(nm(e.item)===nr||nm(e.item)===nr2))
+      || String(r.id||'')===e.mod+'-'+slug(e.item)
+      || (mesmoMod(e)&&pal(e.item).length>=2&&pal(e.item).every(w=>pr.indexOf(w)>-1)) )));
     if(!e) return true;
     fora.push({id:r.id,nome:r.apelido||r.cliente,ultimo:e.ultimo}); return false;
   });
