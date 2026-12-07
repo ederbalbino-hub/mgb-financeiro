@@ -7560,6 +7560,7 @@ async function _fFatCarregar(){
       if(!r.ctribnac){ r.ctribnac=c.ctribnac; r.cnbs=c.cnbs; } });
     const novos=fFatClientesDoHub(j.rows||[]); fatLinhas=fatLinhas.concat(novos);
     fatLinhas=fatLinhas.filter(r=>!fFatEhLeo(r));   // Léo tem aba própria
+    const _enc=fFatTirarEncerrados(compSel);
     fFatAplicarEdicoes();
     // Retenção de ISS automática: cliente de Londrina retém (regra da planilha). Linhas criadas pelo hub não trazem a coluna
     // preenchida; sem isto o DM Auto Center saiu sem retenção. Só vale para o que ainda não foi emitido (boleto/nota já
@@ -7567,13 +7568,44 @@ async function _fFatCarregar(){
     // 06/12 (Eder, caso DM Auto Center): além do automático, cada cliente pode ter a retenção escolhida à mão (✏️ Editar).
     fFatAplicarIss();
     fFatCidadesPorCnpj();   // sem cidade no cadastro: descobre pelo CNPJ (não trava a tela) e reaplica a retenção
-    st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+fatLinhas.length+' cliente(s) ativo(s) carregado(s).</div>';
+    st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+fatLinhas.length+' cliente(s) ativo(s) carregado(s).'+(_enc.length?' <span style="color:var(--muted)">Fora por contrato encerrado: '+_enc.map(x=>x.nome+' (última cobrança '+x.ultimo.slice(5,7)+'/'+x.ultimo.slice(0,4)+')').join(', ')+'.</span>':'')+'</div>';
     fFatAplicarHistorico();
     window._fatTarAssin=fFatTarAssinatura(compSel);   // baseline do recarregamento automático (compSel da carga, não o DOM — pode ter mudado)
     fFatSincronizarAsaas(false); // confere com o Asaas o que já foi emitido (não trava a tela)
   }catch(e){
     st.innerHTML='<div class="ferr-info" style="color:var(--red)">⚠ '+e.message+' — se for erro de autorização, abra o link do script uma vez no navegador e clique em Permitir.</div>';
   }finally{ btn.disabled=false; btn.style.opacity='1'; }
+}
+// Contratos ENCERRADOS (ficha → "Encerrar contrato" ou Financeiro → "Encerrar contrato em …"): o último mês cobrado fica em
+// clientesInfo[mod][item].encerradoUltimo (ou, nos encerramentos antigos, só no texto da jornada). 07/12 (Eder, caso
+// Emagrecentro): linha ANTIGA da planilha não tem início de cobrança, então a planilha nunca a tirava da lista e o cliente
+// cancelado continuava no mês seguinte. Aqui o hub tira sozinho, sem depender da planilha. Nunca tira o que já foi emitido.
+function fFatEncerrados(){
+  const out=[];
+  Object.keys(clientesInfo||{}).forEach(mod=>{ if(mod.charAt(0)==='_') return; Object.keys(clientesInfo[mod]||{}).forEach(item=>{
+    const i=clientesInfo[mod][item]; if(!i||typeof i!=='object') return;
+    let ult=/^\d{4}-\d{2}$/.test(i.encerradoUltimo||'')?i.encerradoUltimo:'';
+    if(!ult){ (i.jornada||[]).forEach(j=>{ const m=/Contrato encerrado — última cobrança em (\d{2})\/(\d{4})/.exec((j&&j.texto)||''); if(m) ult=m[2]+'-'+m[1]; }); }
+    if(!ult) return;
+    // contrato reaberto/renovado depois (meses passam do último mês): não está mais encerrado
+    const ro=((typeof rec!=='undefined'?rec:{})[mod]||{})[item];
+    if(ro&&ro.inicio&&/^\d{4}-\d{2}/.test(ro.inicio)){ const [a,m]=ro.inicio.split('-').map(Number), [ua,um]=ult.split('-').map(Number);
+      if((a*12+m-1)+(Number(ro.meses)||12)-1 > ua*12+um-1) return; }
+    out.push({mod,item,ultimo:ult,cnpj:String(i.cnpj||'').replace(/\D/g,'')});
+  }); });
+  return out;
+}
+function fFatTirarEncerrados(comp){
+  const fora=[]; if(!/^\d{4}-\d{2}$/.test(comp||'')) return fora;
+  const enc=fFatEncerrados().filter(e=>comp>e.ultimo); if(!enc.length) return fora;
+  fatLinhas=fatLinhas.filter(r=>{
+    const h=fatEmissoes[r.id+'|'+comp]; if(h&&(h.paymentId||h.invoiceId)&&h.status!=='cancelada') return true;   // já emitido: fica (cancelar é decisão de quem emitiu)
+    const cn=String(r.cnpj||'').replace(/\D/g,'');
+    const e=enc.find(e=>(r.hubMod===e.mod&&r.hubItem===e.item) || (!r.hubMod&&( (cn.length>=11&&cn===e.cnpj&&fSimNome(r.cliente,e.item)>=0.6) || fSimNome(r.apelido||r.cliente,e.item)>=0.9 )));
+    if(!e) return true;
+    fora.push({nome:r.apelido||r.cliente,ultimo:e.ultimo}); return false;
+  });
+  return fora;
 }
 // Retenção de ISS de cada linha. Ordem: escolha manual do cliente (notaConfig.fatIss[id] = 'sim' | 'nao') > coluna da
 // planilha > automático (cidade Londrina). O que JÁ foi emitido na competência não muda: o boleto precisa bater com a nota.
@@ -7628,8 +7660,21 @@ function fFatBoleto(r){
   const v=Number(r.valor)||0, a=Number(notaConfig.aliquotaMes)||0;
   return (r.issRetido&&a>0&&r.modo!=='boleto') ? Math.round((v-Math.round(v*a)/100)*100)/100 : v;
 }
-function fFatValor(id,v){ const r=fatLinhas.find(x=>x.id===id); if(r){ r.valor=fRecParseValor(v);
-  if(!r.valorDoModulo){ const V=(notaConfig.fatValores=notaConfig.fatValores||{}), k=fFatKey(r); if(r.valor>0) V[k]=r.valor; else delete V[k]; try{ scheduleSave(); }catch(e){} }
+function fFatValor(id,v){ const r=fatLinhas.find(x=>x.id===id); if(r){
+  if(r.status==='emitida'||r.status==='aguardando-nota'){ fFatLista(); return; }   // já emitido: o valor é o da nota
+  const novo=fRecParseValor(v);
+  if(r.valorDoModulo||(r.hubMod==='taroba'&&r.hubItem)){
+    // Tarobá: o valor do mês mora no módulo — grava LÁ, senão a próxima carga trazia o antigo de volta.
+    const mt=/^(\d{4})-(\d{2})$/.exec((document.getElementById('f-fat-comp')||{}).value||'');
+    if(mt&&r.hubItem&&typeof recTarobaSetMes==='function'){ try{ recTarobaSetMes(r.hubItem,+mt[1],+mt[2]-1,novo>0?novo:0); }catch(e){} }
+    r.valor=novo; r.valorDoModulo=true;
+  } else {
+    if(r._valorBase===undefined) r._valorBase=Number(r.valor)||0;
+    const V=(notaConfig.fatValores=notaConfig.fatValores||{}), k=fFatKey(r);
+    if(novo>0&&Math.abs(novo-r._valorBase)>0.004){ V[k]=novo; r.valor=novo; r.valorDoMes=true; }
+    else { delete V[k]; r.valor=novo>0?novo:r._valorBase; r.valorDoMes=false; }   // vazio ou igual ao contrato: volta a valer o do contrato
+  }
+  try{ scheduleSave(); }catch(e){}
   fFatLista(); } }
 function fFatModo(id,v){ const r=fatLinhas.find(x=>x.id===id); if(r){ r.modo=v;
   (notaConfig.fatModos=notaConfig.fatModos||{})[id]=v; try{ scheduleSave(); }catch(e){}
@@ -7878,9 +7923,15 @@ function fFatAplicarEdicoes(){
   const E=(notaConfig&&notaConfig.fatEdicoes)||{};
   fatLinhas.forEach(r=>{ const e=E[r.id]; if(!e) return; if(e.email) r.email=e.email; if(e.cnpj) r.cnpj=e.cnpj; if(e.tel) r.whatsapp=e.tel; r.editado=true; });
   // Modo salvo vence o padrão derivado (o emitido do mês, h.modo, vence depois no fFatAplicarHistorico).
-  // Valor salvo (por competência) só preenche linha manual vazia — planilha e módulo continuam mandando.
+  // Valor digitado para ESTA competência ("Valor deste mês") vence o valor do contrato/planilha. 07/12 (Eder/Karen, caso
+  // Moinho): antes ele só preenchia linha vazia, então a tela aceitava, gravava e na recarga voltava o valor antigo.
+  // O valor original fica em r._valorBase (apagar o campo volta para ele). Linha da Tarobá não entra aqui: o valor dela
+  // mora no módulo Tarobá (fFatValor grava lá).
   const M=(notaConfig&&notaConfig.fatModos)||{}, V=(notaConfig&&notaConfig.fatValores)||{};
-  fatLinhas.forEach(r=>{ if(M[r.id]) r.modo=M[r.id]; const sv=Number(V[fFatKey(r)])||0; if(sv>0&&!r.valorDoModulo&&!(Number(r.valor)>0)) r.valor=sv; });
+  fatLinhas.forEach(r=>{ if(M[r.id]) r.modo=M[r.id];
+    if(r._valorBase===undefined) r._valorBase=Number(r.valor)||0;
+    const sv=Number(V[fFatKey(r)])||0;
+    if(sv>0&&!r.valorDoModulo){ r.valor=sv; r.valorDoMes=Math.abs(sv-r._valorBase)>0.004; } });
 }
 function fFatEditar(id){
   const r=fatLinhas.find(x=>x.id===id); if(!r) return;
@@ -13439,6 +13490,7 @@ window.mgbEncerrarContrato=function(mod,item,ultimoMes){
   const mesTxt=ultimoMes.split('-').reverse().join('/');
   try{
     clientesInfo[mod]=clientesInfo[mod]||{}; const info=clientesInfo[mod][item]=clientesInfo[mod][item]||{};
+    info.encerradoUltimo=String(ultimoMes).slice(0,7);
     (info.jornada=info.jornada||[]).push({em:new Date().toISOString(),texto:'Contrato encerrado — última cobrança em '+mesTxt+' (cadastro e histórico ficam guardados)'});
   }catch(e){}
   try{ const l=(typeof leads!=='undefined'?leads:[]).find(x=>x&&(x.itemCriado===item||x.nome===item)); if(l) mgbLeadLog(l.id,'📕 Contrato encerrado — última cobrança em '+mesTxt); }catch(e){}
@@ -16527,11 +16579,11 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="novo.js?v=20261130aud"></script>
 <script src="acesso.js?v=20261204"></script>
 <script src="inicio.js?v=20261206"></script>
-<script src="faturamento.js?v=20261206b"></script>
-<script src="financeiro.js?v=20261201a"></script>
+<script src="faturamento.js?v=20261207"></script>
+<script src="financeiro.js?v=20261207"></script>
 <script src="funil.js?v=20261204"></script>
 <script src="busca.js?v=20261204"></script>
-<script src="clientes.js?v=20261204"></script>
+<script src="clientes.js?v=20261207"></script>
 <script src="inteligencia.js?v=20261203int"></script>
 <script src="menu.js?v=20261206"></script>
 <script src="telas2.js?v=20261127q2"></script>

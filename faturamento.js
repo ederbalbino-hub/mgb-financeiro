@@ -283,7 +283,7 @@
         var podeMarcar = !em;
         var valor = (i.manual && !em)
           ? '<label class="fat2-oculto" for="fv-' + id + '">Valor da nota de ' + esc(r.cliente) + '</label><input id="fv-' + id + '" class="fat2-valor' + (faltaValor(r, i.manual) ? ' fat2-falta' : '') + '" value="' + (r.valor ? brl(r.valor) : '') + '" placeholder="digitar" data-fat2-valor="' + id + '">'
-          : '<span class="fat2-mono">' + brl(r.valor) + '</span>';
+          : '<span class="fat2-mono">' + brl(r.valor) + '</span>' + (r.valorDoMes ? '<br><span class="fat2-sub" title="Valor digitado só para este mês. O valor do contrato é ' + brl(r._valorBase) + '. Apague o campo na ficha para voltar.">só este mês</span>' : '');
         // 06/12 (Eder, linhas da Tarobá): "só nota" não tem boleto, mas o cliente deposita a nota MENOS o ISS que ele retém —
         // a coluna mostra esse líquido a receber em vez de "—".
         var bol = r.modo === 'nota' ? (Number(r.valor) > 0 ? '<span class="fat2-mono">' + brl(boleto(r)) + '</span><br><span class="fat2-sub">líquido' + (r.issRetido ? ' · − ISS retido' : ' · sem retenção') + '</span>' : '<span class="fat2-sub">—</span>')

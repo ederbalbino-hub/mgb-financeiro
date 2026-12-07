@@ -967,15 +967,19 @@
     var inicio = (doc.getElementById('fin2-c-inicio') || {}).value || '';
     var ate = (doc.getElementById('fin2-c-ate') || {}).value;
     var meses = ate === 'sem' ? SEM_FIM : Math.max(1, Math.min(SEM_FIM - 1, parseInt((doc.getElementById('fin2-c-meses') || {}).value, 10) || 12));
+    var encerrarUltimo = '';
     if (encerrar) {
       var s = mesSel('mod-mes-sel', 'mod-ano-sel'), mi = /^(\d{4})-(\d{2})/.exec(inicio);
       if (!mi) return;
-      if (!global.confirm('Encerrar o contrato de ' + aberto + ' em ' + MESES_N[s.mes] + '? A receita dele sai dos meses seguintes.')) return;
+      if (!global.confirm('Encerrar o contrato de ' + aberto + '?\n\n' + MESES_N[s.mes] + ' será o ÚLTIMO mês cobrado: ele ainda entra no faturamento de ' + MESES_N[s.mes] + ' e sai do mês seguinte em diante.\n\nSe ' + MESES_N[s.mes] + ' não é para cobrar, cancele, escolha o mês anterior lá em cima e encerre de novo.')) return;
+      encerrarUltimo = s.ano + '-' + String(s.mes + 1).padStart(2, '0');
       meses = Math.max(1, s.ano * 12 + s.mes - (+mi[1] * 12 + (+mi[2] - 1)) + 1);
     }
     if (valor > 0 && !inicio) { if (msg) msg.textContent = 'Informe o mês em que o cliente começou a pagar.'; return; }
     R[m.id] = R[m.id] || {};
     R[m.id][aberto] = Object.assign({}, R[m.id][aberto] || {}, { valor: valor, inicio: inicio, meses: meses });
+    // encerrou por aqui: mesmo registro do "Encerrar contrato" da ficha (jornada, lead, planilha e a marca que tira do faturamento)
+    if (encerrarUltimo && typeof global.mgbEncerrarContrato === 'function') { try { global.mgbEncerrarContrato(m.id, aberto, encerrarUltimo); } catch (e) {} }
     tenta('syncFinanceiro');
     tenta('refresh'); // redesenha o módulo e salva (scheduleSave)
     desenharModulo();

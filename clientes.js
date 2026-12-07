@@ -312,10 +312,18 @@
     return !f || f.ref >= ref;   // sem fim (120+ meses) ou ainda vigente
   }
   function blocoEncerrar(c) {
+    // 07/12 (Eder, caso Emagrecentro): o campo vinha no mês ATUAL — quem cancelava em dezembro e só confirmava deixava
+    // dezembro como último mês cobrado e o cliente continuava no faturamento. Agora sugere o último mês JÁ cobrado:
+    // o atual se a cobrança dele já saiu, senão o anterior.
     var h2 = new Date(), mesAtual = h2.getFullYear() + '-' + String(h2.getMonth() + 1).padStart(2, '0');
-    return '<div class="cli2-enc-box"><b>O cliente cancelou?</b> Escolha o último mês que ele paga (o já cobrado ou o combinado). ' +
-      'Ele sai do Faturamento no mês seguinte; o cadastro, o histórico e as notas ficam guardados.' +
-      '<div class="cli2-enc-linha"><label>Última cobrança<input type="month" id="cli2-enc-mes" value="' + mesAtual + '" min="' + esc((c.inicio || '').slice(0, 7)) + '"></label>' +
+    var ant = new Date(h2.getFullYear(), h2.getMonth() - 1, 1), mesAnt = ant.getFullYear() + '-' + String(ant.getMonth() + 1).padStart(2, '0');
+    var jaCobrado = (c.historico || []).some(function (x) { return x && x.ano === h2.getFullYear() && x.mes === h2.getMonth() && (x.status === 'pago' || x.status === 'vencido' || x.status === 'pendente'); });
+    var sugerido = jaCobrado ? mesAtual : mesAnt, ini = (c.inicio || '').slice(0, 7);
+    if (ini && sugerido < ini) sugerido = ini;
+    var nomeM = function (ym) { return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+ym.slice(5, 7) - 1]; };
+    return '<div class="cli2-enc-box"><b>O cliente cancelou?</b> Escolha o <b>último mês que ele paga</b>. Esse mês ainda é cobrado; do mês seguinte em diante ele sai do Faturamento. ' +
+      'Sugeri <b>' + nomeM(sugerido) + '</b> porque ' + (jaCobrado ? 'a cobrança de ' + nomeM(mesAtual) + ' já saiu' : 'a de ' + nomeM(mesAtual) + ' ainda não foi emitida') + '. O cadastro, o histórico e as notas ficam guardados.' +
+      '<div class="cli2-enc-linha"><label>Última cobrança<input type="month" id="cli2-enc-mes" value="' + sugerido + '" min="' + esc(ini) + '"></label>' +
       '<button type="button" class="cli2-btn cli2-peq" data-cli2="encerrar-ok:' + esc(c.mod) + '|' + esc(c.item) + '">Confirmar encerramento</button>' +
       '<button type="button" class="cli2-btn2 cli2-peq" data-cli2="encerrar-nao">Voltar</button></div></div>';
   }
