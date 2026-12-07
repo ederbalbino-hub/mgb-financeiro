@@ -333,16 +333,32 @@ function hubToken(){
   try{ const s = JSON.parse(localStorage.getItem('mgb_sessao')||'null'); if(s && s.token) return s.token; }catch(e){}
   return '';
 }
+/* Token FRESCO: o do localStorage vence em 1 hora. Com o hub aberto há tempo (ou o notebook voltando do descanso) o
+   montador lia o token vencido e a pesquisa morria em "Sessão do hub vencida". Dentro do hub, pede ao próprio hub
+   (que renova sozinho); `forcar` renova na marra depois de um 401. */
+async function hubTokenFresco(forcar){
+  try{
+    const sb = window.parent && window.parent !== window && window.parent.MGBSupabase;
+    if(sb){
+      const r = forcar ? await sb.auth.refreshSession() : await sb.auth.getSession();
+      const s = r && r.data && r.data.session;
+      if(s && s.access_token) return s.access_token;
+    }
+  }catch(e){}
+  return hubToken();
+}
 async function chamaPesquisa(etapa){
   const g = frentesSel(), sp = periodo(), c = S.cli;
   const dados = {etapa, nome:c.nome, segmento:c.segmento, site:c.site,
     pracas: ativas().length===2 ? 'Londrina e Cascavel (interior do Paraná)' : PR[ativas()[0]]+' (Paraná)',
     periodo: sp.txt + (sp.meses>1?' de '+sp.ano+' ('+sp.meses+' meses: cobrir o período inteiro, sem focar em um mês só)':''), frentes: frasesFrentes(g)};
-  const tok = hubToken();
+  let tok = await hubTokenFresco(false);
   if(tok){
     let r;
+    const pede = t => fetch(API_PESQUISA, {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+t}, body:JSON.stringify({pesquisaTaroba:dados})});
     try{
-      r = await fetch(API_PESQUISA, {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok}, body:JSON.stringify({pesquisaTaroba:dados})});
+      r = await pede(tok);
+      if(r.status===401){ const novo = await hubTokenFresco(true); if(novo && novo!==tok){ tok = novo; r = await pede(tok); } }   /* token vencido: renova e tenta uma vez */
     }catch(e){
       /* fetch que cai aqui = rede/CORS (inclui a Vercel matando a função por tempo) */
       throw new Error('A conexão com o servidor do hub caiu no meio da pesquisa. Tente de novo em instantes; se repetir, me avise.');
@@ -392,14 +408,24 @@ async function pesquisarAuto(){
   try{
     st.textContent = '① Lendo o site e entendendo a empresa… (pode levar uns minutos)';
     const t = await chamaPesquisa('texto');
-    st.textContent = '② Pesquisando dados do setor com fontes… (pode levar uns minutos)';
-    const m = await chamaPesquisa('mercado');
-    aplicarObj(Object.assign({}, t, {mercado: m.mercado || m}));
+    /* Aplica a 1ª etapa JÁ: antes, se a 2ª (dados do setor, a mais demorada) falhasse, o texto do site era jogado
+       fora junto e a tela ficava como se nada tivesse sido puxado. */
+    aplicarObj(Object.assign({}, t, {mercado:{}}));   /* mercado vazio: zera os dados de setor do cliente anterior até os novos chegarem */
+    const st2 = $('#pesqStatus') || st, bt2 = $('#bPesq') || bt;   /* aplicarObj redesenha a tela */
+    if(bt2) bt2.disabled = true;
+    st2.textContent = '② Textos preenchidos. Pesquisando dados do setor com fontes… (pode levar uns minutos)';
+    let m = null, erroM = '';
+    try{ m = await chamaPesquisa('mercado'); }
+    catch(e1){ try{ m = await chamaPesquisa('mercado'); }catch(e2){ erroM = e2.message || String(e2); } }   /* uma segunda tentativa sozinha */
+    if(m) aplicarObj({mercado: m.mercado || m});
     leadCRM('planejamento');
-    st.textContent = '✔ Pronto! Textos e dados preenchidos — confira e ajuste o que quiser.';
-    bt.disabled = false;
+    const st3 = $('#pesqStatus') || st2, bt3 = $('#bPesq') || bt2;
+    st3.textContent = m ? '✔ Pronto! Textos e dados preenchidos — confira e ajuste o que quiser.'
+      : '✔ Textos preenchidos. ⚠ Os dados do setor não vieram ('+erroM+'). Clique em 🔎 de novo para tentar outra vez.';
+    if(bt3) bt3.disabled = false;
   }catch(e){
-    st.textContent = '⚠ ' + e.message; bt.disabled = false;
+    const stE = $('#pesqStatus') || st, btE = $('#bPesq') || bt;
+    stE.textContent = '⚠ ' + e.message; if(btE) btE.disabled = false;
   }
 }
 
