@@ -996,18 +996,22 @@ function buildDoc(forPrint){
     if(l.fora) val = brl(l.neg!=null?l.neg:l.tab)+'<span style="font-size:.85rem">/mês</span>';
     else if(mt && d>0.0005 && !pac) val = '<span class="old">'+brl(totTab)+'</span>'+val+'<span class="pct">−'+pctTxt(d)+'</span>';
     const nm = l.g==='radio' ? l.nome : l.nome;
-    return '<div class="invest-row"><div class="name"><strong>'+esc(nm)+'</strong><span>'+esc(l.sub)+(l.fora?' · valor mensal, fora da soma':'')+'</span></div><div class="val">'+val+'</div></div>';
+    return '<div class="invest-row"><div class="name"><strong>'+esc(nm)+'</strong><span>'+esc(l.sub)+(l.fora?' · valor mensal':'')+'</span></div><div class="val">'+val+'</div></div>';
   };
   const tabelaInv = p => {
     const t = T[p];
     let h = '<div class="invest-table'+(t.L.length>6?' dense':'')+'"><h4>'+PR[p]+' <span>valores líquidos'+(sp.txt?' · '+esc(sp.txt):'')+'</span></h4>';
     h += t.L.length ? t.L.map(l=>rowHTML(l,t.pac)).join('') : '<div class="invest-row"><div class="name"><strong>Nenhum item selecionado</strong></div></div>';
-    if(mt && t.tab>0 && Math.abs(t.tab-t.neg)>0.5){
+    /* REGRA (Eder, 07/12/2026): a proposta NÃO soma os valores no final. Cada item mostra o seu preço e pronto;
+       o valor final somado vai só para o lead no CRM (leadCRM). Única exceção: pacote fechado, em que o
+       preço negociado É o valor do pacote (os itens aparecem a preço de tabela) — sem essa linha a proposta ficaria sem preço. */
+    if(t.pac && mt && t.tab>0 && Math.abs(t.tab-t.neg)>0.5){
       h += '<div class="invest-row sub"><div class="name"><strong>Valor de tabela</strong></div><div class="val old2">'+brl(t.tab)+'</div></div>';
       h += '<div class="invest-row sub"><div class="name"><strong>Condição negociada</strong><span>desconto sobre a tabela</span></div><div class="val">−'+pctTxt(t.desc)+' <span style="font-size:.9rem">(−'+brl(t.tab-t.neg)+')</span></div></div>';
     }
     const fora = t.L.filter(l=>l.fora);
-    h += '<div class="invest-row total"><div class="name"><strong>Total '+PR[p]+'</strong><span>'+(t.pac?'valor fechado do pacote':'soma dos itens')+(fora.length?' · + '+fora.map(l=>l.nome+' '+brl(l.neg!=null?l.neg:l.tab)+'/mês').join(' · '):'')+'</span></div><div class="val">'+brl(t.neg)+'</div></div></div>';
+    if(t.pac) h += '<div class="invest-row total"><div class="name"><strong>Valor do pacote '+PR[p]+'</strong><span>valor fechado do pacote'+(fora.length?' · + '+fora.map(l=>l.nome+' '+brl(l.neg!=null?l.neg:l.tab)+'/mês').join(' · '):'')+'</span></div><div class="val">'+brl(t.neg)+'</div></div>';
+    h += '</div>';
     return h;
   };
   slides.push('<div class="section-light">'+hdr('Investimento'+(sp.txt?' · '+esc(sp.txt):''),'Resumo modular.',false)
@@ -1015,8 +1019,8 @@ function buildDoc(forPrint){
     + '<p style="text-align:center;font-size:14px;color:var(--gray);margin-top:26px;letter-spacing:.04em"><b>'+esc(S.nota)+'</b></p></div>');
 
   /* Página "Investimento · Consolidado" removida a pedido do Eder (30/11/2026):
-     o total geral somado estava assustando o cliente. Os totais seguem por praça
-     no "Resumo modular". */
+     o total geral somado estava assustando o cliente. Em 07/12/2026 saiu também o total por
+     praça: a proposta não soma nada (ver regra em tabelaInv). */
 
   /* contato */
   const dig = S.contato.fone.replace(/\D/g,''); const wa = dig ? (dig.length<=11?'55'+dig:dig) : '';
