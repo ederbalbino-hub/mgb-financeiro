@@ -7678,8 +7678,8 @@ async function fFatReceitaEndereco(cnpj){
   const cn=String(cnpj||'').replace(/\D/g,''); if(cn.length!==14) return null;
   const cap=v=>String(v||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
   const fontes=[
-    ()=>fetch('https://brasilapi.com.br/api/cnpj/v1/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>({logradouro:[d.descricao_tipo_de_logradouro,d.logradouro].filter(Boolean).join(' '),numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:cap(d.municipio),uf:d.uf,cep:d.cep})),
-    ()=>fetch('https://publica.cnpj.ws/cnpj/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>{ const e=d.estabelecimento||{}; return {logradouro:[e.tipo_logradouro,e.logradouro].filter(Boolean).join(' '),numero:e.numero,complemento:e.complemento,bairro:e.bairro,cidade:cap((e.cidade||{}).nome),uf:(e.estado||{}).sigla,cep:e.cep}; })
+    ()=>fetch('https://brasilapi.com.br/api/cnpj/v1/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>({logradouro:[d.descricao_tipo_de_logradouro,d.logradouro].filter(Boolean).join(' '),numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:cap(d.municipio),uf:d.uf,cep:d.cep,razao:d.razao_social})),
+    ()=>fetch('https://publica.cnpj.ws/cnpj/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>{ const e=d.estabelecimento||{}; return {logradouro:[e.tipo_logradouro,e.logradouro].filter(Boolean).join(' '),numero:e.numero,complemento:e.complemento,bairro:e.bairro,cidade:cap((e.cidade||{}).nome),uf:(e.estado||{}).sigla,cep:e.cep,razao:d.razao_social}; })
   ];
   for(const fn of fontes){ try{ const d=await fn(); if(d&&String(d.cep||'').replace(/\D/g,'').length===8&&d.logradouro){
       Object.keys(d).forEach(k=>{ d[k]=String(d[k]==null?'':d[k]).trim(); }); d.cep=d.cep.replace(/\D/g,'').replace(/^(\d{5})(\d{3})$/,'$1-$2'); d.uf=d.uf.toUpperCase();
@@ -7694,6 +7694,28 @@ function fFatGuardarEndereco(r,end,fonte){
   FAT_END_CAMPOS.forEach(k=>{ if(ed.end[k]) r[k]=ed.end[k]; });
   if(r.hubMod&&r.hubItem&&r.hubMod!=='_avulsa'){ const ci=(clientesInfo[r.hubMod]=clientesInfo[r.hubMod]||{}); const inf=(ci[r.hubItem]=ci[r.hubItem]||{}); FAT_END_CAMPOS.forEach(k=>{ if(ed.end[k]&&!String(inf[k]||'').trim()) inf[k]=ed.end[k]; }); }
   try{ scheduleSave(); }catch(e){}
+}
+// NOTA CONFORME O CARTÃO CNPJ (07/12/2026 — a Tarobá devolveu a nota pedindo isso). Antes de emitir nota para um CNPJ,
+// o hub consulta a Receita e usa a RAZÃO SOCIAL e o ENDEREÇO oficiais como tomador, no lugar do apelido do hub
+// ("Rádio Tarobá Londrina") e do endereço da planilha. Só não troca o endereço que alguém corrigiu à mão em
+// "Corrigir dados" (endFonte 'manual'). Guarda em notaConfig.fatReceita[cnpj] por 30 dias para não consultar a cada linha.
+// Receita fora do ar: segue com o que o hub tem (não trava a emissão).
+function fFatReceitaValida(c,hojeISO){ if(!c||!c.razao||!c.em) return false; const d=(new Date(hojeISO+'T12:00:00')-new Date(c.em+'T12:00:00'))/864e5; return d>=0&&d<=30; }
+async function fFatDadosOficiais(r){
+  const cn=String(r.cnpj||'').replace(/\D/g,''); if(cn.length!==14) return null;
+  const C=(notaConfig.fatReceita=notaConfig.fatReceita||{});
+  if(!fFatReceitaValida(C[cn],diaLocal())){
+    const d=await fFatReceitaEndereco(cn); if(!d||!d.razao) return C[cn]&&C[cn].razao?C[cn]:null;
+    C[cn]={razao:d.razao,em:diaLocal()}; FAT_END_CAMPOS.forEach(k=>{ C[cn][k]=d[k]||''; });
+    try{ scheduleSave(); }catch(e){}
+  }
+  return C[cn];
+}
+// Aplica os dados oficiais na linha (puro, testável): devolve o nome que vai na nota.
+function fFatAplicarOficiais(r,of,manual){
+  if(!of) return '';
+  if(!manual&&String(of.cep||'').replace(/\D/g,'').length===8&&of.logradouro) FAT_END_CAMPOS.forEach(k=>{ r[k]=of[k]||''; });
+  return of.razao||'';
 }
 // Antes de emitir NOTA: se o endereço está incompleto e há CNPJ, busca na Receita e preenche só o que falta.
 async function fFatCompletarEndereco(r){
@@ -8228,6 +8250,11 @@ async function fFatEmitirUma(row){
   const ambiente=document.getElementById('f-fat-amb').value||'producao';
   const comp=document.getElementById('f-fat-comp').value||'';
   row.status='emitindo'; row.erro=null; fFatLista();
+  // Nota conforme o cartão CNPJ: razão social e endereço da Receita (ver fFatDadosOficiais).
+  let nomeOficial='';
+  if(row.modo!=='boleto'){
+    try{ const of=await fFatDadosOficiais(row); nomeOficial=fFatAplicarOficiais(row,of,((notaConfig.fatEdicoes||{})[row.id]||{}).endFonte==='manual'); }catch(e){}
+  }
   // 07/12 (caso Vaapty JK): nota precisa de endereço completo. Faltou? Busca na Receita pelo CNPJ antes de mandar ao Asaas;
   // se ainda faltar, para aqui com a mensagem certa (nada é criado no Asaas — antes saía boleto sem nota).
   if(row.modo!=='boleto'&&fFatEndFalta(row).length){
@@ -8236,7 +8263,7 @@ async function fFatEmitirUma(row){
     if(falta.length){ row.status='erro'; row.erro='Endereço do cliente incompleto: falta '+falta.join(', ')+'. Abra "Corrigir dados", preencha o endereço (ou clique em "Buscar endereço pelo CNPJ") e emita de novo.'; fFatLista(); return 'erro'; }
   }
   const payload={
-    tomador:{ nome:row.cliente, cnpj:row.cnpj, email:row.email, endereco:{ cep:row.cep, logradouro:row.logradouro, numero:row.numero, complemento:row.complemento, bairro:row.bairro } },
+    tomador:{ nome:nomeOficial||row.cliente, nomeOficial:nomeOficial||undefined, cnpj:row.cnpj, email:row.email, endereco:{ cep:row.cep, logradouro:row.logradouro, numero:row.numero, complemento:row.complemento, bairro:row.bairro } },
     servico:{ codigo:String(row.ctribnac||''), descricao:(row.modulo==='Tarobá'?row.descricao:(row.descricao||'Prestação de serviços de mídia')+' — competência '+comp) },
     valores:{ total:row.valor, cobranca:fFatBoleto(row), aliquotaIss:notaConfig.aliquotaMes||undefined, retemIss:!!row.issRetido },
     vencimento:fFatVenc(row).iso,

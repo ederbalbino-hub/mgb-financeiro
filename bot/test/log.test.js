@@ -185,6 +185,30 @@ test("asaas: emitir registra cliente e valor (sem chave nem token no registro)",
   assert.equal(JSON.stringify(logs[0]).includes("chave-asaas"), false);
 });
 
+test("asaas: nota conforme o cartão CNPJ — cadastro antigo com apelido recebe a razão social (07/12)", async () => {
+  const puts = [];
+  await comFetchGlobal((url, opts) => {
+    if (url.includes("/fiscalInfo")) return { json: {} };
+    if (url.includes("/customers?cpfCnpj")) return { json: { data: [{ id: "cus_9", name: "Rádio Tarobá Londrina" }] } };
+    if (url.endsWith("/customers/cus_9")) { puts.push(JSON.parse(opts.body)); return { json: { id: "cus_9" } }; }
+    if (url.includes("/payments?externalReference")) return { json: { data: [] } };
+    if (url.endsWith("/payments")) return { json: { id: "pay_1", bankSlipUrl: "https://b" } };
+    if (url.includes("/invoices?")) return { json: { data: [] } };
+    if (url.endsWith("/invoices")) return { json: { id: "inv_1", status: "SCHEDULED" } };
+    return { status: 404, json: {} };
+  }, async () => {
+    const r = resFalsa();
+    await asaas(req({ method: "POST", token: tk("karen", "financeiro"), query: { action: "emitir" }, body: {
+      tomador: { nome: "RAZAO OFICIAL LTDA", nomeOficial: "RAZAO OFICIAL LTDA", cnpj: "00000000000191", endereco: { cep: "86010-000", logradouro: "Rua A", numero: "1", bairro: "Centro" } },
+      servico: { descricao: "Mídia" }, valores: { total: 1200 }, referencia: "p1-2026-12",
+    } }), r, { env: ENV, fetchFn: async () => ({ ok: true, status: 200, text: async () => "1" }) });
+    assert.equal(r.statusCode, 202);
+  });
+  assert.equal(puts.length, 1);
+  assert.equal(puts[0].name, "RAZAO OFICIAL LTDA");
+  assert.equal(puts[0].postalCode, "86010000");
+});
+
 test("asaas: consulta de status NÃO registra", async () => {
   const logs = [];
   const fLog = async (url, opts) => { logs.push(opts.body); return { ok: true, status: 200, text: async () => "1" }; };

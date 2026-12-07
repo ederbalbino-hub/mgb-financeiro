@@ -142,13 +142,16 @@ async function acharOuCriarCliente(ambiente, tomador) {
     const j = await asaas(ambiente, "GET", `/customers?cpfCnpj=${doc}`);
     if (j.data && j.data.length) {
       // cliente já existe (possivelmente criado antes sem endereço) — completa o cadastro
+      // 07/12/2026 (Tarobá devolveu a nota: "precisa vir conforme o cartão CNPJ"): o nome do cadastro antigo
+      // era o apelido do hub. Quando o hub manda a razão social da Receita, o cadastro do Asaas é corrigido.
       const atual = { ...end, ...mail };
+      if (tomador.nomeOficial && tomador.nomeOficial !== j.data[0].name) atual.name = tomador.nomeOficial;
       if (Object.keys(atual).length) await asaas(ambiente, "PUT", `/customers/${j.data[0].id}`, atual);
       return j.data[0].id;
     }
   }
   const novo = await asaas(ambiente, "POST", "/customers", {
-    name: tomador.nome,
+    name: tomador.nomeOficial || tomador.nome,
     cpfCnpj: doc || undefined,
     ...mail,
     phone: tomador.telefone || undefined,
