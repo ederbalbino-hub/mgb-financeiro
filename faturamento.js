@@ -439,6 +439,7 @@
         '<button type="button" class="fat2-btn2" data-fat2="recibo:' + id + '">Gerar recibo</button>' +
         '<button type="button" class="fat2-btn2" data-fat2="editar:' + id + '">Editar dados da nota e retenção de ISS</button>' +
         (r.paymentId || r.invoiceId ? '<button type="button" class="fat2-btn2 fat2-perigo" data-fat2="cancelar:' + id + '">Cancelar esta cobrança</button>' : '') +
+        '<button type="button" class="fat2-btn2 fat2-perigo" data-fat2="encerrar:' + id + '">Contrato encerrado — tirar do faturamento</button>' +
       '</section>' +
       '<p class="fat2-sub">Último mês faturado na planilha: ' + esc(r.ultimoMesFaturado ? String(r.ultimoMesFaturado).slice(0, 7) : '—') + '</p>';
   }
@@ -481,9 +482,10 @@
   // Erro do Asaas em português simples (a mensagem original fica em "Mensagem do Asaas")
   function erroClaro(m) {
     m = String(m || '');
+    if (/^Endereço do cliente incompleto: falta/.test(m)) return m;   // mensagem do próprio hub, já diz o que falta
+    if (/cep|endere|logradouro|bairro|munic/i.test(m)) return 'O endereço do cliente está incompleto. Abra "Corrigir dados", clique em "Buscar endereço pelo CNPJ" (ou preencha à mão), salve e emita de novo.';
     if (/cpf|cnpj/i.test(m)) return 'O CNPJ ou CPF do cliente está errado. Corrija em "Corrigir dados" e emita de novo.';
     if (/e-?mail/i.test(m)) return 'O e-mail do cliente está errado. Corrija em "Corrigir dados" e emita de novo.';
-    if (/cep|endere|logradouro|bairro|munic/i.test(m)) return 'O endereço do cliente está incompleto. Corrija em "Corrigir dados" e emita de novo.';
     if (/servi[cç]o|c[oó]digo/i.test(m)) return 'O código de serviço da nota está faltando. Fale com o Eder antes de emitir de novo.';
     if (/failed to fetch|network|conex/i.test(m)) return 'Sem conexão com o Asaas. Confira a internet e emita de novo.';
     return 'O Asaas recusou a cobrança. Confira os dados do cliente e emita de novo.';
@@ -539,6 +541,7 @@
       else if (partes[0] === 'recibo') global.fFatRecibo(id);
       else if (partes[0] === 'editar') global.fFatEditar(id);
       else if (partes[0] === 'cancelar') global.fFatCancelar(id);
+      else if (partes[0] === 'encerrar') global.fFatEncerrarLinha(id);
       else if (partes[0] === 'reemitir') reemitir(id);
       else if (partes[0] === 'promessa-salvar') salvarPromessa(id, partes[2]);
       else if (partes[0] === 'promessa-apagar') salvarPromessa(id, partes[2], true);

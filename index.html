@@ -7597,15 +7597,102 @@ function fFatEncerrados(){
 }
 function fFatTirarEncerrados(comp){
   const fora=[]; if(!/^\d{4}-\d{2}$/.test(comp||'')) return fora;
-  const enc=fFatEncerrados().filter(e=>comp>e.ultimo); if(!enc.length) return fora;
+  const enc=fFatEncerrados().filter(e=>comp>e.ultimo), porId=(notaConfig.fatEncerrados||{});
+  // "Emagrecentro Zona Norte" (hub) × "Emagrecentro Zona Norte (Saul)" (planilha): tira o que vem entre parênteses antes de comparar
+  const nm=v=>fNormNome(String(v||'').replace(/\s*\([^)]*\)\s*/g,' '));
   fatLinhas=fatLinhas.filter(r=>{
     const h=fatEmissoes[r.id+'|'+comp]; if(h&&(h.paymentId||h.invoiceId)&&h.status!=='cancelada') return true;   // já emitido: fica (cancelar é decisão de quem emitiu)
-    const cn=String(r.cnpj||'').replace(/\D/g,'');
-    const e=enc.find(e=>(r.hubMod===e.mod&&r.hubItem===e.item) || (!r.hubMod&&( (cn.length>=11&&cn===e.cnpj&&fSimNome(r.cliente,e.item)>=0.6) || fSimNome(r.apelido||r.cliente,e.item)>=0.9 )));
+    const pi=porId[r.id]; if(pi&&/^\d{4}-\d{2}$/.test(pi.ultimo||'')&&comp>pi.ultimo){ fora.push({id:r.id,nome:r.apelido||r.cliente,ultimo:pi.ultimo}); return false; }
+    const cn=String(r.cnpj||'').replace(/\D/g,''), nr=nm(r.apelido||r.cliente), nr2=nm(r.cliente);
+    const e=enc.find(e=>(r.hubMod===e.mod&&r.hubItem===e.item) || (!r.hubMod&&( (cn.length>=11&&cn===e.cnpj&&fSimNome(r.cliente,e.item)>=0.6) || fSimNome(r.apelido||r.cliente,e.item)>=0.9 || (nm(e.item).length>=6&&(nm(e.item)===nr||nm(e.item)===nr2)) )));
     if(!e) return true;
-    fora.push({nome:r.apelido||r.cliente,ultimo:e.ultimo}); return false;
+    fora.push({id:r.id,nome:r.apelido||r.cliente,ultimo:e.ultimo}); return false;
   });
   return fora;
+}
+// ── "Contrato encerrado — tirar do faturamento", direto na ficha do Faturamento (07/12, Eder: Emagrecentro Zona Norte
+// continuava na lista depois de finalizado). Marca a LINHA pelo id (notaConfig.fatEncerrados), então funciona mesmo quando
+// o nome da planilha não bate com o do módulo; e encerra também o contrato do módulo, se achar qual é.
+function fFatEncerrarLinha(id){
+  const r=fatLinhas.find(x=>x.id===id); if(!r) return;
+  const comp=(document.getElementById('f-fat-comp')||{}).value||mesLocal();
+  const h=fatEmissoes[r.id+'|'+comp], emitido=!!(h&&(h.paymentId||h.invoiceId)&&h.status!=='cancelada');
+  const [a,m]=comp.split('-').map(Number), ant=new Date(a,m-2,1), compAnt=ant.getFullYear()+'-'+String(ant.getMonth()+1).padStart(2,'0');
+  const sug=emitido?comp:compAnt, NM=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'], nome=ym=>NM[+ym.slice(5,7)-1]+'/'+ym.slice(0,4);
+  let mdl=document.getElementById('f-fat-enc-modal'); if(mdl) mdl.remove();
+  mdl=document.createElement('div'); mdl.id='f-fat-enc-modal';
+  mdl.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:12px';
+  const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  mdl.innerHTML='<div role="dialog" aria-modal="true" style="background:var(--bg,#fff);color:var(--text,#222);border-radius:14px;padding:18px;width:min(460px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.4)">'+
+    '<div style="font:800 16px Syne,sans-serif;margin-bottom:4px">📕 Contrato encerrado — '+esc(r.apelido||r.cliente)+'</div>'+
+    '<div style="font-size:12.5px;color:var(--muted);line-height:1.5;margin-bottom:10px">Escolha o <b>último mês que ele paga</b>. Do mês seguinte em diante ele não aparece mais no Faturamento. O cadastro, o histórico e as notas ficam guardados.'+
+      (emitido?' <b style="color:var(--red)">A cobrança de '+nome(comp)+' já foi emitida</b>: se ela não era para existir, cancele pelo botão "Cancelar esta cobrança" antes.':' A cobrança de '+nome(comp)+' ainda não foi emitida, por isso sugeri '+nome(compAnt)+'.')+'</div>'+
+    '<label class="ferr-lbl" for="f-fat-enc-mes">Última cobrança</label><input id="f-fat-enc-mes" type="month" class="ferr-in" style="width:100%;color-scheme:light" value="'+sug+'">'+
+    '<div id="f-fat-enc-erro" role="alert" style="color:var(--red);font-size:12px;margin-top:6px;min-height:14px"></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="document.getElementById(\'f-fat-enc-modal\').remove()">Voltar</button><button type="button" class="ferr-btn" style="background:#B42318" onclick="fFatEncerrarLinhaOk(\''+id+'\')">Encerrar e tirar do faturamento</button></div></div>';
+  document.body.appendChild(mdl);
+}
+function fFatEncerrarLinhaOk(id){
+  const r=fatLinhas.find(x=>x.id===id), ult=String((document.getElementById('f-fat-enc-mes')||{}).value||'').slice(0,7), erro=document.getElementById('f-fat-enc-erro');
+  if(!r) return; if(!/^\d{4}-\d{2}$/.test(ult)){ if(erro) erro.textContent='Escolha o mês da última cobrança.'; return; }
+  const comp=(document.getElementById('f-fat-comp')||{}).value||mesLocal();
+  (notaConfig.fatEncerrados=notaConfig.fatEncerrados||{})[id]={ultimo:ult,nome:r.apelido||r.cliente,em:new Date().toISOString()};
+  // encerra também o contrato no módulo (receita dos meses seguintes), se der para saber qual é
+  let alvos=[]; try{ const mt=/^(\d{4})-(\d{2})$/.exec(comp); alvos=(r.hubMod&&r.hubItem)?[{mod:r.hubMod,item:r.hubItem}]:(fFatAlvos(r,coletaClientesMes(+mt[1],+mt[2]-1))||[]); }catch(e){}
+  let noModulo=0; alvos.forEach(al=>{ try{ if(al.mod!=='taroba'&&al.mod!=='radioops'){ const x=mgbEncerrarContrato(al.mod,al.item,ult); if(x&&x.ok) noModulo++; } }catch(e){} });
+  try{ scheduleSave(); }catch(e){}
+  const m=document.getElementById('f-fat-enc-modal'); if(m) m.remove();
+  const fora=fFatTirarEncerrados(comp), saiu=fora.some(x=>x.id===id);
+  const st=document.getElementById('f-fat-status');
+  if(st) st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+(r.apelido||r.cliente)+': contrato encerrado, última cobrança '+ult.slice(5,7)+'/'+ult.slice(0,4)+'. '+
+    (saiu?'Saiu da lista deste mês.':(comp>ult?'A cobrança deste mês já foi emitida, por isso a linha continua aqui: cancele a cobrança se ela não era para existir.':'Continua neste mês (é o último cobrado) e sai do próximo.'))+
+    (noModulo?'':' <span style="color:var(--muted)">Não achei o contrato dele no módulo: confira a receita dos próximos meses em Financeiro.</span>')+
+    ' <a href="#" onclick="event.preventDefault();fFatReativarLinha(\''+id+'\')">desfazer</a></div>';
+  try{ if(window.MGBFaturamento&&MGBFaturamento.fecharPainel) MGBFaturamento.fecharPainel(); }catch(e){}
+  fFatLista();
+}
+function fFatReativarLinha(id){
+  if(notaConfig.fatEncerrados) delete notaConfig.fatEncerrados[id];
+  try{ scheduleSave(); }catch(e){}
+  const st=document.getElementById('f-fat-status'); if(st) st.innerHTML='<div class="ferr-info">Desfeito no Faturamento. Clique em "Carregar" para a linha voltar. Se o contrato também foi encerrado no módulo, reabra-o em Financeiro (meses do contrato).</div>';
+}
+// ── Endereço do cliente para a nota (07/12, caso Vaapty JK: "endereço incompleto" e sem onde corrigir) ─────────────
+// O Asaas recusa nota sem CEP, rua, número e bairro. O que falta pode vir: do ✏️ Corrigir dados (notaConfig.fatEdicoes[id].end)
+// ou da Receita, pelo CNPJ (fFatCompletarEndereco, chamado antes de emitir).
+const FAT_END_CAMPOS=['cep','logradouro','numero','complemento','bairro','cidade','uf'];
+function fFatEndFalta(r){
+  const f=[]; if(String(r.cep||'').replace(/\D/g,'').length!==8) f.push('CEP');
+  if(!String(r.logradouro||'').trim()) f.push('rua'); if(!String(r.numero||'').trim()) f.push('número'); if(!String(r.bairro||'').trim()) f.push('bairro');
+  return f;
+}
+async function fFatReceitaEndereco(cnpj){
+  const cn=String(cnpj||'').replace(/\D/g,''); if(cn.length!==14) return null;
+  const cap=v=>String(v||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
+  const fontes=[
+    ()=>fetch('https://brasilapi.com.br/api/cnpj/v1/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>({logradouro:[d.descricao_tipo_de_logradouro,d.logradouro].filter(Boolean).join(' '),numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:cap(d.municipio),uf:d.uf,cep:d.cep})),
+    ()=>fetch('https://publica.cnpj.ws/cnpj/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>{ const e=d.estabelecimento||{}; return {logradouro:[e.tipo_logradouro,e.logradouro].filter(Boolean).join(' '),numero:e.numero,complemento:e.complemento,bairro:e.bairro,cidade:cap((e.cidade||{}).nome),uf:(e.estado||{}).sigla,cep:e.cep}; })
+  ];
+  for(const fn of fontes){ try{ const d=await fn(); if(d&&String(d.cep||'').replace(/\D/g,'').length===8&&d.logradouro){
+      Object.keys(d).forEach(k=>{ d[k]=String(d[k]==null?'':d[k]).trim(); }); d.cep=d.cep.replace(/\D/g,'').replace(/^(\d{5})(\d{3})$/,'$1-$2'); d.uf=d.uf.toUpperCase();
+      if(!d.numero||/^s\/?n$/i.test(d.numero)) d.numero='S/N';
+      return d; } }catch(e){} }
+  return null;
+}
+// Guarda o endereço na correção do cliente (vale para as próximas emissões) e, se for cliente do hub, no cadastro dele.
+function fFatGuardarEndereco(r,end,fonte){
+  const E=(notaConfig.fatEdicoes=notaConfig.fatEdicoes||{}); const ed=E[r.id]=E[r.id]||{};
+  ed.end=Object.assign({},ed.end||{}); FAT_END_CAMPOS.forEach(k=>{ if(String(end[k]||'').trim()) ed.end[k]=String(end[k]).trim(); }); ed.endFonte=fonte||'manual'; ed.em=new Date().toISOString();
+  FAT_END_CAMPOS.forEach(k=>{ if(ed.end[k]) r[k]=ed.end[k]; });
+  if(r.hubMod&&r.hubItem&&r.hubMod!=='_avulsa'){ const ci=(clientesInfo[r.hubMod]=clientesInfo[r.hubMod]||{}); const inf=(ci[r.hubItem]=ci[r.hubItem]||{}); FAT_END_CAMPOS.forEach(k=>{ if(ed.end[k]&&!String(inf[k]||'').trim()) inf[k]=ed.end[k]; }); }
+  try{ scheduleSave(); }catch(e){}
+}
+// Antes de emitir NOTA: se o endereço está incompleto e há CNPJ, busca na Receita e preenche só o que falta.
+async function fFatCompletarEndereco(r){
+  if(!fFatEndFalta(r).length) return true;
+  const d=await fFatReceitaEndereco(r.cnpj); if(!d) return false;
+  const novo={}; FAT_END_CAMPOS.forEach(k=>{ if(!String(r[k]||'').trim()||(k==='cep'&&String(r.cep||'').replace(/\D/g,'').length!==8)) novo[k]=d[k]; });
+  fFatGuardarEndereco(r,novo,'receita');
+  return !fFatEndFalta(r).length;
 }
 // Retenção de ISS de cada linha. Ordem: escolha manual do cliente (notaConfig.fatIss[id] = 'sim' | 'nao') > coluna da
 // planilha > automático (cidade Londrina). O que JÁ foi emitido na competência não muda: o boleto precisa bater com a nota.
@@ -7921,7 +8008,9 @@ function fFatLojasCadastrar(){
 // A correção fica em notaConfig.fatEdicoes[id] e vale por cima da planilha em todo carregamento; se o cliente é do hub, também atualiza o cadastro dele.
 function fFatAplicarEdicoes(){
   const E=(notaConfig&&notaConfig.fatEdicoes)||{};
-  fatLinhas.forEach(r=>{ const e=E[r.id]; if(!e) return; if(e.email) r.email=e.email; if(e.cnpj) r.cnpj=e.cnpj; if(e.tel) r.whatsapp=e.tel; r.editado=true; });
+  fatLinhas.forEach(r=>{ const e=E[r.id]; if(!e) return; if(e.email) r.email=e.email; if(e.cnpj) r.cnpj=e.cnpj; if(e.tel) r.whatsapp=e.tel;
+    if(e.end) FAT_END_CAMPOS.forEach(k=>{ if(String(e.end[k]||'').trim()) r[k]=e.end[k]; });   // endereço corrigido no ✏️ ou buscado na Receita
+    r.editado=true; });
   // Modo salvo vence o padrão derivado (o emitido do mês, h.modo, vence depois no fFatAplicarHistorico).
   // Valor digitado para ESTA competência ("Valor deste mês") vence o valor do contrato/planilha. 07/12 (Eder/Karen, caso
   // Moinho): antes ele só preenchia linha vazia, então a tela aceitava, gravava e na recarga voltava o valor antigo.
@@ -7946,6 +8035,17 @@ function fFatEditar(id){
     '<label class="ferr-lbl">E-mail (mais de um: separe por vírgula)</label><input id="fe-email" class="ferr-in" value="'+esc(E.email||r.email)+'" style="width:100%">'+
     '<label class="ferr-lbl" style="margin-top:8px">WhatsApp (DDD + número)</label><input id="fe-tel" class="ferr-in" value="'+esc(E.tel||r.whatsapp||r.tel||'')+'" inputmode="numeric" style="width:100%">'+
     '<label class="ferr-lbl" style="margin-top:8px">CNPJ / CPF</label><input id="fe-cnpj" class="ferr-in" value="'+esc(E.cnpj||r.cnpj)+'" style="width:100%">'+
+    '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border2,#e5e5e5)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:12.5px">Endereço para a nota'+(fFatEndFalta(r).length?' <span style="color:var(--red);font-weight:600">· falta '+fFatEndFalta(r).join(', ')+'</span>':'')+'</b>'+
+      '<button type="button" class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple);padding:6px 10px;font-size:12px" onclick="fFatEditarBuscarEnd()">Buscar endereço pelo CNPJ</button></div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin-top:6px">'+
+        '<div><label class="ferr-lbl" for="fe-cep">CEP</label><input id="fe-cep" class="ferr-in" style="width:100%" inputmode="numeric" value="'+esc(r.cep||'')+'"></div>'+
+        '<div><label class="ferr-lbl" for="fe-numero">Número</label><input id="fe-numero" class="ferr-in" style="width:100%" value="'+esc(r.numero||'')+'"></div>'+
+        '<div style="grid-column:1/-1"><label class="ferr-lbl" for="fe-logradouro">Rua / avenida</label><input id="fe-logradouro" class="ferr-in" style="width:100%" value="'+esc(r.logradouro||'')+'"></div>'+
+        '<div><label class="ferr-lbl" for="fe-complemento">Complemento</label><input id="fe-complemento" class="ferr-in" style="width:100%" value="'+esc(r.complemento||'')+'"></div>'+
+        '<div><label class="ferr-lbl" for="fe-bairro">Bairro</label><input id="fe-bairro" class="ferr-in" style="width:100%" value="'+esc(r.bairro||'')+'"></div>'+
+        '<div><label class="ferr-lbl" for="fe-cidade">Cidade</label><input id="fe-cidade" class="ferr-in" style="width:100%" value="'+esc(r.cidade||'')+'"></div>'+
+        '<div><label class="ferr-lbl" for="fe-uf">UF</label><input id="fe-uf" class="ferr-in" style="width:100%" maxlength="2" value="'+esc(r.uf||'')+'"></div>'+
+      '</div></div>'+
     '<label class="ferr-lbl" style="margin-top:8px">ISS na nota</label>'+
     (()=>{ const o=((notaConfig.fatIss||{})[id])||'', auto=fFatIssAuto(r);
       return '<select id="fe-iss" class="ferr-in" style="width:100%">'+
@@ -7957,18 +8057,32 @@ function fFatEditar(id){
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="document.getElementById(\'f-fat-edit-modal\').remove()">Cancelar</button><button class="ferr-btn" onclick="fFatEditarSalvar(\''+id+'\')">Salvar</button></div></div>';
   document.body.appendChild(m); setTimeout(()=>{ const i=document.getElementById('fe-email'); if(i) i.focus(); },50);
 }
+async function fFatEditarBuscarEnd(){
+  const erro=document.getElementById('fe-erro'), cn=String((document.getElementById('fe-cnpj')||{}).value||'').replace(/\D/g,'');
+  if(cn.length!==14){ erro.style.color='var(--red)'; erro.textContent='Para buscar, o campo CNPJ precisa ter os 14 números (CPF não tem busca: preencha o endereço à mão).'; return; }
+  erro.style.color='var(--muted)'; erro.textContent='Buscando na Receita…';
+  const d=await fFatReceitaEndereco(cn);
+  if(!d){ erro.style.color='var(--red)'; erro.textContent='Não consegui buscar esse CNPJ na Receita agora. Preencha o endereço à mão.'; return; }
+  FAT_END_CAMPOS.forEach(k=>{ const el=document.getElementById('fe-'+k); if(el&&d[k]) el.value=d[k]; });
+  erro.style.color='var(--green)'; erro.textContent='✓ Endereço da Receita preenchido. Confira e clique em Salvar.';
+}
 function fFatEditarSalvar(id){
   const r=fatLinhas.find(x=>x.id===id); if(!r) return;
   const email=document.getElementById('fe-email').value.trim(), tel=document.getElementById('fe-tel').value.replace(/\D/g,''), cnpj=document.getElementById('fe-cnpj').value.trim();
   const erro=document.getElementById('fe-erro');
   if(email && !email.split(/[,;]\s*/).every(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.trim()))){ erro.textContent='O e-mail parece incompleto.'; return; }
   if(tel && (tel.length<10||tel.length>13)){ erro.textContent='WhatsApp: informe DDD + número.'; return; }
+  const end={}; FAT_END_CAMPOS.forEach(k=>{ end[k]=String((document.getElementById('fe-'+k)||{}).value||'').trim(); });
+  if(end.cep&&end.cep.replace(/\D/g,'').length!==8){ erro.style.color='var(--red)'; erro.textContent='O CEP precisa ter 8 números.'; return; }
+  if(end.uf&&end.uf.length!==2){ erro.style.color='var(--red)'; erro.textContent='UF com 2 letras (ex.: PR).'; return; }
+  if(end.cep) end.cep=end.cep.replace(/\D/g,'').replace(/^(\d{5})(\d{3})$/,'$1-$2'); if(end.uf) end.uf=end.uf.toUpperCase();
   const ed=notaConfig.fatEdicoes[id]={...(notaConfig.fatEdicoes[id]||{}), email, tel, cnpj, em:new Date().toISOString()};
   { const iss=(document.getElementById('fe-iss')||{}).value||''; const I=(notaConfig.fatIss=notaConfig.fatIss||{}); if(iss==='sim'||iss==='nao') I[id]=iss; else delete I[id]; }
   if(r.hubMod && r.hubItem && r.hubMod!=='_avulsa'){            // cliente do hub: atualiza o cadastro dele também
     const ci=(clientesInfo[r.hubMod]=clientesInfo[r.hubMod]||{}); const inf=(ci[r.hubItem]=ci[r.hubItem]||{});
     if(email) inf.email=email; if(tel) inf.tel=tel; if(cnpj) inf.cnpj=cnpj;
   }
+  if(FAT_END_CAMPOS.some(k=>end[k]&&end[k]!==String(r[k]||'').trim())) fFatGuardarEndereco(r,end,'manual');
   fFatAplicarEdicoes(); fFatAplicarIss(); fFatCidadesPorCnpj();   // CNPJ corrigido no ✏️: a cidade (e a retenção) acompanham
   if(r.hubMod && r.hubItem && r.hubMod!=='_avulsa' && clientesInfo[r.hubMod] && clientesInfo[r.hubMod][r.hubItem]) clientesInfo[r.hubMod][r.hubItem].issRetido=!!r.issRetido;   // a ficha em Clientes mostra "ISS retido pelo cliente"
   document.getElementById('f-fat-edit-modal').remove();
@@ -8105,6 +8219,13 @@ async function fFatEmitirUma(row){
   const ambiente=document.getElementById('f-fat-amb').value||'producao';
   const comp=document.getElementById('f-fat-comp').value||'';
   row.status='emitindo'; row.erro=null; fFatLista();
+  // 07/12 (caso Vaapty JK): nota precisa de endereço completo. Faltou? Busca na Receita pelo CNPJ antes de mandar ao Asaas;
+  // se ainda faltar, para aqui com a mensagem certa (nada é criado no Asaas — antes saía boleto sem nota).
+  if(row.modo!=='boleto'&&fFatEndFalta(row).length){
+    try{ await fFatCompletarEndereco(row); }catch(e){}
+    const falta=fFatEndFalta(row);
+    if(falta.length){ row.status='erro'; row.erro='Endereço do cliente incompleto: falta '+falta.join(', ')+'. Abra "Corrigir dados", preencha o endereço (ou clique em "Buscar endereço pelo CNPJ") e emita de novo.'; fFatLista(); return 'erro'; }
+  }
   const payload={
     tomador:{ nome:row.cliente, cnpj:row.cnpj, email:row.email, endereco:{ cep:row.cep, logradouro:row.logradouro, numero:row.numero, complemento:row.complemento, bairro:row.bairro } },
     servico:{ codigo:String(row.ctribnac||''), descricao:(row.modulo==='Tarobá'?row.descricao:(row.descricao||'Prestação de serviços de mídia')+' — competência '+comp) },
@@ -16579,7 +16700,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="novo.js?v=20261130aud"></script>
 <script src="acesso.js?v=20261204"></script>
 <script src="inicio.js?v=20261206"></script>
-<script src="faturamento.js?v=20261207"></script>
+<script src="faturamento.js?v=20261207c"></script>
 <script src="financeiro.js?v=20261207"></script>
 <script src="funil.js?v=20261204"></script>
 <script src="busca.js?v=20261204"></script>
