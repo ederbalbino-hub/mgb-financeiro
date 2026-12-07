@@ -7566,6 +7566,7 @@ async function _fFatCarregar(){
     // criados ficam como estão, para o valor do boleto continuar batendo com a nota).
     // 06/12 (Eder, caso DM Auto Center): além do automático, cada cliente pode ter a retenção escolhida à mão (✏️ Editar).
     fFatAplicarIss();
+    fFatCidadesPorCnpj();   // sem cidade no cadastro: descobre pelo CNPJ (não trava a tela) e reaplica a retenção
     st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+fatLinhas.length+' cliente(s) ativo(s) carregado(s).</div>';
     fFatAplicarHistorico();
     window._fatTarAssin=fFatTarAssinatura(compSel);   // baseline do recarregamento automático (compSel da carga, não o DOM — pode ter mudado)
@@ -7579,7 +7580,37 @@ async function _fFatCarregar(){
 // "Já emitido" olha SÓ o registro desta competência: o paymentId que vem da planilha é do último mês faturado e fazia
 // a escolha manual ser ignorada a cada recarga (revisor 06/12).
 function fFatIssEmitida(r){ const h=fatEmissoes[fFatKey(r)]; return !!(h&&(h.paymentId||h.invoiceId)&&h.status!=='cancelada'); }
-function fFatIssAuto(r){ return !!r._issBase || /^\s*londrina\s*([-\/,]\s*pr\.?)?\s*$/i.test(r.cidade||''); }
+// Cidade da linha para a retenção: a do cadastro; sem ela, a do CNPJ (consultada uma vez na Receita e guardada em
+// notaConfig.fatCidadeCnpj); sem CNPJ, nas linhas da Tarobá, a cidade que está no nome ("Rádio Tarobá Londrina").
+// 07/12 (Eder): "as Tarobá têm que identificar pelo CNPJ — Londrina retém, Cascavel não, automático".
+function fFatCidadeDe(r){
+  if(String(r.cidade||'').trim()) return String(r.cidade).trim();
+  const cn=String(r.cnpj||'').replace(/\D/g,''), c=cn.length===14?((notaConfig.fatCidadeCnpj||{})[cn]||null):null;
+  if(c&&c.cidade) return c.cidade;
+  if(r.modulo==='Tarobá'){ const m=/\b(londrina|cascavel)\b/i.exec([r.hubItem,r.apelido,r.cliente].join(' ')); if(m) return m[1]; }
+  return '';
+}
+function fFatIssAuto(r){ return !!r._issBase || /^\s*londrina\s*([-\/,]\s*pr\.?)?\s*$/i.test(fFatCidadeDe(r)); }
+// Consulta na Receita a cidade dos CNPJs que estão sem cidade no cadastro (uma vez por CNPJ) e reaplica a retenção.
+let _fatCidadeBuscando=false;
+async function fFatCidadesPorCnpj(){
+  if(_fatCidadeBuscando) return; 
+  const cache=(notaConfig.fatCidadeCnpj=notaConfig.fatCidadeCnpj||{});
+  const faltam=[...new Set(fatLinhas.filter(r=>!String(r.cidade||'').trim()).map(r=>String(r.cnpj||'').replace(/\D/g,'')).filter(c=>c.length===14&&!cache[c]))].slice(0,12);
+  if(!faltam.length) return;
+  _fatCidadeBuscando=true; let achou=0;
+  try{
+    for(const cn of faltam){
+      const fontes=[
+        ()=>fetch('https://brasilapi.com.br/api/cnpj/v1/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>({cidade:d.municipio,uf:d.uf})),
+        ()=>fetch('https://publica.cnpj.ws/cnpj/'+cn).then(r=>r.ok?r.json():Promise.reject()).then(d=>({cidade:((d.estabelecimento||{}).cidade||{}).nome,uf:((d.estabelecimento||{}).estado||{}).sigla}))
+      ];
+      for(const fn of fontes){ try{ const d=await fn(); if(d&&d.cidade){ cache[cn]={cidade:String(d.cidade).toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()),uf:String(d.uf||'').toUpperCase(),em:diaLocal()}; achou++; break; } }catch(e){} }
+      await new Promise(ok=>setTimeout(ok,350));   // sem rajada: as fontes públicas limitam
+    }
+  }finally{ _fatCidadeBuscando=false; }
+  if(achou){ fFatAplicarIss(); try{ scheduleSave(); }catch(e){} try{ fFatLista(); }catch(e){} }
+}
 function fFatAplicarIss(){
   const I=(notaConfig&&notaConfig.fatIss)||{};
   fatLinhas.forEach(r=>{
@@ -7867,7 +7898,7 @@ function fFatEditar(id){
     '<label class="ferr-lbl" style="margin-top:8px">ISS na nota</label>'+
     (()=>{ const o=((notaConfig.fatIss||{})[id])||'', auto=fFatIssAuto(r);
       return '<select id="fe-iss" class="ferr-in" style="width:100%">'+
-        '<option value=""'+(o===''?' selected':'')+'>Automático — hoje: '+(auto?'cliente retém (Londrina)':'não retém')+'</option>'+
+        '<option value=""'+(o===''?' selected':'')+'>Automático — hoje: '+(auto?'cliente retém (Londrina)':'não retém'+(fFatCidadeDe(r)?' ('+esc(fFatCidadeDe(r))+')':' (cidade não identificada)'))+'</option>'+
         '<option value="sim"'+(o==='sim'?' selected':'')+'>Cliente retém o ISS (boleto sai menor que a nota)</option>'+
         '<option value="nao"'+(o==='nao'?' selected':'')+'>Não retém (boleto = valor da nota)</option></select>'+
         (fFatIssEmitida(r)?'<div style="font-size:11.5px;color:var(--muted);margin-top:4px">Este mês já foi emitido para este cliente: a mudança vale a partir da próxima emissão. Para corrigir este mês, cancele a cobrança e emita de novo.</div>':''); })()+
@@ -7887,7 +7918,7 @@ function fFatEditarSalvar(id){
     const ci=(clientesInfo[r.hubMod]=clientesInfo[r.hubMod]||{}); const inf=(ci[r.hubItem]=ci[r.hubItem]||{});
     if(email) inf.email=email; if(tel) inf.tel=tel; if(cnpj) inf.cnpj=cnpj;
   }
-  fFatAplicarEdicoes(); fFatAplicarIss();
+  fFatAplicarEdicoes(); fFatAplicarIss(); fFatCidadesPorCnpj();   // CNPJ corrigido no ✏️: a cidade (e a retenção) acompanham
   if(r.hubMod && r.hubItem && r.hubMod!=='_avulsa' && clientesInfo[r.hubMod] && clientesInfo[r.hubMod][r.hubItem]) clientesInfo[r.hubMod][r.hubItem].issRetido=!!r.issRetido;   // a ficha em Clientes mostra "ISS retido pelo cliente"
   document.getElementById('f-fat-edit-modal').remove();
   fFatLista(); try{ scheduleSave(); }catch(e){}
