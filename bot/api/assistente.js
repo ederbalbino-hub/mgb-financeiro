@@ -14,6 +14,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { cors, exigirLogin } from "../lib/http.js";
 import { MANUAL } from "../lib/assistente-manual.js";
+import { lerJsonDaIA } from "../lib/pesquisa-json.js";
 
 const MODELO = process.env.ASSISTENTE_MODELO || "claude-sonnet-5-5";
 const MAX_MENSAGENS = 12;
@@ -138,9 +139,7 @@ async function pesquisaTaroba(res, r) {
     const tools = [{ type: "web_search_20260209", name: "web_search", max_uses: 5 }];
     if (etapa === "texto") tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: 2 });
     const texto = await pesqClaude(prompt, tools, etapa === "mercado" ? 4000 : 3000);
-    const m = String(texto).match(/\{[\s\S]*\}/);
-    if (!m) throw new Error("A IA não devolveu JSON: " + String(texto).slice(0, 200));
-    return res.status(200).json({ ok: true, dados: JSON.parse(m[0]) });
+    return res.status(200).json({ ok: true, dados: lerJsonDaIA(texto) });
   } catch (err) {
     return res.status(200).json({ ok: false, erro: String((err && err.message) || err).slice(0, 300) });
   }
@@ -160,7 +159,7 @@ async function pesqClaude(prompt, tools, maxTokens) {
     });
     const j = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error("API " + resp.status + ": " + String((j.error && j.error.message) || "").slice(0, 200));
-    const t = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+    const t = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");   // com citações o texto vem picado em blocos contíguos: juntar com quebra de linha quebrava o JSON no meio
     if (t) texto = t;
     if (j.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: j.content }); continue; }
     if (j.stop_reason === "refusal") throw new Error("A API recusou esta solicitação.");
