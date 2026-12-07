@@ -276,7 +276,7 @@
     var y = global.scrollY;
     el.innerHTML = '<div class="fat2-tabela"><table><thead><tr>' +
       '<th scope="col"><span class="fat2-oculto">Marcar</span></th><th scope="col">Cliente</th><th scope="col">Cobrança</th>' +
-      '<th scope="col" class="fat2-num">Valor da nota</th><th scope="col" class="fat2-num">Boleto</th><th scope="col">Vence</th><th scope="col">Situação</th>' +
+      '<th scope="col" class="fat2-num">Valor da nota</th><th scope="col" class="fat2-num">Boleto / líquido</th><th scope="col">Vence</th><th scope="col">Situação</th>' +
       '<th scope="col"><span class="fat2-oculto">Abrir</span></th></tr></thead><tbody>' +
       (lst.length ? lst.map(function (r) {
         var i = info(r), s = situacao(r, i.manual), em = emitido(r), id = esc(r.id);
@@ -284,7 +284,9 @@
         var valor = (i.manual && !em)
           ? '<label class="fat2-oculto" for="fv-' + id + '">Valor da nota de ' + esc(r.cliente) + '</label><input id="fv-' + id + '" class="fat2-valor' + (faltaValor(r, i.manual) ? ' fat2-falta' : '') + '" value="' + (r.valor ? brl(r.valor) : '') + '" placeholder="digitar" data-fat2-valor="' + id + '">'
           : '<span class="fat2-mono">' + brl(r.valor) + '</span>';
-        var bol = r.modo === 'nota' ? '<span class="fat2-sub">—</span>'
+        // 06/12 (Eder, linhas da Tarobá): "só nota" não tem boleto, mas o cliente deposita a nota MENOS o ISS que ele retém —
+        // a coluna mostra esse líquido a receber em vez de "—".
+        var bol = r.modo === 'nota' ? (Number(r.valor) > 0 ? '<span class="fat2-mono">' + brl(boleto(r)) + '</span><br><span class="fat2-sub">líquido' + (r.issRetido ? ' · − ISS retido' : ' · sem retenção') + '</span>' : '<span class="fat2-sub">—</span>')
           : '<span class="fat2-mono">' + brl(boleto(r)) + '</span>' + (r.issRetido && r.modo !== 'boleto' ? '<br><span class="fat2-sub">− ISS retido</span>' : '');
         var vence = r.modo === 'nota' ? '<span class="fat2-sub">—</span>' : 'dia ' + esc((function () { try { return global.fFatVencDia(r); } catch (e) { return '—'; } })());
         var pg = '';
@@ -422,7 +424,7 @@
       '<section><h4>' + esc(nomeMes(c).charAt(0).toUpperCase() + nomeMes(c).slice(1)) + ' · ' + esc(s.rotulo) + '</h4>' +
         (em ? '' : '<div class="fat2-seg" role="group" aria-label="Forma de cobrança">' + [['ambos', 'Nota + boleto'], ['boleto', 'Só boleto'], ['nota', 'Só nota']].map(function (o) {
           return '<button type="button" aria-pressed="' + (r.modo === o[0]) + '" data-fat2="modo:' + id + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>') +
-        '<div class="fat2-p-num"><div><span>Nota</span><b>' + brl(r.valor) + '</b></div><div><span>Boleto</span><b>' + (r.modo === 'nota' ? '—' : brl(boleto(r))) + '</b></div>' +
+        '<div class="fat2-p-num"><div><span>Nota</span><b>' + brl(r.valor) + '</b></div><div><span>' + (r.modo === 'nota' ? 'Líquido a receber' : 'Boleto') + '</span><b>' + (r.modo === 'nota' && !(Number(r.valor) > 0) ? '—' : brl(boleto(r))) + '</b></div>' +
         (r.modo === 'nota' || em ? '' : '<label>Vence dia<input data-fat2-venc="' + id + '" inputmode="numeric" value="' + esc((function () { try { return global.fFatVencDia(r); } catch (e2) { return ''; } })()) + '"></label>') + '</div>' +
         // 27/11 (usabilidade): o valor do mês só dava para mudar na planilha; agora muda aqui enquanto não foi emitido
         (em ? '' : '<label class="fat2-valor-mes">Valor deste mês (R$)<input data-fat2-valor="' + id + '" inputmode="decimal" autocomplete="off" value="' + (Number(r.valor) > 0 ? brl(r.valor) : '') + '" placeholder="0,00"></label>' +

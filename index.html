@@ -5769,8 +5769,8 @@ pRender();
     <div id="ferr-leo" style="display:none">
       <div id="f-leo-config" class="ferr-card" style="display:none;margin-bottom:14px;background:#FFF8E8;border-color:#F0C36D"></div>
       <div class="ferr-card">
-        <div class="ferr-t">🧴 Léo Cosméticos — 31 unidades</div>
-        <div class="ferr-d">Fluxo próprio: <b>sem boleto</b> (cliente paga PIX fora do sistema) — só a nota fiscal. As 31 notas são emitidas e depois mandadas <b>num único e-mail</b> pro financeiro do Léo, em vez de 31 e-mails separados. Dados ficam só aqui no hub (não na planilha).</div>
+        <div class="ferr-t">🧴 Léo Cosméticos — <span id="f-leo-n1">31</span> unidades</div>
+        <div class="ferr-d">Fluxo próprio: <b>sem boleto</b> (cliente paga PIX fora do sistema) — só a nota fiscal. As notas (uma por loja) são emitidas e depois mandadas <b>num único e-mail</b> pro financeiro do Léo, em vez de um e-mail por loja. Dados ficam só aqui no hub (não na planilha).</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px;margin-top:10px;align-items:flex-end">
           <div><label class="ferr-lbl">Ambiente</label><select id="f-leo-amb" class="ferr-in"><option value="producao">🔴 Produção</option></select></div>
           <div><label class="ferr-lbl">Competência</label><input id="f-leo-comp" class="ferr-in" placeholder="ex.: Setembro/2026"></div>
@@ -5779,7 +5779,7 @@ pRender();
         </div>
         <!-- 27/11 (usabilidade): passos numerados na ordem do mês; o "Resetar" fica separado, longe dos outros -->
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
-          <button class="ferr-btn" onclick="fLeoEmitirTodas()" id="f-leo-btn-emitir">1 · Emitir as 31 notas</button>
+          <button class="ferr-btn" onclick="fLeoEmitirTodas()" id="f-leo-btn-emitir">1 · Emitir as <span id="f-leo-n2">31</span> notas</button>
           <button class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="fLeoConferirTodas()">2 · Conferir se a prefeitura autorizou</button>
           <button class="ferr-btn" style="background:#0D9488" onclick="fLeoEnviarEmail()" id="f-leo-btn-email">3 · Enviar as notas num e-mail só</button>
           <span id="f-leo-resumo" class="ferr-info"></span>
@@ -5800,7 +5800,7 @@ pRender();
         </div>
       </div>
       <div class="ferr-card" style="margin-top:14px">
-        <div class="ferr-t">Unidades</div><div class="ferr-d">Valor e e-mail são editáveis por unidade (clique em "editar"). Retém ISS calculado automaticamente pela cidade.</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><div class="ferr-t">Unidades</div><div class="ferr-d">Valor editável por unidade (clique em "editar valor"). Retém ISS calculado automaticamente pela cidade. Abriu loja nova? Use "＋ Nova loja".</div></div><button type="button" class="ferr-btn" onclick="fLeoNovaLoja()">＋ Nova loja</button></div>
         <div id="f-leo-lista" style="margin-top:10px;overflow-x:auto"></div>
       </div>
     </div>
@@ -6838,6 +6838,7 @@ function fLeoResumo(){
   const emitidas=leoUnidades.filter(u=>u.status==='emitida').length;
   const erros=leoUnidades.filter(u=>u.status==='erro').length;
   el.textContent=emitidas+'/'+leoUnidades.length+' emitidas'+(erros?' · '+erros+' com erro':'');
+  ['f-leo-n1','f-leo-n2'].forEach(id=>{ const n=document.getElementById(id); if(n) n.textContent=leoUnidades.length; });
 }
 function fLeoBadge(s){ return ({pendente:'⏳ pendente',emitindo:'🔄 emitindo…',emitida:'✅ emitida',erro:'⚠ erro',enviada:'📧 enviada'}[s]||s); }
 function fLeoLista(){
@@ -6845,7 +6846,79 @@ function fLeoLista(){
   fLeoResumo();
   el.innerHTML='<table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:820px"><tr style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.05em"><th style="text-align:left;padding:4px 6px">Unidade</th><th style="text-align:left;padding:4px 6px">Cidade/UF</th><th style="text-align:right;padding:4px 6px">Valor</th><th style="text-align:center;padding:4px 6px">Retém ISS</th><th style="text-align:left;padding:4px 6px">Status</th><th></th></tr>'+
     leoUnidades.map(u=>'<tr><td style="padding:4px 6px;border-top:1px solid var(--border2)">'+u.nome.replace('Leo Cosméticos Ltda ','')+'</td><td style="padding:4px 6px;border-top:1px solid var(--border2)">'+u.cidade+'/'+u.uf+'</td><td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:right;white-space:nowrap">'+f(u.valor||0)+'</td><td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:center">'+(fLeoRetemIss(u)?'sim':'não')+'</td><td style="padding:4px 6px;border-top:1px solid var(--border2)">'+fLeoBadge(u.status)+(u.erro?' <span style="color:var(--red)" title="'+u.erro.replace(/"/g,'')+'">(!)</span>':'')+'</td>'+
-      '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:right;white-space:nowrap"><a href="#" onclick="event.preventDefault();fLeoEditarValor(\''+u.id+'\')" style="margin-right:8px">editar valor</a>'+(u.pdfUrl?'<a href="'+u.pdfUrl+'" target="_blank" style="margin-right:8px">PDF</a>':'')+(u.status==='erro'?'<a href="#" onclick="event.preventDefault();fLeoEmitirUma(\''+u.id+'\')">reemitir</a>':'')+'</td></tr>').join('')+'</table>';
+      '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:right;white-space:nowrap"><a href="#" onclick="event.preventDefault();fLeoEditarValor(\''+u.id+'\')" style="margin-right:8px">editar valor</a>'+(u.pdfUrl?'<a href="'+u.pdfUrl+'" target="_blank" style="margin-right:8px">PDF</a>':'')+(u.status==='erro'?'<a href="#" onclick="event.preventDefault();fLeoEmitirUma(\''+u.id+'\')">reemitir</a>':'')+(u.manual&&!u.invoiceId?'<a href="#" onclick="event.preventDefault();fLeoRemoverLoja(\''+u.id+'\')" style="margin-left:8px;color:var(--red)">remover</a>':'')+'</td></tr>').join('')+'</table>';
+}
+// ── ＋ Nova loja do Léo (06/12, pedido do Eder): a lista era fixa no código; agora a loja nova entra pela tela ──
+function fLeoNovaLoja(){
+  let m=document.getElementById('f-leo-nova-modal'); if(m) m.remove();
+  m=document.createElement('div'); m.id='f-leo-nova-modal';
+  m.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:12px';
+  const emailPadrao=(leoUnidades[0]&&leoUnidades[0].email)||'';
+  const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const campo=(id,rot,extra)=>'<div'+(extra&&extra.span?' style="grid-column:1/-1"':'')+'><label class="ferr-lbl" for="'+id+'">'+rot+'</label><input id="'+id+'" class="ferr-in" style="width:100%" '+((extra&&extra.attrs)||'')+'></div>';
+  m.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="fln-t" style="background:var(--bg,#fff);color:var(--text,#222);border-radius:14px;padding:18px;width:min(560px,96vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)">'+
+    '<div id="fln-t" style="font:800 16px Syne,sans-serif;margin-bottom:2px">＋ Nova loja do Léo</div>'+
+    '<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px">A loja entra na lista e passa a ter nota todo mês. Digite o CNPJ da filial e clique em "Buscar na Receita" para preencher o endereço.</div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 10px">'+
+      campo('fln-nome','Nome da loja (ex.: Joinville Centro)',{span:true,attrs:'autocomplete="off"'})+
+      '<div style="grid-column:1/-1;display:flex;gap:8px;align-items:flex-end"><div style="flex:1"><label class="ferr-lbl" for="fln-cnpj">CNPJ da filial</label><input id="fln-cnpj" class="ferr-in" style="width:100%" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"></div><button type="button" class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="fLeoNovaBuscar()">Buscar na Receita</button></div>'+
+      campo('fln-log','Rua / avenida',{attrs:'autocomplete="off"'})+campo('fln-num','Número',{attrs:'autocomplete="off"'})+
+      campo('fln-comp','Complemento (loja, sala)',{attrs:'autocomplete="off"'})+campo('fln-bairro','Bairro',{attrs:'autocomplete="off"'})+
+      campo('fln-cidade','Cidade',{attrs:'autocomplete="off"'})+campo('fln-uf','UF',{attrs:'maxlength="2" autocomplete="off"'})+
+      campo('fln-cep','CEP',{attrs:'inputmode="numeric" placeholder="00000-000" autocomplete="off"'})+campo('fln-valor','Valor mensal da nota (R$)',{attrs:'inputmode="decimal" placeholder="ex.: 264,00"'})+
+      campo('fln-email','E-mail que recebe a nota',{span:true,attrs:'type="email" autocapitalize="none" value="'+esc(emailPadrao)+'"'})+
+    '</div>'+
+    '<div id="fln-erro" role="alert" style="color:var(--red);font-size:12px;margin-top:8px;min-height:16px"></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="document.getElementById(\'f-leo-nova-modal\').remove()">Cancelar</button><button type="button" class="ferr-btn" onclick="fLeoNovaSalvar()">Incluir loja</button></div></div>';
+  document.body.appendChild(m); setTimeout(()=>{ const i=document.getElementById('fln-nome'); if(i) i.focus(); },50);
+}
+async function fLeoNovaBuscar(){
+  const erro=document.getElementById('fln-erro'), cn=String(document.getElementById('fln-cnpj').value||'').replace(/\D/g,'');
+  if(cn.length!==14){ erro.textContent='Digite os 14 números do CNPJ da filial.'; return; }
+  erro.style.color='var(--muted)'; erro.textContent='Buscando na Receita…';
+  try{
+    const r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+cn); if(!r.ok) throw new Error('não encontrado');
+    const d=await r.json(), set=(id,v)=>{ const el=document.getElementById(id); if(el&&v&&!el.value) el.value=v; };
+    set('fln-log',d.logradouro); set('fln-num',d.numero); set('fln-comp',d.complemento); set('fln-bairro',d.bairro);
+    set('fln-cidade',d.municipio?String(d.municipio).toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()):''); set('fln-uf',d.uf); set('fln-cep',d.cep?String(d.cep).replace(/\D/g,'').replace(/^(\d{5})(\d{3})$/,'$1-$2'):'');
+    erro.style.color='var(--green)'; erro.textContent='✓ Receita Federal: '+(d.razao_social||'')+' — confira o endereço e complete o que faltar.';
+  }catch(e){ erro.style.color='var(--red)'; erro.textContent='Não consegui buscar esse CNPJ na Receita. Preencha o endereço à mão.'; }
+}
+// Regra pura (sem tela): confere os dados e devolve {erro} ou {loja} no formato da lista do Léo.
+function fLeoMontarLoja(d, lista){
+  const dig=v=>String(v||'').replace(/\D/g,''), t=v=>String(v||'').trim();
+  const cn=dig(d.cnpj), cep=dig(d.cep), valor=fRecParseValor(d.valor), nome=t(d.nome).replace(/^leo cosm[ée]ticos\s*(ltda)?\s*/i,'').replace(/^\(|\)$/g,'').trim();
+  if(!nome) return {erro:'Informe o nome da loja.'};
+  if(cn.length!==14) return {erro:'O CNPJ da filial precisa ter 14 números.'};
+  if((lista||[]).some(u=>dig(u.cnpj)===cn)) return {erro:'Esse CNPJ já está na lista do Léo.'};
+  if((lista||[]).some(u=>String(u.nome||'').toLowerCase()===('leo cosméticos ltda ('+nome+')').toLowerCase())) return {erro:'Já existe uma loja com esse nome na lista.'};
+  if(!t(d.logradouro)||!t(d.numero)) return {erro:'Informe a rua e o número (a prefeitura recusa nota sem endereço completo).'};
+  if(!t(d.bairro)||!t(d.cidade)||t(d.uf).length!==2) return {erro:'Informe bairro, cidade e UF (2 letras).'};
+  if(cep.length!==8) return {erro:'O CEP precisa ter 8 números.'};
+  if(!(valor>0)) return {erro:'Informe o valor mensal da nota.'};
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t(d.email))) return {erro:'O e-mail parece incompleto.'};
+  const maior=(lista||[]).reduce((mx,u)=>{ const n=parseInt(String(u.id||'').replace(/\D/g,''),10); return n>mx?n:mx; },900);
+  return { loja:{ id:'leo-'+(maior+1), nome:'Leo Cosméticos Ltda ('+nome+')', cnpj:cn.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'), email:t(d.email),
+    endereco:[t(d.logradouro),t(d.numero),t(d.complemento)].filter(Boolean).join(', ').toUpperCase(), bairro:t(d.bairro).toUpperCase(), cidade:t(d.cidade), uf:t(d.uf).toUpperCase(),
+    cep:cep.replace(/^(\d{5})(\d{3})$/,'$1-$2'), valor:Math.round(valor*100)/100, manual:true, criadaEm:new Date().toISOString(), status:'pendente', invoiceId:null, pdfUrl:null, erro:null } };
+}
+function fLeoNovaSalvar(){
+  const g=id=>(document.getElementById(id)||{}).value||'', erro=document.getElementById('fln-erro');
+  const r=fLeoMontarLoja({nome:g('fln-nome'),cnpj:g('fln-cnpj'),logradouro:g('fln-log'),numero:g('fln-num'),complemento:g('fln-comp'),bairro:g('fln-bairro'),cidade:g('fln-cidade'),uf:g('fln-uf'),cep:g('fln-cep'),valor:g('fln-valor'),email:g('fln-email')}, leoUnidades);
+  if(r.erro){ erro.style.color='var(--red)'; erro.textContent=r.erro; return; }
+  leoUnidades.push(r.loja);
+  try{ scheduleSave(); }catch(e){}
+  document.getElementById('f-leo-nova-modal').remove();
+  fLeoLista();
+  const st=document.getElementById('f-leo-status');
+  if(st) st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+r.loja.nome.replace('Leo Cosméticos Ltda ','')+' incluída: agora são '+leoUnidades.length+' lojas. Lembre de somar '+f(r.loja.valor)+' no valor mensal do Léo no módulo (receita) e avisar o Eder para atualizar o envio automático das notas.</div>';
+}
+function fLeoRemoverLoja(id){
+  const u=leoUnidades.find(x=>x.id===id); if(!u||!u.manual||u.invoiceId) return;
+  if(!confirm('Remover '+u.nome+' da lista do Léo? (Só dá para remover loja incluída por aqui e ainda sem nota neste mês.)')) return;
+  leoUnidades=leoUnidades.filter(x=>x.id!==id);
+  try{ scheduleSave(); }catch(e){}
+  fLeoLista();
 }
 function fLeoEditarValor(id){
   const u=leoUnidades.find(x=>x.id===id); if(!u) return;
@@ -16423,7 +16496,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="novo.js?v=20261130aud"></script>
 <script src="acesso.js?v=20261204"></script>
 <script src="inicio.js?v=20261206"></script>
-<script src="faturamento.js?v=20261206"></script>
+<script src="faturamento.js?v=20261206b"></script>
 <script src="financeiro.js?v=20261201a"></script>
 <script src="funil.js?v=20261204"></script>
 <script src="busca.js?v=20261204"></script>
