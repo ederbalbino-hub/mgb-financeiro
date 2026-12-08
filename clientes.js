@@ -19,6 +19,7 @@
   function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
   function dig(t) { return String(t || '').replace(/\D/g, ''); }
+  function quemLogado() { try { var s = JSON.parse(global.localStorage.getItem('mgb_sessao') || 'null'); return (s && s.usuario && s.usuario.nome) || ''; } catch (e) { return ''; } }
   function rotMod(m) { return String(m.label || m.id).split('—').pop().trim(); }
 
   // ── Regras puras (testadas em bot/test/clientes.test.js) ─────────────────
@@ -121,7 +122,20 @@
     return 'desde ' + r(ini) + ((c.meses || 12) >= 120 ? ', sem data para acabar' : ' até ' + r(fim));
   }
 
-  var regras = { montarClientes: montarClientes, statusMes: statusMes, ativoNoMes: ativoNoMes, vigencia: vigencia, fimContrato: fimContrato, diasAte: diasAte };
+  // Boas-vindas no WhatsApp (08/12, Eder): saudação de quem está logado (a Karen), o módulo fechado e a disponibilidade.
+  function primeiroNome(t) { return String(t || '').trim().split(/\s+/)[0] || ''; }
+  function listaE(v) { v = (v || []).filter(Boolean); return v.length > 1 ? v.slice(0, -1).join(', ') + ' e ' + v[v.length - 1] : (v[0] || ''); }
+  function msgBoasVindas(o) {
+    o = o || {};
+    var para = primeiroNome(o.responsavel), quem = primeiroNome(o.quem), mods = listaE(o.modulos);
+    return 'Olá' + (para ? ', ' + para : '') + '! Tudo bem? 👋\n\n' +
+      'Aqui é ' + (quem ? 'a ' + quem : 'do atendimento') + ', do *financeiro e sucesso do cliente da MGB Mídia*.\n\n' +
+      'Seja muito bem-vindo(a)! 🎉 ' + (mods ? 'O contrato de *' + mods + '*' : 'O seu contrato') + (o.cliente ? ' da *' + o.cliente + '*' : '') + ' já está ativo com a gente.\n\n' +
+      'Sou eu quem cuida das suas notas fiscais, dos boletos e do que você precisar no dia a dia. Pode salvar este número e me chamar por aqui.\n\n' +
+      'Fico à disposição! 💜' + (quem ? '\n*' + quem + ' · MGB Mídia*' : '\n*MGB Mídia*');
+  }
+
+  var regras = { msgBoasVindas: msgBoasVindas, montarClientes: montarClientes, statusMes: statusMes, ativoNoMes: ativoNoMes, vigencia: vigencia, fimContrato: fimContrato, diasAte: diasAte };
   if (typeof module !== 'undefined' && module.exports) module.exports = regras;
   if (!doc) return;
 
@@ -211,7 +225,9 @@
       '<button type="button" class="cli2-voltar" data-cli2="voltar">‹ Clientes</button>' +
       '<header class="cli2-cab"><div><h2>' + esc(g.nome) + '</h2><span class="cli2-sub">' + esc([g.razao, g.cnpj ? 'CNPJ ' + g.cnpj : 'sem CNPJ no cadastro', g.origem ? 'veio por ' + g.origem.toLowerCase() : ''].filter(Boolean).join(' · ')) + '</span>' +
         '<div class="cli2-tags">' + g.modulos.map(function (m) { return pill(m, 'acao'); }).join('') + (g.vencidos ? pill(g.vencidos === 1 ? '1 mês vencido' : g.vencidos + ' meses vencidos', 'erro') : '') + '</div></div>' +
-        '<div class="cli2-acoes">' + (tel ? '<a class="cli2-btn2" href="https://wa.me/55' + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
+        '<div class="cli2-acoes">' + (tel ? '<a class="cli2-btn2" href="https://wa.me/55' + tel + '" target="_blank" rel="noopener" title="Abrir a conversa com ' + esc(g.tel) + '">WhatsApp</a>' +
+            '<a class="cli2-btn2" href="https://wa.me/55' + tel + '?text=' + encodeURIComponent(msgBoasVindas({ responsavel: g.responsavel, quem: quemLogado(), modulos: g.modulos, cliente: g.nome })) + '" target="_blank" rel="noopener" title="Abre o WhatsApp com a mensagem de boas-vindas pronta; você confere e envia">👋 Boas-vindas</a>'
+          : '<span class="cli2-sub" title="Clique em Editar contato e preencha o WhatsApp">sem WhatsApp no cadastro</span>') +
           '<button type="button" class="cli2-btn2" data-cli2="contrato-de:' + esc(g.contratos[0] ? g.contratos[0].mod + '|' + g.contratos[0].item : '') + '">Novo contrato</button>' + (g.leadId ? '<button type="button" class="cli2-btn2" data-cli2="lead:' + g.leadId + '">Ver no funil</button>' : '') + '</div></header>' +
       '<div class="cli2-nums">' +
         '<div><span>Paga por mês</span><b>' + brl(g.pagaPorMes) + '</b><small>' + esc(g.contratos.length === 1 ? g.contratos[0].modRot : g.contratos.length + ' contratos') + '</small></div>' +

@@ -10,6 +10,10 @@
   function sessao() {
     try { return JSON.parse(localStorage.getItem('mgb_sessao') || 'null'); } catch (e) { return null; }
   }
+  // 08/12/2026 (Eder: "botão do Zuma não aparece no meu login"): o login novo (e-mail e senha) grava a sessão como
+  // {novo:true, usuario} SEM token — o token fresco é colocado em toda chamada pelo api-token.js. O botão só olhava
+  // s.token, então sumiu para todo mundo que entra pelo login novo. Logado = token antigo OU login novo com usuário.
+  function logado(s) { return !!(s && (s.token || (s.novo && s.usuario))); }
   function brl(v) { return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   // Markdown mínimo e seguro: **negrito**, listas "- " e quebras de linha (texto escapado antes)
   function md(s) {
@@ -149,14 +153,14 @@
     texto = String(texto || '').trim();
     if (!texto || ocupado) return;
     var s = sessao();
-    if (!s || !s.token) { addMsg('a', 'Entre no hub com seu login para usar o assistente.'); return; }
+    if (!logado(s)) { addMsg('a', 'Entre no hub com seu login para usar o assistente.'); return; }
     var sug = document.getElementById('mgb-ass-sug'); if (sug) sug.remove();
     addMsg('u', texto); historico.push({ role: 'user', content: texto });
     var esp = addMsg('a', 'Pensando…'); ocupado = true;
     document.getElementById('mgb-ass-send').disabled = true;
     fetch(API, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token },
+      headers: (s.token && !s.novo) ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token } : { 'Content-Type': 'application/json' },   // login novo: o api-token.js acrescenta o token
       body: JSON.stringify({ mensagens: historico, contexto: contexto(), tela: telaAtual() })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
@@ -201,7 +205,7 @@
   // aparece só com sessão válida (login do hub); confere de novo quando o login acontece
   function tentar() {
     var s = sessao();
-    if (s && s.token) montar();
+    if (logado(s)) montar();
     else { ['mgb-ass-btn', 'mgb-ass'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); historico = []; }
   }
   global.addEventListener('load', function () { tentar(); setInterval(tentar, 4000); });

@@ -8137,7 +8137,7 @@ function fFatEnviarWhats(id){
     +'📅 *Competência:* '+compBr+'\n💰 *Valor:* '+f(fFatBoleto(r))+'\n🗓️ *Vencimento:* '+fFatVenc(r).br+'\n\n'
     +'🔗 *Acesse o boleto aqui:*\n'+r.boletoUrl+'\n\n'
     +'Na própria página você consegue copiar o código de barras e, se preferir, pagar por PIX.\n\n'
-    +'Após o pagamento, não precisa enviar comprovante, a baixa é automática. Qualquer dúvida, é só responder esta mensagem.\n\n'
+    +'Após o pagamento, não precisa enviar comprovante, a baixa é automática. Qualquer dúvida, é só responder esta mensagem: fico à disposição.\n\n'
     +'Obrigado pela parceria! 🙌\n*MGB Mídia*';
   window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(msg),'_blank');
 }
@@ -8204,7 +8204,7 @@ function fFatCobrancaMsg(r,venc,quem,para){
     +(um||!(total>0)?'':'\n💰 *Total em aberto:* '+f(total)+'\n')
     +'\n'+(venc.some(x=>x.url)?'Pelo link você paga na hora, com o código de barras ou por *PIX*.\n\n':'')
     +'Consegue regularizar *ainda hoje*? Se precisar de outra data, me diz o dia que eu anoto aqui. E se já pagou, é só me mandar o comprovante que eu dou baixa. 🙏\n\n'
-    +'Agradeço a parceria!\n*'+quem+' · Financeiro MGB Mídia*';
+    +'Fico à disposição para o que precisar. Agradeço a parceria!\n*'+quem+' · Financeiro MGB Mídia*';
 }
 function fFatCobrarWhats(id){
   const r=fatLinhas.find(x=>x.id===id); if(!r) return;
@@ -16836,14 +16836,14 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="financeiro.js?v=20261207"></script>
 <script src="funil.js?v=20261208"></script>
 <script src="busca.js?v=20261204"></script>
-<script src="clientes.js?v=20261207"></script>
+<script src="clientes.js?v=20261208"></script>
 <script src="inteligencia.js?v=20261208b"></script>
 <script src="menu.js?v=20261206"></script>
 <script src="telas2.js?v=20261127q2"></script>
 <script src="painel.js?v=20261208"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261130aud"></script>
-<script src="assistente.js?v=20261029b"></script>
+<script src="assistente.js?v=20261208"></script>
 <script src="usabilidade.js?v=20261204a"></script>
 <script src="compacto.js?v=20261130b"></script>
 <script src="tvfotos.js?v=20261130b"></script>

@@ -82,3 +82,14 @@ test("aniversário do responsável: cadastro primeiro, lead como herança", () =
   assert.equal(L.find((g) => g.nome === "Vaapty JK - Londrina").aniversario, "25/03");
   assert.equal(L.find((g) => g.nome === "Arfix").aniversario, "10/07", "sem cadastro, herda do lead");
 });
+
+test("boas-vindas no WhatsApp: saudação de quem está logado, módulo fechado e disponibilidade (08/12)", () => {
+  const m = C.msgBoasVindas({ responsavel: "João da Silva", quem: "Karen Souza", modulos: ["Rádio Interna", "TV Interna"], cliente: "Ótica Atual" });
+  assert.match(m, /^Olá, João! Tudo bem\?/);
+  assert.match(m, /Aqui é a Karen, do \*financeiro e sucesso do cliente da MGB Mídia\*/);
+  assert.match(m, /contrato de \*Rádio Interna e TV Interna\* da \*Ótica Atual\*/);
+  assert.match(m, /Fico à disposição!/);
+  const vazio = C.msgBoasVindas({});
+  assert.match(vazio, /^Olá! Tudo bem\?/);
+  assert.match(vazio, /Fico à disposição!/);
+});
