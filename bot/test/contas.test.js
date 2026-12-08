@@ -120,3 +120,33 @@ test("Tarobá: gravar valor/inicio por cima do mapa NÃO apaga o histórico mês
   c.recTarobaSetMes("Rádio Tarobá Londrina", 2027, 0, 2000);
   assert.equal(c.recTarobaGetMes("Rádio Tarobá Londrina", 2026, 8), 1500);
 });
+
+test("lead fechado: contrato exige início, meses e 1º pagamento; último mês = 1º + meses − 1 (08/12)", () => {
+  const c = novoCtx(base());
+  const ok = c.leadContratoLer("2026-12-15", "12", "2027-01");
+  assert.equal(ok.ok, true);
+  assert.deepEqual({ ...ok.contrato }, { inicio: "2026-12-15", meses: 12, paga: "2027-01" });
+  assert.equal(c.leadContratoUltimoMes("2027-01", 12), "2027-12");
+  assert.equal(c.leadContratoUltimoMes("2026-11", 3), "2027-01");
+  assert.equal(c.leadContratoLer("", "12", "2027-01").ok, false);
+  assert.equal(c.leadContratoLer("2026-12-15", "0", "2027-01").ok, false);
+  assert.equal(c.leadContratoLer("2026-12-15", "12", "").ok, false);
+  assert.equal(c.leadContratoLer("2026-12-15", "12", "2026-11").ok, false, "1º pagamento antes do início");
+  assert.equal(c.leadContratoLer("2026-12-15", "12", "2026-12").ok, true, "pode pagar no mesmo mês do início");
+});
+
+test("condomínio: vigência padrão 36, quantidade livre e por extenso no contrato (08/12)", () => {
+  const c = novoCtx(base());
+  const padrao = c.leadContratoLer("2026-12-15", "", "", true);
+  assert.equal(padrao.ok, true); assert.equal(padrao.contrato.meses, 36); assert.equal(padrao.contrato.paga, "");
+  assert.equal(c.leadContratoLer("2026-12-15", "26", "", true).contrato.meses, 26);
+  assert.equal(c.leadContratoLer("", "26", "", true).ok, false);
+  assert.equal(c.numExtensoAte120(36), "trinta e seis");
+  assert.equal(c.numExtensoAte120(24), "vinte e quatro");
+  assert.equal(c.numExtensoAte120(12), "doze");
+  assert.equal(c.numExtensoAte120(26), "vinte e seis");
+  assert.equal(c.numExtensoAte120(30), "trinta");
+  assert.equal(c.numExtensoAte120(100), "cem");
+  assert.equal(c.numExtensoAte120(115), "cento e quinze");
+  assert.equal(c.numExtensoAte120(1), "um");
+});

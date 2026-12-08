@@ -206,3 +206,30 @@ test("contratos usam a logo oficial quando ela é passada", () => {
   const sem = N.contratoMercadao({ nome: "X", cotas: 1, valorCota: 100, inicio: "2026-11-01", meses: 1 });
   assert.match(sem, /MGB<span[^>]*>\.<\/span>/);
 });
+
+test("contratoDoLead: leva ao Novo cliente só o que é válido (08/12)", () => {
+  assert.deepEqual(N.contratoDoLead({ contrato: { inicio: "2026-12-15", meses: 18, paga: "2027-01" } }), { inicio: "2026-12-15", meses: 18, paga: "2027-01" });
+  assert.deepEqual(N.contratoDoLead({ contrato: { inicio: "15/12/2026", meses: 0, paga: "2027-1" } }), {});
+  assert.deepEqual(N.contratoDoLead({}), {});
+  assert.deepEqual(N.contratoDoLead(null), {});
+});
+
+test("acoesDoLead: cada lead fechado mostra só o botão do seu produto (08/12)", () => {
+  assert.deepEqual(N.acoesDoLead({ produto: "radio", nome: "Eletran" }), ["radio"]);
+  assert.deepEqual(N.acoesDoLead({ produto: "mercadao", nome: "Loja do Mercadão" }), ["mercadao"]);
+  assert.deepEqual(N.acoesDoLead({ produto: "elev", nome: "TEU MERCADO" }), ["anunciante"]);
+  assert.deepEqual(N.acoesDoLead({ produto: "elev", nome: "Condomínio Neo Ville" }), ["condominio", "anunciante"], "só pelo nome: os dois");
+  assert.equal(N.planoPorMeses(12), "anual"); assert.equal(N.planoPorMeses(6), "semestral"); assert.equal(N.planoPorMeses(18), "");
+  assert.deepEqual(N.acoesDoLead({ produto: "elev", nome: "Lake", condo: { telas: 2 } }), ["condominio"]);
+  assert.deepEqual(N.acoesDoLead({ produto: "condo", nome: "X" }), ["condominio"]);
+  assert.deepEqual(N.acoesDoLead({ produto: "vaapty", nome: "Vaapty Torres" }), ["vaapty"]);
+  assert.equal(N.acoesDoLead({ produto: "", nome: "Sem produto" }).length, 6, "sem produto: mostra todos");
+});
+
+test("validarCondominio: vigência livre entre 1 e 120 meses (08/12)", () => {
+  const base = { nome: "Condomínio Teste", torres: 2, inicio: "2026-12-15" };
+  assert.deepEqual(N.validarCondominio({ ...base, vig: "26" }, []), []);
+  assert.deepEqual(N.validarCondominio(base, []), [], "sem vigência informada continua valendo (padrão 36)");
+  assert.ok(N.validarCondominio({ ...base, vig: "0" }, []).some((e) => /vigência/.test(e)));
+  assert.ok(N.validarCondominio({ ...base, vig: "200" }, []).some((e) => /vigência/.test(e)));
+});

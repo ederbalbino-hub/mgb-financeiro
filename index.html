@@ -4232,7 +4232,7 @@ vCalc();
     }
     const hoje=new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'});
     const nCont='TV-PARC-'+Date.now().toString().slice(-6);
-    const vigExt=vigencia==='36'?'trinta e seis':vigencia==='24'?'vinte e quatro':'doze';
+    const vigExt=numExtensoAte120(vigencia);
     const R=(l,v)=>`<div style="display:flex;margin-bottom:5px;font-size:12.5px;line-height:1.5"><span style="font-weight:600;color:#16294F;min-width:130px;flex-shrink:0">${l}</span><span style="color:#333;border-bottom:1px solid #E3D8BF;flex:1">${v}</span></div>`;
     document.getElementById('parc-output').innerHTML=`
     <div style="padding:22px 28px 18px;border-bottom:3px solid #C0A062">
@@ -4880,7 +4880,17 @@ pRender();
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%"></div>
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Pagamento</label><select class="anunc-form-inp" id="lead-formapg" style="width:100%" title="Permuta: o cliente paga em produto/serviço — cadastre o saldo em Cobrança Mensal › Tela Vertical › Permutas"><option value="faturamento">💰 Faturamento</option><option value="permuta">🔄 Permuta</option></select></div>
-            <div class="anunc-form-field" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo retorno (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
+            <div class="anunc-form-field" id="lead-lembrete-wrap" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo retorno (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
+          </div>
+          <!-- Contrato fechado (08/12, Eder): no estágio Fechado some o "Próximo retorno" e entram início, meses e 1º pagamento -->
+          <div id="lead-contrato-box" style="display:none;border:1.5px solid #15803D;border-radius:10px;padding:10px 12px;background:rgba(21,128,61,.05)">
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px">✅ Contrato fechado</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div class="anunc-form-field" style="flex:1;min-width:150px"><label class="anunc-form-lbl">Data de início *</label><input class="anunc-form-inp" id="lead-ct-inicio" type="date" style="width:100%;color-scheme:light" onchange="leadContratoSugerir()"></div>
+              <div class="anunc-form-field" style="flex:1;min-width:120px"><label class="anunc-form-lbl">Meses fechados *</label><input class="anunc-form-inp" id="lead-ct-meses" type="number" min="1" max="120" step="1" placeholder="12" style="width:100%" oninput="leadContratoResumo()"></div>
+              <div class="anunc-form-field" id="lead-ct-paga-w" style="flex:1;min-width:150px"><label class="anunc-form-lbl">1º pagamento em *</label><input class="anunc-form-inp" id="lead-ct-paga" type="month" style="width:100%;color-scheme:light" onchange="leadContratoResumo()"></div>
+            </div>
+            <div id="lead-ct-resumo" style="font-size:11.5px;color:var(--hint);margin-top:6px" aria-live="polite"></div>
           </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">Observações</label><textarea class="anunc-form-inp" id="lead-obs" rows="2" style="width:100%;resize:vertical;font-family:'DM Sans',sans-serif"></textarea></div>
           <div id="lead-historico-wrap" style="display:none">
@@ -13545,6 +13555,7 @@ function leadChangeStage(id,novoEstagio){
   if(antigo===novoEstagio) return;
   if(l.produto==='condo' && novoEstagio==='fechado' && !(l.condo&&l.condo.telas)){ leadToast('⚠ Abra o lead e preencha os dados do condomínio (telas, moradores…) antes de fechar'); buildLeads(); return; }
   if(l.produto!=='condo' && novoEstagio==='fechado' && !leadFiscalCompleto(l)){ leadToast('⚠ Abra o lead e complete os 🧾 Dados para a nota fiscal (o 🔍 busca pelo CNPJ) antes de fechar — sem endereço a NFS-e não sai'); buildLeads(); return; }
+  if(!leadSemContrato(l.produto) && !leadCtCondo(l.produto) && novoEstagio==='fechado' && !(l.contrato&&leadContratoLer(l.contrato.inicio,l.contrato.meses,l.contrato.paga).ok)){ leadToast('⚠ Abra o lead, marque Fechado e informe início, meses e 1º pagamento do contrato'); buildLeads(); return; }
   l.estagio=novoEstagio;
   const agora=new Date(); if(!l.historico) l.historico=[];
   l.historico.push({data:agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:'Estágio: '+leadStage(antigo).label+' → '+leadStage(novoEstagio).label});
@@ -13827,6 +13838,7 @@ function openLeadModal(mode,id){
   g('lead-valor').value = l && l.valor ? l.valor : '';
   g('lead-formapg').value = l && l.formaPg ? l.formaPg : 'faturamento';
   g('lead-lembrete').value = l ? leadNormalizaLembreteInput(l.lembrete) : '';
+  { const ct=(l&&l.contrato)||{}; g('lead-ct-inicio').value=ct.inicio||''; g('lead-ct-meses').value=ct.meses||''; g('lead-ct-paga').value=ct.paga||''; }
   g('lead-obs').value = l ? (l.obs||'') : '';
   leadFiscalPreencher(l ? l.fiscal : null);
   g('lead-del-btn').style.display = mode==='edit' ? '' : 'none';
@@ -13847,12 +13859,74 @@ let _leadEstagioSel='novo';
 function renderLeadEstagioChips(sel){
   _leadEstagioSel=sel||'novo';
   const box=g('lead-estagio-chips'); if(!box) return;
+  leadContratoMostrar();
   box.innerHTML=LEAD_STAGES.map(s=>`<button type="button" role="radio" aria-checked="${s.id===_leadEstagioSel}" class="lead-produto-chip${s.id===_leadEstagioSel?' on':''}" style="${s.id===_leadEstagioSel?`background:${s.color};`:''}" onclick="renderLeadEstagioChips('${s.id}')">${s.label}</button>`).join('');
+}
+// ── Contrato fechado no lead (08/12/2026, Eder) ──
+// No estágio Fechado o "Próximo retorno" não faz sentido (ele fechou) e some; no lugar entram a data de início, a
+// quantidade de meses e o mês do 1º pagamento. Ficam em lead.contrato = {inicio:'AAAA-MM-DD', meses, paga:'AAAA-MM'} e
+// já chegam preenchidos no Novo cliente (novo.js), que gera o contrato e lança a receita a partir do 1º pagamento.
+const LEAD_CT_IDS=['lead-ct-inicio','lead-ct-meses','lead-ct-paga'];
+// Produtos que não têm contrato gerado no hub: condomínio (parceria, dados próprios), Rádio Moinho (vive no Rádio Ops) e
+// Tarobá (comissão mês a mês). Esses fecham sem início/meses/1º pagamento.
+// Número por extenso de 1 a 120 (vigência do contrato de parceria aceita qualquer quantidade de meses desde 08/12).
+function numExtensoAte120(n){
+  n=parseInt(n,10); if(!(n>=1&&n<=120)) return String(n||'');
+  const U=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const D=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  if(n===100) return 'cem';
+  const c=n>100?'cento e ':'', r=n>100?n-100:n;
+  return c+(r<20?U[r]:D[Math.floor(r/10)]+(r%10?' e '+U[r%10]:''));
+}
+function leadSemContrato(produto){ return ['radioops','taroba'].indexOf(produto)>=0; }
+// Condomínio (parceria, 08/12 Eder): contrato padrão de 36 meses, mas a quantidade fica aberta — há condomínio que já
+// está no ar sem contrato enviado e precisa da quantidade certa. Não paga nada, então não tem "1º pagamento", e nada
+// aqui é obrigatório para fechar (vazio = 36 meses a partir do início informado no Novo cliente).
+function leadCtCondo(produto){ return produto==='condo'; }
+function leadContratoMostrar(){
+  const fechado=_leadEstagioSel==='fechado', condo=(typeof _leadProdutoSel!=='undefined'&&leadSemContrato(_leadProdutoSel));
+  const w=g('lead-lembrete-wrap'); if(w) w.style.display=fechado?'none':'';
+  const b=g('lead-contrato-box'); if(b) b.style.display=(fechado&&!condo)?'':'none';
+  const ehCondo=fechado&&leadCtCondo(_leadProdutoSel);
+  const pw=g('lead-ct-paga-w'); if(pw) pw.style.display=ehCondo?'none':'';
+  const me=g('lead-ct-meses'); if(me) me.placeholder=ehCondo?'36':'12';
+  if(fechado&&!condo) leadContratoResumo();
+}
+// Puro (testável): valida e normaliza o que foi digitado. Devolve {ok, contrato, falta[]}.
+function leadContratoLer(inicio,meses,paga,semPaga){
+  const c={inicio:String(inicio||'').trim(), meses:parseInt(meses,10)||(semPaga&&!String(meses||'').trim()?36:0), paga:semPaga?'':String(paga||'').trim()}, falta=[];
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(c.inicio)) falta.push('a data de início');
+  if(!(c.meses>=1&&c.meses<=120)) falta.push('a quantidade de meses');
+  if(semPaga) return {ok:!falta.length, contrato:c, falta};
+  if(!/^\d{4}-\d{2}$/.test(c.paga)) falta.push('o mês do 1º pagamento');
+  else if(/^\d{4}-\d{2}/.test(c.inicio) && c.paga<c.inicio.slice(0,7)) falta.push('o 1º pagamento (não pode ser antes do início)');
+  return {ok:!falta.length, contrato:c, falta};
+}
+// Último mês cobrado: 1º pagamento + (meses − 1).
+function leadContratoUltimoMes(paga,meses){
+  if(!/^\d{4}-\d{2}$/.test(String(paga||''))||!(meses>=1)) return '';
+  const k=(+paga.slice(0,4))*12+(+paga.slice(5,7)-1)+(meses-1);
+  return Math.floor(k/12)+'-'+String(k%12+1).padStart(2,'0');
+}
+function leadContratoSugerir(){   // escolheu o início e o 1º pagamento está vazio: sugere o mês seguinte
+  const i=g('lead-ct-inicio').value, p=g('lead-ct-paga');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(i)&&p&&!p.value){ const k=(+i.slice(0,4))*12+(+i.slice(5,7)); p.value=Math.floor(k/12)+'-'+String(k%12+1).padStart(2,'0'); }
+  leadContratoResumo();
+}
+function leadContratoResumo(){
+  const r=g('lead-ct-resumo'); if(!r) return;
+  const cd=leadCtCondo(_leadProdutoSel);
+  const x=leadContratoLer(g('lead-ct-inicio').value,g('lead-ct-meses').value,g('lead-ct-paga').value,cd);
+  const mm=k=>k.slice(5,7)+'/'+k.slice(0,4);
+  if(cd){ r.textContent=x.ok ? 'Parceria de '+x.contrato.meses+' meses: de '+mm(x.contrato.inicio.slice(0,7))+' a '+mm(leadContratoUltimoMes(x.contrato.inicio.slice(0,7),x.contrato.meses))+'. Padrão 36; mude a quantidade se o condomínio já estava no ar. Vai preenchido no Novo cliente, que envia o contrato de parceria.'
+      : 'Opcional: informe o início e a quantidade de meses (padrão 36). Sem isso, o Novo cliente pede na hora.'; return; }
+  r.textContent=x.ok ? x.contrato.meses+(x.contrato.meses===1?' cobrança':' cobranças')+': de '+mm(x.contrato.paga)+' a '+mm(leadContratoUltimoMes(x.contrato.paga,x.contrato.meses))+', todo mês. Esses dados já vão preenchidos no Novo cliente.'
+    : 'Preencha '+x.falta.join(', ')+'.';
 }
 // Esc fecha o formulário do lead. Com alteração não salva, o 1º Esc avisa e o 2º descarta.
 let _leadSnap='', _leadEscAviso=0;
 function leadFormSnap(){
-  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel]));
+  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel]));
 }
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
@@ -13935,7 +14009,7 @@ async function leadFiscalCEP(){
   }catch(e){}
 }
 const LC_IDS={endereco:'lc-endereco',bairro:'lc-bairro',zona:'lc-zona',tipo:'lc-tipo',torres:'lc-torres',telas:'lc-telas',moradores:'lc-moradores',unidades:'lc-unidades',ini:'lc-ini'};
-function leadCondoBoxToggle(){ const b=g('lead-condo-box'); if(b) b.style.display=_leadProdutoSel==='condo'?'':'none'; }
+function leadCondoBoxToggle(){ const b=g('lead-condo-box'); if(b) b.style.display=_leadProdutoSel==='condo'?'':'none'; try{ leadContratoMostrar(); }catch(e){} }
 let _leadCondoFoto='';
 function leadCondoFotoMostrar(){
   const im=g('lc-foto-prev'), x=g('lc-foto-x'); if(!im) return;
@@ -14104,7 +14178,11 @@ function saveLeadModal(){
   const origem=g('lead-origem').value||'';
   const valor=parseFloat(g('lead-valor').value)||0;
   const formaPg=g('lead-formapg').value||'faturamento';
-  const lembrete=g('lead-lembrete').value||'';
+  const _jaFechado=curLeadId!=null&&((leads.find(x=>x.id===curLeadId)||{}).estagio==='fechado');
+  // Fechado não tem campo de retorno: ao FECHAR o retorno é limpo; em lead que já estava fechado, mantém o que houver
+  // (o "registrar contato" do funil ainda pode marcar um retorno de pós-venda) em vez de apagar escondido.
+  const lembrete=_leadEstagioSel==='fechado' ? (_jaFechado?((leads.find(x=>x.id===curLeadId)||{}).lembrete||''):'') : (g('lead-lembrete').value||'');
+  const ctLido=leadContratoLer(g('lead-ct-inicio').value,g('lead-ct-meses').value,g('lead-ct-paga').value,leadCtCondo(_leadProdutoSel));
   const obs=g('lead-obs').value.trim();
   const condo=_leadProdutoSel==='condo'?leadCondoLer():null;
   if(condo && _leadEstagioSel==='fechado' && !condo.telas){ leadToast('⚠ Informe o nº de telas do condomínio para fechar'); g('lc-telas').focus(); return; }
@@ -14113,6 +14191,12 @@ function saveLeadModal(){
   if(_leadEstagioSel==='fechado' && _leadProdutoSel!=='condo' && !(fiscal.logradouro&&fiscal.numero&&fiscal.bairro&&fiscal.cidade&&fiscal.uf&&fiscal.cep)){
     const estAtual=curLeadId!=null?((leads.find(x=>x.id===curLeadId)||{}).estagio):'novo';
     if(estAtual!=='fechado'){ const d=g('lead-fiscal-box'); if(d) d.open=true; leadToast('⚠ Complete os 🧾 Dados para a nota fiscal antes de fechar — o botão 🔍 preenche tudo pelo CNPJ'); return; }
+  }
+  // Fechar exige início, meses e 1º pagamento (08/12). Lead que JÁ estava fechado sem esses dados continua salvando.
+  if(_leadEstagioSel==='fechado' && !leadSemContrato(_leadProdutoSel) && !leadCtCondo(_leadProdutoSel) && !ctLido.ok){
+    const estAtual2=curLeadId!=null?((leads.find(x=>x.id===curLeadId)||{}).estagio):'novo';
+    const algum=LEAD_CT_IDS.some(i=>(g(i).value||'').trim());
+    if(estAtual2!=='fechado'||algum){ leadContratoMostrar(); leadToast('⚠ Contrato fechado: informe '+ctLido.falta.join(', ')); g('lead-ct-inicio').focus(); return; }
   }
   let l;
   const estagio=_leadEstagioSel||'novo';
@@ -14130,10 +14214,11 @@ function saveLeadModal(){
       if(lembrete!==(l.lembrete||'')) leadLog(l, lembrete
         ? '📅 Retorno marcado pra '+lembrete.slice(0,10).split('-').reverse().join('/')+(lembrete.indexOf('T')>0?' às '+lembrete.slice(11,16):'')
         : '📅 Retorno removido');
-      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.aniversario=aniversario; l.finNome=finNome; l.finTel=finTel; l.finEmail=finEmail; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); leadFinSyncInfo(l); }
+      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.aniversario=aniversario; l.finNome=finNome; l.finTel=finTel; l.finEmail=finEmail; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; leadContratoGuardar(l,estagio,ctLido); if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); leadFinSyncInfo(l); }
   } else {
     l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, aniversario, finNome, finTel, finEmail, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};
     if(condo) l.condo=condo;
+    leadContratoGuardar(l,estagio,ctLido);
     leads.push(l);
   }
   closeLeadModal();
@@ -14145,6 +14230,13 @@ function saveLeadModal(){
   buildLeads();
   scheduleSave();
   if(l){ leadSyncCalendar(l).then(buildLeads); leadAnivSyncCalendar(l); } // em segundo plano — não trava o salvar
+}
+function leadContratoGuardar(l,estagio,lido){
+  if(estagio!=='fechado'||leadSemContrato(l.produto)||!lido||!lido.ok) return;
+  const a=l.contrato||{}, c=lido.contrato;
+  if(a.inicio===c.inicio&&a.meses===c.meses&&a.paga===c.paga) return;
+  l.contrato=c;
+  try{ leadLog(l,'📄 Contrato: início '+c.inicio.split('-').reverse().join('/')+' · '+c.meses+(c.meses===1?' mês':' meses')+(c.paga?' · 1º pagamento '+c.paga.slice(5,7)+'/'+c.paga.slice(0,4):' · parceria (condomínio)')); }catch(e){}
 }
 function deleteLead(){
   if(curLeadId==null) return;
@@ -16744,9 +16836,9 @@ function renderRadioOps(data){
 }
 function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC+'?rel=1&chave='+encodeURIComponent(k)+'&mes='+mes,'_blank'); }
 </script>
-<script src="lancar.js?v=20261127q2"></script>
+<script src="lancar.js?v=20261208"></script>
 <script src="dialogo.js?v=20261201a"></script>
-<script src="novo.js?v=20261130aud"></script>
+<script src="novo.js?v=20261208"></script>
 <script src="acesso.js?v=20261204"></script>
 <script src="inicio.js?v=20261208"></script>
 <script src="faturamento.js?v=20261207c"></script>

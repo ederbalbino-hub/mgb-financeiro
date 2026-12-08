@@ -107,6 +107,9 @@ test("despesa da Tela Vertical paga do bolso do sócio vai só para a conta dele
   const x = L.lancamentoSocio({ ...base, quemPagou: "jadson", lancadoPor: "Karen" }, 7);
   assert.equal(x.id, 7); assert.equal(x.item, "Spot"); assert.equal(x.valor, 120.5); assert.equal(x.pagoPor, "jadson");
   assert.equal(x.tipo, "despesa"); assert.equal(x.data, "2026-11-20"); assert.equal(x.descricao, "Gasolina instalação · Posto X");
+  // 08/12 (Eder): equipamento/instalação pago do bolso é investimento — sem `tipo`, não entra na despesa do mês
+  const inv = L.lancamentoSocio({ ...base, quemPagou: "jadson", investimento: true }, 8);
+  assert.equal("tipo" in inv, false); assert.equal(inv.pagoPor, "jadson"); assert.equal(inv.valor, 120.5);
   assert.deepEqual(L.validarDespesa({ ...base, quemPagou: "jadson" }), []);
   assert.ok(L.validarDespesa({ ...base, quemPagou: "jadson", destino: "vaapty", item: "A" }).some((e) => /Jadson/.test(e)));
   assert.ok(L.validarDespesa({ ...base, quemPagou: "eder", forma: "mensal", meses: 3 }).some((e) => /à vista/.test(e)));

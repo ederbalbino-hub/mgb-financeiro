@@ -47,6 +47,7 @@
     else if (jaExiste(d.nome, existentes)) erros.push('Já existe um condomínio com esse nome na Tela Vertical.');
     if (!(parseInt(d.torres, 10) > 0)) erros.push('Informe o número de torres.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.inicio || '')) erros.push('Informe a data de início.');
+    if (d.vig !== undefined && !(parseInt(d.vig, 10) >= 1 && parseInt(d.vig, 10) <= 120)) erros.push('Informe a vigência em meses (padrão 36).');
     if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) erros.push('O e-mail do síndico parece incompleto.');
     return erros;
   }
@@ -332,6 +333,9 @@
   var api = {
     PRODUTO_LEAD: PRODUTO_LEAD,
     leadsParaProduto: leadsParaProduto,
+    contratoDoLead: contratoDoLead,
+    planoPorMeses: planoPorMeses,
+    acoesDoLead: acoesDoLead,
     normalizarCNPJ: normalizarCNPJ,
     MERCADAO: MERCADAO,
     contaMercadao: contaMercadao,
@@ -438,6 +442,43 @@
   function fechar() { var el = doc.getElementById('mgb-novo'); if (el) el.remove(); doc.removeEventListener('keydown', escFecha); }
   function escFecha(e) { if (e.key === 'Escape') fechar(); }
 
+  // 08/12 (Eder): início, meses e 1º pagamento informados no lead FECHADO (lead.contrato) já chegam preenchidos aqui.
+  // Puro: devolve só o que é válido, pra nunca gravar lixo no formulário.
+  function contratoDoLead(lead) {
+    var c = (lead && lead.contrato) || {}, o = {};
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(c.inicio || ''))) o.inicio = c.inicio;
+    var m = parseInt(c.meses, 10); if (m >= 1 && m <= 120) o.meses = m;
+    if (/^\d{4}-\d{2}$/.test(String(c.paga || ''))) o.paga = c.paga;
+    return o;
+  }
+  // Plano da Tela Vertical que corresponde aos meses do CRM (o formulário usa plano, não duração livre).
+  function planoPorMeses(m) { return { 1: 'mensal', 3: 'trimestral', 6: 'semestral', 12: 'anual' }[m] || ''; }
+  function aplicarContratoDoLead(el, lead) {
+    if (!lead) return;
+    var c = contratoDoLead(lead), i = el.querySelector('#nv-inicio'), p = el.querySelector('#nv-paga'), v = el.querySelector('#nv-vig'), pl = el.querySelector('#nv-plano');
+    var aviso = '';
+    if (i && c.inicio) i.value = c.inicio;
+    if (p && c.paga) p.value = c.paga;
+    if (v && c.meses && v.tagName !== 'SELECT') v.value = String(c.meses);          // condomínio: campo numérico livre
+    else if (v && c.meses) {
+      if (!Array.prototype.some.call(v.options, function (o) { return +o.value === c.meses; })) {
+        var op = doc.createElement('option'); op.value = String(c.meses); op.textContent = c.meses + (c.meses === 1 ? ' mês' : ' meses') + ' (do CRM)'; v.appendChild(op);
+      }
+      v.value = String(c.meses);
+    } else if (pl && c.meses) {
+      if (planoPorMeses(c.meses)) pl.value = planoPorMeses(c.meses);
+      else aviso = 'No CRM este contrato foi fechado por ' + c.meses + ' meses, mas a Tela Vertical só tem plano de 1, 3, 6 ou 12 meses. Escolha o plano e confira com o Eder.';
+    } else if (!v && !pl && c.meses && c.meses !== 12 && lead.produto === 'vaapty' && el.querySelector('#nv-inicio')) {
+      aviso = 'No CRM este contrato foi fechado por ' + c.meses + ' meses, mas este contrato é sempre de 12 meses. Confira com o Eder antes de criar.';
+    }
+    var velho = el.querySelector('#nv-aviso-crm'); if (velho) velho.parentNode.removeChild(velho);
+    if (aviso) {
+      var a = doc.createElement('p'); a.id = 'nv-aviso-crm'; a.setAttribute('role', 'alert');
+      a.style.cssText = 'margin:0 0 12px;padding:10px 12px;border:1.5px solid #B45309;border-radius:10px;background:rgba(180,83,9,.08);color:#7a3d06;font-size:13.5px;font-weight:600';
+      a.textContent = '⚠ ' + aviso;
+      var alvo = el.querySelector('.corpo'); if (alvo) alvo.insertBefore(a, alvo.firstChild);
+    }
+  }
   function moldura(titulo, corpo, voltar) {
     var el = doc.getElementById('mgb-novo');
     if (!el) {
@@ -453,6 +494,7 @@
     el.innerHTML = '<div class="box"><div class="top"><h2>' + esc(titulo) + '</h2><div style="display:flex;gap:8px">' +
       (voltar ? '<button type="button" class="x" data-novo="inicio">Voltar</button>' : '') +
       '<button type="button" class="x" data-novo="fechar">Fechar</button></div></div><div class="corpo">' + corpo + '</div></div>';
+    try { aplicarContratoDoLead(el, leadAtual); } catch (e) {}
     el.querySelectorAll('[data-novo]').forEach(function (b) {
       b.addEventListener('click', function () {
         var a = b.getAttribute('data-novo');
@@ -469,7 +511,20 @@
     condominio: 'Condomínio', anunciante: 'Anunciante Tela Vertical', vaapty: 'Unidade Vaapty',
     radio: 'Rádio interna', mercadao: 'Anunciante Mercadão', tv: 'TV interna', avulsa: 'Venda avulsa'
   };
-  var ACOES_DO_LEAD = { elev: ['condominio', 'anunciante'], radio: ['radio', 'mercadao'], mercadao: ['mercadao'], vaapty: ['vaapty'], tv: ['tv'] };
+  // 08/12 (Eder: "se a Eletran é rádio interna, por que aparece o Mercadão?"): cada lead fechado mostra SÓ o botão do
+  // produto dele. Rádio Interna (a loja tem a própria rádio) e Rádio Mercadão (loja que anuncia na rádio do Mercadão,
+  // por cota) são produtos diferentes no CRM. Tela Vertical: quem tem dados de condomínio, ou nome de condomínio, é
+  // parceria (Condomínio); o resto é anunciante. Para cadastrar em outro produto, use os cartões de produto logo abaixo.
+  function acoesDoLead(l) {
+    if (!l) return [];
+    if (l.produto === 'elev') {
+      if (l.condo && l.condo.telas) return ['condominio'];
+      // só o nome parece de condomínio: pode ser o prédio ou uma empresa com esse nome — mostra os dois, condomínio primeiro
+      return /^\s*(condom[ií]nio|residencial|edif[ií]cio)\b/i.test(String(l.nome || '')) ? ['condominio', 'anunciante'] : ['anunciante'];
+    }
+    var T = { condo: ['condominio'], radio: ['radio'], mercadao: ['mercadao'], vaapty: ['vaapty'], tv: ['tv'] };   // aqui dentro: os testes rodam sem o navegador
+    return T[l.produto] || ['condominio', 'anunciante', 'radio', 'mercadao', 'vaapty', 'tv'];
+  }
 
   function leadPorId(id) { return listaLeads().filter(function (l) { return String(l.id) === String(id); })[0] || null; }
 
@@ -509,7 +564,7 @@
     leadAtual = null;
     var pend = leadsPendentes(listaLeads());
     var crm = pend.length ? pend.map(function (l) {
-      var acoes = ACOES_DO_LEAD[l.produto] || ['condominio', 'anunciante', 'radio', 'mercadao', 'vaapty', 'tv'];
+      var acoes = acoesDoLead(l);
       return linhaLead(l, acoes);
     }).join('') : '<p class="sub">Nenhum cliente fechado esperando cadastro. Quando o Eder marcar um lead como Fechado no CRM, ele aparece aqui.</p>';
 
@@ -641,6 +696,9 @@
       Object.keys(salvo.valores).forEach(function (id) { var m = /^nv-instval-(\d+)$/.exec(id); if (m && typeof addLinhaInst === 'function') addLinhaInst(+m[1]); });   // recria as linhas extras de despesa
       Object.keys(salvo.valores).forEach(function (id) { var e = doc.getElementById(id); if (e && !e.readOnly && salvo.valores[id] !== '') { e.value = salvo.valores[id]; e.dispatchEvent(new Event('input', { bubbles: true })); } });
       st.textContent = 'Rascunho de ' + new Date(salvo.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' carregado. Confira e crie quando estiver pronto.';
+      // início, duração e 1º pagamento informados no CRM valem mais que o rascunho antigo
+      try { var raiz = doc.getElementById('mgb-novo'); if (raiz && leadAtual && leadAtual.contrato) { aplicarContratoDoLead(raiz, leadAtual);
+        ['nv-inicio', 'nv-paga', 'nv-vig', 'nv-plano'].forEach(function (id) { var e = doc.getElementById(id); if (e) { e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }); } } catch (e) {}
     }
   }
   function apagarRascunho() { try { delete rascunhos()[chaveRascunho()]; } catch (e) {} }
@@ -704,7 +762,7 @@
       '<section class="card"><div class="sec">3 · Estrutura e contrato</div><div class="campos">' +
       campo('torres', 'Número de torres *', '1', 'number', ' min="1"') + campo('telas', 'Número de telas', '1', 'number', ' min="1"') +
       campo('apts', 'Número de apartamentos', '', 'number', ' min="0"') + campo('inicio', 'Início *', ini, 'date') +
-      '<label class="f" for="nv-vig">Vigência<select id="nv-vig"><option value="36">36 meses (renovação automática)</option><option value="24">24 meses (renovação automática)</option><option value="12">12 meses (renovação automática)</option></select></label>' +
+      '<label class="f" for="nv-vig">Vigência (meses) *<input id="nv-vig" type="number" min="1" max="120" step="1" value="36" title="Padrão do contrato de parceria: 36 meses, com renovação automática. Mude só se o condomínio já estava no ar e faltam menos meses, ou se foi negociado outro prazo."></label>' +
       '</div></section>' +
       '<section class="card"><div class="sec">4 · Instalação (opcional)</div><div class="campos">' +
       campo('instval', 'Custo da instalação (R$)', '', 'number', ' min="0" step="0.01"') +
@@ -865,7 +923,10 @@
     try {
       set('p-razao', d.nome); set('p-cnpj', d.cnpj); set('p-end', d.end); set('p-sindico', d.sindico);
       set('p-cpf', d.cpf); set('p-email', d.email); set('p-wpp', d.wpp); set('p-torres', d.torres);
-      set('p-apts', d.apts); set('p-telas', d.telas); set('p-bairro', d.bairro); set('p-vigencia', d.vig); set('p-inicio', d.inicio);
+      set('p-apts', d.apts); set('p-telas', d.telas); set('p-bairro', d.bairro); set('p-inicio', d.inicio);
+      // vigência livre: o seletor do contrato só tem 36/24/12 — acrescenta a quantidade digitada
+      var pv = doc.getElementById('p-vigencia'), vg = String(parseInt(d.vig, 10) || 36);
+      if (pv) { if (!Array.prototype.some.call(pv.options, function (o) { return o.value === vg; })) { var o2 = doc.createElement('option'); o2.value = vg; o2.textContent = vg + ' meses (renovação automática)'; pv.appendChild(o2); } pv.value = vg; }
       global.parcGerar();
     } catch (e) {
       return Promise.resolve({ ok: false, msg: 'Não consegui gerar o contrato: ' + esc(e.message) + '. Gere pela aba Contratos › Parceria Cond.' });
@@ -1675,7 +1736,7 @@
   // Home: avisos de "fechado no CRM, esperando cadastro" — abre direto o cadastro certo do cliente (ou a tela de produtos, se o lead admite mais de um).
   function abrirLead(id) {
     var l = leadPorId(id); if (!l) return abrir();
-    var acoes = ACOES_DO_LEAD[l.produto] || [];
+    var acoes = l.produto ? acoesDoLead(l) : [];
     if (acoes.length === 1) return abrirForm(acoes[0], l);
     return abrir();
   }
