@@ -102,3 +102,21 @@ test("Faturamento: regravar a emissão (sincronizar com o Asaas) não apaga a ba
   c.fFatGuardar({ id: "c8", status: "emitida", modo: "ambos", valor: 300 });
   assert.equal(c.fatEmissoes["c8|2026-11"].pgManual, undefined);
 });
+
+test("Tarobá: gravar valor/inicio por cima do mapa NÃO apaga o histórico mês a mês (08/12)", () => {
+  const c = novoCtx(base());
+  // o que as telas genéricas deixavam: o mapa mês a mês com valor/inicio/meses grudados por cima
+  c.rec.taroba = { "Rádio Tarobá Londrina": { "2026-09": 1500, "2026-10": 1700.5, "2026-11": 1586.14, valor: 1800, inicio: "2026-12", meses: 12 } };
+  assert.equal(c.recTarobaGetMes("Rádio Tarobá Londrina", 2026, 8), 1500);
+  assert.equal(c.recTarobaGetMes("Rádio Tarobá Londrina", 2026, 9), 1700.5);
+  assert.equal(c.recTarobaGetMes("Rádio Tarobá Londrina", 2026, 10), 1586.14);
+  assert.equal(c.recTarobaGetMes("Rádio Tarobá Londrina", 2026, 11), 1800, "o mês de início entra");
+  assert.equal("valor" in c.rec.taroba["Rádio Tarobá Londrina"], false);
+  // mês de início já lançado: o valor digitado no mês vale
+  assert.deepEqual({ ...c.tarobaLimparMapa({ "2026-12": 900, valor: 1800, inicio: "2026-12" }) }, { "2026-12": 900 });
+  // formato antigo puro continua migrando
+  assert.deepEqual({ ...c.tarobaLimparMapa({ valor: 500, inicio: "2026-08", meses: 12 }) }, { "2026-08": 500 });
+  assert.deepEqual({ ...c.tarobaLimparMapa({ valor: 0, inicio: "", meses: 12 }) }, {});
+  c.recTarobaSetMes("Rádio Tarobá Londrina", 2027, 0, 2000);
+  assert.equal(c.recTarobaGetMes("Rádio Tarobá Londrina", 2026, 8), 1500);
+});

@@ -6569,6 +6569,7 @@ function fNotaRegistrarReceita(nota,d){
   if(hubReal){
     if(d.tipo==='mensal'){
       if(cobre(d.mod,d.item)) msg='Cliente já tem contrato mensal ativo — não mexi nele; liguei só o status do boleto à receita de '+mesTxt;
+      else if(d.mod==='taroba'){ recTarobaSetMes(d.item,+mes.slice(0,4),+mes.slice(5,7)-1,d.valor); msg='Tarobá é lançada mês a mês: registrei '+f(d.valor)+' em '+mesTxt+' para '+d.item+' (os outros meses não mudam)'; }
       else { rec[d.mod][d.item]={valor:d.valor,inicio:mes,meses:d.meses}; msg='Contrato mensal de '+d.item+': '+f(d.valor)+' por '+d.meses+' mês(es) a partir de '+mesTxt+' (entra no Faturamento todo mês)'; }
       ligar(d.mod,d.item);
     } else if(cobre(d.mod,d.item)){ ligar(d.mod,d.item); msg='Esse mês já está na receita mensal dele — só liguei o status do boleto'; }
@@ -7964,7 +7965,9 @@ function fFatIncSalvar(){
   const mid=v.slice(0,i), item=v.slice(i+1);
   const valor=fRecParseValor(document.getElementById('f-inc-valor').value), inicio=document.getElementById('f-inc-inicio').value, meses=parseInt(document.getElementById('f-inc-meses').value,10)||12;
   if(!(valor>0)||!/^\d{4}-\d{2}$/.test(inicio)){ res.innerHTML='<div class="ferr-info" style="color:var(--red)">Informe valor e mês de início.</div>'; return; }
-  rec[mid]=rec[mid]||{}; rec[mid][item]={...(rec[mid][item]||{}),valor,inicio,meses};
+  rec[mid]=rec[mid]||{};
+  if(mid==='taroba') recTarobaSetMes(item,+inicio.slice(0,4),+inicio.slice(5,7)-1,valor);   // Tarobá é mês a mês: lança só o mês informado, sem tocar no histórico
+  else rec[mid][item]={...(rec[mid][item]||{}),valor,inicio,meses};
   // o cadastro às vezes tem outro nome (ex.: "Vaapty - JK" × "Vaapty JK"): puxa CNPJ/e-mail/telefone do parecido
   clientesInfo[mid]=clientesInfo[mid]||{}; const atual=clientesInfo[mid][item]||{}; const n=fNormNome(item);
   const kp=Object.keys(clientesInfo[mid]).find(k=>k!==item&&(fNormNome(k)===n||(n.length>=5&&(fNormNome(k).includes(n)||n.includes(fNormNome(k)))&&fNormNome(k).length>=5)));
@@ -9125,14 +9128,24 @@ function ymKey(ano,mes){ return ano+'-'+String(mes+1).padStart(2,'0'); }
 function tarobaRecMap(item){
   if(!rec['taroba']) rec['taroba']={};
   let v=rec['taroba'][item];
-  if(v && typeof v==='object' && 'valor' in v && 'inicio' in v){
-    const migrado={};
-    if(v.valor && v.inicio) migrado[v.inicio]=v.valor;
-    v=migrado;
+  // 08/12/2026 (Eder: "a receita da Tarobá dos meses anteriores está se perdendo"): esta migração trocava o mapa INTEIRO
+  // por um mês só sempre que apareciam os campos valor/inicio — e telas genéricas ("Incluir cliente no faturamento",
+  // "Registrar receita" da nota avulsa) gravavam valor/inicio/meses POR CIMA do mapa da Tarobá. Resultado: o histórico
+  // mês a mês sumia. Agora a limpeza PRESERVA todo mês já lançado e só acrescenta o mês de início se ele estiver vazio.
+  if(v && typeof v==='object' && ('valor' in v || 'inicio' in v || 'meses' in v)){
+    v=tarobaLimparMapa(v);
     rec['taroba'][item]=v;
   }
   if(!v || typeof v!=='object'){ v={}; rec['taroba'][item]=v; }
   return v;
+}
+// Puro (testável): fica só com as chaves 'AAAA-MM' de valor positivo; o formato antigo {valor,inicio} vira o mês de início
+// SEM apagar o que já existe.
+function tarobaLimparMapa(v){
+  const out={};
+  Object.keys(v||{}).forEach(k=>{ if(/^\d{4}-\d{2}$/.test(k) && Number(v[k])>0) out[k]=Number(v[k]); });
+  if(v && Number(v.valor)>0 && /^\d{4}-\d{2}$/.test(String(v.inicio||'')) && !(out[v.inicio]>0)) out[v.inicio]=Number(v.valor);
+  return out;
 }
 function recTarobaGetMes(item,ano,mes){ return tarobaRecMap(item)[ymKey(ano,mes)]||0; }
 function recTarobaSetMes(item,ano,mes,valor){
