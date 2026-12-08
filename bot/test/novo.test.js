@@ -107,6 +107,15 @@ test("contrato padrão de rádio interna traz partes, valor, vigência e nota", 
   assert.match(html, /nota fiscal de serviço/);
   assert.match(html, /IPCA\/IBGE[^<]*negativa ou igual a zero[^<]*IGP-M\/FGV/);
   assert.doesNotMatch(html, /torre/i);
+  // 08/12 (Eder): gestão de rádio interna — som por conta do cliente, ECAD do cliente, box em comodato, curadoria e gravação
+  assert.match(html, /Gestão de Rádio Interna/);
+  assert.match(html, /infraestrutura de som/);
+  assert.match(html, /caixas acústicas, amplificador/);
+  assert.match(html, /ECAD<\/strong>[^<]*[\s\S]*responsabilidade exclusiva do CONTRATANTE/);
+  assert.match(html, /comodato/);
+  assert.match(html, /curadoria e programação musical/);
+  assert.match(html, /independe de haver comercialização de publicidade/);
+  assert.match(html, /CLÁUSULA 10ª — DO FORO/);
   const semNota = N.contratoRadioInterna({ nome: "X", valor: 100, inicio: "2026-11-01", meses: 6, nf: "boleto" });
   assert.doesNotMatch(semNota, /nota fiscal/);
   const xss = N.contratoRadioInterna({ nome: "<script>x</script>", valor: 1, inicio: "2026-11-01" });
@@ -149,7 +158,7 @@ test("contrato Mercadão: cotas, inserções, valor, vigência e pagamento", () 
   assert.match(mensal, /dia 5/);
   const adiant = N.contratoMercadao({ ...base, pagamento: "adiantado" });
   assert.match(adiant, /Pagamento único e antecipado de <strong>R\$ 1\.200,00/);
-  assert.doesNotMatch(N.contratoMercadao({ ...base, nome: "<img src=x>" }), /<img/);
+  assert.doesNotMatch(N.contratoMercadao({ ...base, nome: "<img src=x>" }), /<img src=x/);   // o cabeçalho agora tem a imagem do logo oficial
 });
 
 // ── Revisão de 11/10: CRM como base, TV interna, CNPJ ────────────────
@@ -192,7 +201,10 @@ test("TV interna: contrato padrão próprio, custo informado", () => {
   const html = N.contratoRadioInterna({ nome: "Academia Z", valor: 300, inicio: "2026-11-01", meses: 12, servico: "tv" });
   assert.match(html, /TV Interna/);
   assert.match(html, /TV corporativa/);
-  assert.doesNotMatch(html, /ECAD/);
+  assert.match(html, /infraestrutura de exibição/);
+  assert.match(html, /ECAD[^<]*[\s\S]*responsabilidade exclusiva do CONTRATANTE/);
+  assert.match(html, /comodato/);
+  assert.doesNotMatch(html, /caixas acústicas/);
   assert.equal(N.sobraRadio(300, 0), 300);
   const d = N.despesaRadio("2026-11-01", 12, "90", "Licença da TV interna");
   assert.equal(d.u, 90);
@@ -204,7 +216,7 @@ test("contratos usam a logo oficial quando ela é passada", () => {
   const com = N.contratoRadioInterna({ nome: "X", valor: 1, inicio: "2026-11-01" }, { logo: "data:image/png;base64,AAA" });
   assert.match(com, /<img src="data:image\/png;base64,AAA"/);
   const sem = N.contratoMercadao({ nome: "X", cotas: 1, valorCota: 100, inicio: "2026-11-01", meses: 1 });
-  assert.match(sem, /MGB<span[^>]*>\.<\/span>/);
+  assert.match(sem, /marca\/mgb-logo-roxo\.png/, "sem a imagem carregada, usa o endereço do logo oficial");
 });
 
 test("contratoDoLead: leva ao Novo cliente só o que é válido (08/12)", () => {

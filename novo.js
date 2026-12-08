@@ -129,23 +129,36 @@
     var T = function (t) { return '<div style="font-family:Syne,sans-serif;font-size:11.5px;font-weight:700;color:#2A1760;margin:14px 0 4px;letter-spacing:.3px">' + t + '</div><div style="height:1px;background:#EAD9FF;margin:4px 0 10px"></div>'; };
     var C = function (t, corpo) { return '<div style="font-weight:700;color:#2A1760;font-size:12px;margin-bottom:3px">' + t + '</div><div style="color:#444;line-height:1.55;font-size:11.5px;margin-bottom:8px">' + corpo + '</div>'; };
     var mesesTxt = meses + ' (' + (EXT_MESES[meses] || meses) + ') meses';
+    // 08/12/2026 (Eder): contrato de PRESTAÇÃO DE SERVIÇOS DE GESTÃO — vale mesmo onde a MGB não vende publicidade
+    // (ex.: Arel). Deixa escrito: o serviço é digital; o som (ou as telas) é por conta do cliente; a MGB grava os spots,
+    // faz a curadoria musical (ou a parte visual, na TV) e cede o box em comodato; o ECAD é do cliente.
     var tv = d.servico === 'tv';
     var S = tv ? {
-      nome: 'TV Interna',
-      objeto: '1.1. Prestação, pela CONTRATADA, do serviço de TV interna (TV corporativa) na unidade do CONTRATANTE identificada acima: exibição de conteúdo institucional, ofertas, informativos e programação do CONTRATANTE em tela(s) na unidade, operada e atualizada remotamente pela CONTRATADA.',
-      c31: '3.1. Manter a programação da TV em funcionamento durante o horário de atendimento da unidade, com conteúdo adequado ao perfil do estabelecimento.',
-      c32: '3.2. Produzir e exibir as peças do CONTRATANTE a partir do material ou das informações enviadas por ele, no prazo de até 3 (três) dias úteis após a aprovação.',
-      c41: '4.1. Manter na unidade a energia elétrica e a conexão de internet necessárias à exibição, zelando pelos equipamentos instalados.',
-      c43: 'qualquer falha na exibição',
-      c5: '5.1. As peças, vinhetas e conteúdos produzidos pela CONTRATADA são licenciados ao CONTRATANTE exclusivamente para exibição na TV interna da unidade contratada durante a vigência deste contrato.'
+      nome: 'Gestão de TV Interna', curto: 'TV interna', meio: 'tela',
+      objeto: '1.1. Prestação, pela CONTRATADA, do serviço de <strong>gestão de TV interna (TV corporativa)</strong> na unidade do CONTRATANTE identificada acima, compreendendo: (a) criação e atualização das peças visuais do CONTRATANTE — artes, vídeos curtos, ofertas, avisos e conteúdo institucional; (b) organização da grade de exibição, adequada ao perfil do estabelecimento; (c) operação, atualização e monitoramento remotos da programação.' +
+        '<br>1.2. O serviço é <strong>digital</strong>: a CONTRATADA entrega e opera a programação por meio de equipamento reprodutor (box) e de plataforma de gestão. Não estão incluídos o fornecimento, a instalação e a manutenção das telas (TVs ou monitores) e de sua infraestrutura, que são de responsabilidade do CONTRATANTE (Cláusula 5ª).',
+      visual: '<br>4.6. Criar as peças visuais a partir das informações, marcas, fotos e vídeos enviados pelo CONTRATANTE, nos formatos e na duração adequados à tela, e submetê-las à aprovação antes da exibição.',
+      c41: '4.1. Manter a programação da TV em funcionamento durante o horário de atendimento da unidade, com conteúdo adequado ao perfil do estabelecimento.',
+      c42: '4.2. Produzir e exibir as peças do CONTRATANTE no prazo de até 3 (três) dias úteis após a aprovação.',
+      infra: '5.1. Providenciar e manter, por sua conta, a <strong>infraestrutura de exibição</strong> da unidade: tela(s) — TV ou monitor com entrada HDMI —, suporte e fixação, ponto de energia junto a cada tela e o cabeamento necessário, tudo em condições de funcionamento.',
+      manut: '5.3. A manutenção, o conserto e a substituição das telas e de sua instalação são de responsabilidade do CONTRATANTE. A CONTRATADA não responde por interrupções causadas por falha das telas, da energia elétrica ou da internet da unidade.',
+      material: '5.4. Enviar com antecedência as informações e o material das campanhas (marcas, fotos, vídeos, preços e ofertas), respondendo pelo conteúdo, pela veracidade das informações divulgadas e por possuir os direitos de uso das marcas e imagens enviadas, inclusive imagem de pessoas.',
+      falha: 'qualquer falha na exibição',
+      autor: '6.1. As artes, vídeos e demais peças produzidos pela CONTRATADA são licenciados ao CONTRATANTE exclusivamente para exibição na TV interna da unidade contratada durante a vigência deste contrato.' +
+        '<br>6.2. O recolhimento de direitos autorais de execução pública (ECAD) e de quaisquer outras taxas devidas pela exibição de músicas, canais de TV ou obras de terceiros no estabelecimento é de <strong>responsabilidade exclusiva do CONTRATANTE</strong>, não estando incluído no valor deste contrato.'
     } : {
-      nome: 'Rádio Interna',
-      objeto: '1.1. Prestação, pela CONTRATADA, do serviço de rádio interna na unidade do CONTRATANTE identificada acima: programação musical ambiente, vinhetas e veiculação de spots institucionais e de ofertas do CONTRATANTE, operada e atualizada remotamente pela CONTRATADA.',
-      c31: '3.1. Manter a rádio em funcionamento durante o horário de atendimento da unidade, com programação adequada ao perfil do estabelecimento.',
-      c32: '3.2. Produzir e veicular os spots do CONTRATANTE a partir do material ou das informações enviadas por ele, no prazo de até 3 (três) dias úteis após a aprovação do texto.',
-      c41: '4.1. Manter na unidade o sistema de som (caixas, amplificador) e a conexão de internet necessários à reprodução da rádio.',
-      c43: 'qualquer falha na reprodução',
-      c5: '5.1. Os spots, vinhetas e locuções produzidos pela CONTRATADA são licenciados ao CONTRATANTE exclusivamente para veiculação na rádio interna da unidade contratada durante a vigência deste contrato.<br>5.2. Eventuais obrigações de recolhimento de direitos autorais de execução pública musical (ECAD) relativas ao estabelecimento seguem a legislação aplicável.'
+      nome: 'Gestão de Rádio Interna', curto: 'rádio interna', meio: 'rádio',
+      objeto: '1.1. Prestação, pela CONTRATADA, do serviço de <strong>gestão de rádio interna</strong> na unidade do CONTRATANTE identificada acima, compreendendo: (a) curadoria e programação musical adequada ao perfil do estabelecimento; (b) criação, gravação (locução) e veiculação de spots, vinhetas e avisos institucionais e de ofertas do CONTRATANTE; (c) operação, atualização e monitoramento remotos da programação.' +
+        '<br>1.2. O serviço é <strong>digital</strong>: a CONTRATADA entrega e opera a programação por meio de equipamento reprodutor (box) e de plataforma de gestão. Não estão incluídos o fornecimento, a instalação e a manutenção do sistema de som da unidade, que são de responsabilidade do CONTRATANTE (Cláusula 5ª).',
+      visual: '',
+      c41: '4.1. Manter a rádio em funcionamento durante o horário de atendimento da unidade, com programação musical adequada ao perfil do estabelecimento, renovada periodicamente.',
+      c42: '4.2. Gravar e veicular os spots do CONTRATANTE a partir do material ou das informações enviadas por ele, no prazo de até 3 (três) dias úteis após a aprovação do texto.',
+      infra: '5.1. Providenciar e manter, por sua conta, a <strong>infraestrutura de som</strong> da unidade: caixas acústicas, amplificador ou receiver, cabeamento e a respectiva instalação, tudo em condições de funcionamento.',
+      manut: '5.3. A manutenção, o conserto e a substituição do sistema de som são de responsabilidade do CONTRATANTE. A CONTRATADA não responde por interrupções causadas por falha do som, da energia elétrica ou da internet da unidade.',
+      material: '5.4. Enviar com antecedência as informações e o material das campanhas e ofertas, respondendo pelo conteúdo e pela veracidade das informações divulgadas.',
+      falha: 'qualquer falha na reprodução',
+      autor: '6.1. Os spots, vinhetas e locuções produzidos pela CONTRATADA são licenciados ao CONTRATANTE exclusivamente para veiculação na rádio interna da unidade contratada durante a vigência deste contrato.' +
+        '<br>6.2. O recolhimento dos direitos autorais de execução pública musical ao <strong>ECAD</strong>, devido pela sonorização do estabelecimento, é de <strong>responsabilidade exclusiva do CONTRATANTE</strong>, na qualidade de usuário de música, e não está incluído no valor deste contrato.'
     };
     return '' +
       '<div style="padding:22px 28px 18px;border-bottom:3px solid #E879B0"><div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">' +
@@ -168,15 +181,16 @@
       '</td><td style="padding:5px 8px;text-align:center;color:#333">' + meses + ' meses</td><td style="padding:5px 8px;text-align:center;color:#333">' + ini +
       '</td><td style="padding:5px 8px;text-align:center;color:#333">' + fim + '</td></tr></tbody></table>' +
       T('3. CLÁUSULAS E CONDIÇÕES') +
-      C('CLÁUSULA 1ª — DO OBJETO', S.objeto + '<br>1.2. O contrato vale para uma única unidade. Cada nova unidade do CONTRATANTE será objeto de contrato próprio.') +
+      C('CLÁUSULA 1ª — DO OBJETO', S.objeto + '<br>1.3. O presente contrato trata da comunicação do próprio CONTRATANTE e independe de haver comercialização de publicidade. A veiculação de publicidade de terceiros na ' + S.meio + ', se houver, depende de acordo por escrito entre as partes.<br>1.4. O contrato vale para uma única unidade. Cada nova unidade do CONTRATANTE será objeto de contrato próprio.') +
       C('CLÁUSULA 2ª — DO VALOR E DO PAGAMENTO', '2.1. Pelo serviço, o CONTRATANTE pagará à CONTRATADA o valor mensal de <strong>' + valorFmt + extenso + '</strong>.<br>2.2. A cobrança é emitida no dia 5 (cinco) de cada mês, por boleto bancário' + (comNota ? ', acompanhada da nota fiscal de serviço' : '') + ', com o vencimento indicado no boleto. A primeira cobrança refere-se ao mês de início do serviço.<br>2.3. O atraso no pagamento sujeita o CONTRATANTE a multa de 2% (dois por cento) e juros de 1% (um por cento) ao mês sobre o valor devido. Atraso superior a 30 (trinta) dias permite à CONTRATADA suspender o serviço até a regularização.<br>2.4. O valor será reajustado a cada 12 (doze) meses pela variação acumulada do IPCA/IBGE no período. Caso essa variação seja negativa ou igual a zero, será aplicada a variação acumulada do IGP-M/FGV no mesmo período.') +
-      C('CLÁUSULA 3ª — DAS OBRIGAÇÕES DA CONTRATADA', S.c31 + '<br>' + S.c32 + '<br>3.3. Corrigir falhas na programação em até 48 (quarenta e oito) horas úteis após o aviso do CONTRATANTE.<br>3.4. Recusar conteúdo ilícito, ofensivo, político-partidário ou fora dos padrões técnicos, informando o motivo ao CONTRATANTE.') +
-      C('CLÁUSULA 4ª — DAS OBRIGAÇÕES DO CONTRATANTE', S.c41 + '<br>4.2. Enviar com antecedência o material das campanhas e ofertas, sendo responsável pelo conteúdo e pela veracidade das informações divulgadas.<br>4.3. Comunicar à CONTRATADA ' + S.c43 + ' pelos canais (43) 99696-0078 | comercial@agenciamgb.com.br.<br>4.4. Efetuar os pagamentos nas datas de vencimento.') +
-      C('CLÁUSULA 5ª — DOS DIREITOS AUTORAIS', S.c5) +
-      C('CLÁUSULA 6ª — DO PRAZO E DA VIGÊNCIA', '6.1. Este contrato vigora por <strong>' + mesesTxt + '</strong>, de ' + ini + ' a ' + fim + '.<br>6.2. Findo o prazo, renova-se automaticamente por períodos iguais e sucessivos, salvo manifestação contrária de qualquer das partes, por escrito, com antecedência mínima de 30 (trinta) dias do término.') +
-      C('CLÁUSULA 7ª — DA RESCISÃO', '7.1. Qualquer das partes pode rescindir este contrato mediante aviso prévio por escrito de 30 (trinta) dias, ficando devidos os valores do período de aviso.<br>7.2. O descumprimento de obrigação essencial, não sanado em 15 (quinze) dias após notificação, permite a rescisão imediata pela parte prejudicada.') +
-      C('CLÁUSULA 8ª — DA PROTEÇÃO DE DADOS (LGPD)', '8.1. As partes tratarão os dados pessoais a que tiverem acesso em razão deste contrato conforme a Lei nº 13.709/2018, somente para a execução deste instrumento.') +
-      C('CLÁUSULA 9ª — DO FORO', '9.1. Fica eleito o foro da Comarca de <strong>Londrina, Estado do Paraná</strong>, para dirimir quaisquer controvérsias decorrentes deste contrato.') +
+      C('CLÁUSULA 3ª — DO EQUIPAMENTO EM COMODATO', '3.1. Para a execução do serviço, a CONTRATADA cede ao CONTRATANTE, em <strong>comodato</strong> (empréstimo gratuito), o equipamento reprodutor (box), que permanece de propriedade exclusiva da CONTRATADA durante toda a vigência.<br>3.2. O CONTRATANTE obriga-se a zelar pelo equipamento, mantê-lo ligado à energia e à internet, não abri-lo, alterá-lo ou cedê-lo a terceiros, e a não mudá-lo de local sem avisar a CONTRATADA.<br>3.3. Encerrado o contrato por qualquer motivo, o CONTRATANTE devolverá o equipamento em bom estado em até 10 (dez) dias úteis. Em caso de perda, furto, roubo ou dano por mau uso, ressarcirá à CONTRATADA o valor de reposição do equipamento.') +
+      C('CLÁUSULA 4ª — DAS OBRIGAÇÕES DA CONTRATADA', S.c41 + '<br>' + S.c42 + '<br>4.3. Corrigir falhas na programação em até 48 (quarenta e oito) horas úteis após o aviso do CONTRATANTE.<br>4.4. Prestar suporte remoto à ' + S.curto + ' e substituir o equipamento cedido que apresentar defeito não causado por mau uso.<br>4.5. Recusar conteúdo ilícito, ofensivo, político-partidário ou fora dos padrões técnicos, informando o motivo ao CONTRATANTE.' + S.visual) +
+      C('CLÁUSULA 5ª — DAS OBRIGAÇÕES DO CONTRATANTE', S.infra + '<br>5.2. Disponibilizar, no local do equipamento, ponto de energia elétrica e conexão de internet estável, por cabo ou Wi-Fi.<br>' + S.manut + '<br>' + S.material + '<br>5.5. Comunicar à CONTRATADA ' + S.falha + ' pelos canais (43) 99696-0078 | comercial@agenciamgb.com.br.<br>5.6. Efetuar os pagamentos nas datas de vencimento.') +
+      C('CLÁUSULA 6ª — DOS DIREITOS AUTORAIS E DO ECAD', S.autor) +
+      C('CLÁUSULA 7ª — DO PRAZO E DA VIGÊNCIA', '7.1. Este contrato vigora por <strong>' + mesesTxt + '</strong>, de ' + ini + ' a ' + fim + '.<br>7.2. Findo o prazo, renova-se automaticamente por períodos iguais e sucessivos, salvo manifestação contrária de qualquer das partes, por escrito, com antecedência mínima de 30 (trinta) dias do término.') +
+      C('CLÁUSULA 8ª — DA RESCISÃO', '8.1. Qualquer das partes pode rescindir este contrato mediante aviso prévio por escrito de 30 (trinta) dias, ficando devidos os valores do período de aviso.<br>8.2. O descumprimento de obrigação essencial, não sanado em 15 (quinze) dias após notificação, permite a rescisão imediata pela parte prejudicada.<br>8.3. Em qualquer hipótese de encerramento aplica-se a devolução do equipamento prevista no item 3.3.') +
+      C('CLÁUSULA 9ª — DA PROTEÇÃO DE DADOS (LGPD)', '9.1. As partes tratarão os dados pessoais a que tiverem acesso em razão deste contrato conforme a Lei nº 13.709/2018, somente para a execução deste instrumento.') +
+      C('CLÁUSULA 10ª — DO FORO', '10.1. Fica eleito o foro da Comarca de <strong>Londrina, Estado do Paraná</strong>, para dirimir quaisquer controvérsias decorrentes deste contrato.') +
       '<div style="color:#444;line-height:1.55;font-size:11.5px;margin:10px 0 18px;text-align:justify">E, por estarem de acordo, as partes assinam eletronicamente o presente instrumento.</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px;font-size:11.5px;color:#333;text-align:center">' +
       '<div style="border-top:1px solid #2A1760;padding-top:6px">' + L(d.razao || d.nome) + '<br><span style="color:#888">CONTRATANTE</span></div>' +
@@ -224,7 +238,7 @@
   // porque o conversor de HTML→PDF do Apps Script não busca imagens de fora.
   function marcaContrato(opts) {
     if (opts && opts.logo) return '<div><img src="' + opts.logo + '" alt="MGB Mídia" style="height:52px;width:auto;display:block"></div>';
-    return '<div><div style="font-family:Syne,sans-serif;font-size:18px;font-weight:800;color:#2A1760">MGB<span style="color:#E879B0">.</span></div><div style="font-size:10px;color:#2A1760;letter-spacing:.3em;margin-top:2px">MÍDIA</div></div>';
+    return '<div><img src="https://hub-mgb.vercel.app/marca/mgb-logo-roxo.png" alt="MGB Mídia" style="height:52px;width:auto;display:block"></div>';   // logo oficial (08/12)
   }
 
   // Contrato de anúncio na Rádio Mercadão. Mesmas condições do contrato Mercadão que já
