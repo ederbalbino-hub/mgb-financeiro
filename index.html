@@ -873,6 +873,25 @@ body{-webkit-font-smoothing:antialiased}
 <script src="telavertical/rede-tela-vertical.js"></script>
 </head>
 <body>
+<!-- Véu de abertura (08/12/2026, Eder: "toda vez que atualiza aparece a versão antiga e logo entra a nova").
+     O HTML desta página ainda carrega as telas e o visual antigos; as telas novas, o menu novo e o tema entram pelos
+     scripts do fim do arquivo. Sem o véu, a tela antiga piscava por um instante a cada recarga. Ele cobre a página
+     até tudo estar montado (evento load + perfil do login) e tem um limite de segurança para nunca prender ninguém. -->
+<div id="mgb-veu" aria-hidden="true" style="position:fixed;inset:0;z-index:2147483000;background:#F1EEF8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .22s ease">
+  <img src="marca/mgb-logo-roxo.svg" alt="" width="117" height="60" style="display:block">
+  <div style="font:600 13px system-ui,-apple-system,'Segoe UI',sans-serif;color:#5D5868;letter-spacing:.02em">Abrindo o hub…</div>
+</div>
+<script>
+(function(){
+  var veu=document.getElementById('mgb-veu'), saiu=false, carregou=false, perfil=false;
+  function sair(){ if(saiu||!veu) return; saiu=true; veu.style.opacity='0'; veu.style.pointerEvents='none'; setTimeout(function(){ if(veu.parentNode) veu.parentNode.removeChild(veu); },260); }
+  function talvez(){ if(carregou&&perfil) setTimeout(sair,60); }
+  document.addEventListener('mgb:perfil',function(){ perfil=true; talvez(); });
+  window.addEventListener('load',function(){ carregou=true; talvez(); setTimeout(sair,1200); });   // sem login (tela de entrada) não há perfil: sai pouco depois do load
+  setTimeout(sair,7000);                                                                           // limite de segurança: rede lenta ou script que falhou
+  window.addEventListener('error',function(){ setTimeout(sair,1500); });
+})();
+</script>
 <!-- MOBILE TOPBAR -->
 <div class="mobile-topbar">
   <div class="mobile-logo"><img src="marca/mgb-logo-roxo.svg" alt="MGB Mídia" width="47" height="24" style="vertical-align:middle;margin-right:6px">Plataforma</div>
