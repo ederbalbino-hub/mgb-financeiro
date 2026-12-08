@@ -14136,33 +14136,65 @@ function leadJaCadastradoNoProduto(nome,produto){
 }
 // ── Proposta gerada/enviada pelas páginas de proposta → lead novo no CRM ──
 // As propostas (mídia kit, proposta ao anunciante, Vaapty) e o Planejamento Tarobá gravam em localStorage 'mgb_lead_fila'; aqui a fila vira lead.
-const LEAD_ACOES={pdf:'Proposta gerada (PDF)', whatsapp:'Proposta enviada pelo WhatsApp', planejamento:'Planejamento Tarobá montado (pesquisa automática)', html:'Proposta gerada (HTML)'};
-function leadFilaProcessar(){
+const LEAD_ACOES={pdf:'Proposta gerada (PDF)', whatsapp:'Proposta enviada pelo WhatsApp', planejamento:'Planejamento Tarobá montado (pesquisa automática)', html:'Proposta gerada (HTML)', montada:'Proposta montada'};
+// A fila só some depois do salvamento CONFIRMADO (08/12, caso Supermercados Tonhão): o "Gerar PDF" de dentro do hub troca
+// a página na hora, o lead era criado e sumia antes do save (que espera 2 s). Agora o que foi processado fica em
+// 'mgb_lead_fila_pend' até o servidor confirmar; se a página fechar antes, a próxima abertura processa de novo.
+// Reprocessar não duplica: cada item tem 'ts' e o lead guarda o último aplicado (filaTs).
+function leadFilaLer(k){ try{ const a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function leadFilaPendTexto(){ try{ return localStorage.getItem('mgb_lead_fila_pend'); }catch(e){ return null; } }
+function leadFilaConfirmar(antes){
+  try{ if(antes && localStorage.getItem('mgb_lead_fila_pend')===antes)localStorage.removeItem('mgb_lead_fila_pend'); }catch(e){}
+}
+// Aplica UM item da fila na lista de leads. Devolve 'criado', 'atualizado' ou '' (nada mudou).
+function leadFilaAplicar(d,dataTxt){
+  const nome=String((d&&d.cliente)||'').trim(); if(!nome||!leadModPor(d.produto)) return '';
+  const k=fNormNome(nome), acao=LEAD_ACOES[d.acao]||'Proposta gerada', ts=Number(d.ts)||0;
+  const texto=acao+(d.valor?' · R$ '+Number(d.valor).toLocaleString('pt-BR',{minimumFractionDigits:2})+(d.valorPeriodo?' no período':'/mês'):'')+(d.obs?' — '+d.obs:'');
+  const l=leads.find(x=>x&&x.produto===d.produto&&x.estagio!=='perdido'&&fNormNome(x.nome)===k);
+  if(l){
+    if(ts&&l.filaTs&&ts<=l.filaTs) return '';              // já aplicado (reprocesso da fila pendente)
+    const h=(l.historico=l.historico||[]), ult=h[h.length-1];
+    let mudou=false;
+    if(d.acao==='montada'){
+      // montar/ajustar a proposta: uma linha só no histórico (a última "montada" é atualizada, não empilha)
+      if(ult&&String(ult.texto||'').indexOf(LEAD_ACOES.montada)===0){ if(ult.texto!==texto){ ult.texto=texto; ult.data=dataTxt; mudou=true; } }
+      else { h.push({data:dataTxt,texto}); mudou=true; }
+      // o valor do CRM só acompanha a montagem no começo do funil; negociando/fechado não é mexido por simulação
+      if(d.valor&&(l.estagio==='novo'||l.estagio==='contatado')&&l.valor!==d.valor){ l.valor=d.valor; mudou=true; }
+    } else {
+      if(!ult||ult.texto!==texto){ h.push({data:dataTxt,texto}); mudou=true; }
+      if(d.valor&&l.valor!==d.valor){ l.valor=d.valor; mudou=true; }
+    }
+    if(ts) l.filaTs=ts;
+    return mudou?'atualizado':'';
+  }
+  const m=MODULES.find(x=>x.id===d.produto);
+  if(m&&m.items.some(it=>fNormNome(it)===k)) return '';   // já é cliente (unidade no módulo): não vira lead
+  const novo={id:leadNextId++, nome, tel:'', responsavel:'', funcao:'', cnpj:'', email:'', produto:d.produto, origem:(LEAD_ORIGENS.includes(d.origem)?d.origem:'Outro'), valor:d.valor||0, lembrete:'', obs:d.obs||'', estagio:'novo', historico:[{data:dataTxt,texto}], itemCriado:null, calEventId:null, criado:leadHoje()};
+  if(ts) novo.filaTs=ts;
+  leads.push(novo);
+  return 'criado';
+}
+// boot=true só na abertura do hub (depois da carga): é quando a fila PENDENTE é reaproveitada. Nos outros gatilhos
+// (storage/foco) só a fila nova é lida — senão outra aba do hub aberta recriaria o lead que esta ainda está salvando.
+function leadFilaProcessar(boot){
   if(!_cargaSheetsOk) return;              // sem a carga do Sheets não mexe em nada (a fila espera)
-  let fila; try{ fila=JSON.parse(localStorage.getItem('mgb_lead_fila')||'[]'); }catch(e){ return; }
-  if(!Array.isArray(fila)||!fila.length) return;
-  try{ localStorage.removeItem('mgb_lead_fila'); }catch(e){}
+  const nova=leadFilaLer('mgb_lead_fila'), pend=leadFilaLer('mgb_lead_fila_pend');
+  if(!nova.length&&!(boot&&pend.length)) return;
+  let t0=Date.now();
+  nova.forEach(d=>{ if(d&&!d.ts) d.ts=t0++; });           // Planejamento Tarobá não manda ts
   const agora=new Date(), dataTxt=agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   let criados=0, atualizados=0;
-  fila.forEach(d=>{
-    const nome=String((d&&d.cliente)||'').trim(); if(!nome||!leadModPor(d.produto)) return;
-    const k=fNormNome(nome), acao=LEAD_ACOES[d.acao]||'Proposta gerada';
-    const texto=acao+(d.valor?' · R$ '+Number(d.valor).toLocaleString('pt-BR',{minimumFractionDigits:2})+(d.valorPeriodo?' no período':'/mês'):'')+(d.obs?' — '+d.obs:'');
-    const l=leads.find(x=>x&&x.produto===d.produto&&x.estagio!=='perdido'&&fNormNome(x.nome)===k);
-    if(l){
-      const ult=(l.historico||[]).slice(-1)[0];
-      if(!ult||ult.texto!==texto) (l.historico=l.historico||[]).push({data:dataTxt,texto});
-      if(d.valor) l.valor=d.valor;
-      atualizados++; return;
-    }
-    const m=MODULES.find(x=>x.id===d.produto);
-    if(m&&m.items.some(it=>fNormNome(it)===k)) return;     // já é cliente (unidade no módulo): não vira lead
-    leads.push({id:leadNextId++, nome, tel:'', responsavel:'', funcao:'', cnpj:'', email:'', produto:d.produto, origem:(LEAD_ORIGENS.includes(d.origem)?d.origem:'Outro'), valor:d.valor||0, lembrete:'', obs:d.obs||'', estagio:'novo', historico:[{data:dataTxt,texto}], itemCriado:null, calEventId:null, criado:leadHoje()});
-    criados++;
-  });
+  (boot?pend.concat(nova):nova).forEach(d=>{ const r=leadFilaAplicar(d,dataTxt); if(r==='criado') criados++; else if(r==='atualizado') atualizados++; });
+  try{
+    if(criados||atualizados) localStorage.setItem('mgb_lead_fila_pend',JSON.stringify(pend.concat(nova).slice(-60)));
+    else if(boot) localStorage.removeItem('mgb_lead_fila_pend');   // pendência antiga já estava salva: pode ir embora
+    localStorage.removeItem('mgb_lead_fila');
+  }catch(e){}
   if(!criados&&!atualizados) return;
   try{ buildLeads(); }catch(e){} try{ scheduleSave(); }catch(e){}
-  try{ leadToast(criados?('✓ '+criados+' lead(s) novo(s) no CRM (proposta gerada)'):'✓ Proposta registrada no histórico do lead'); }catch(e){}
+  try{ leadToast(criados?('✓ '+criados+' lead(s) novo(s) no CRM (proposta)'):'✓ Proposta registrada no histórico do lead'); }catch(e){}
 }
 window.addEventListener('storage',function(e){ if(e.key==='mgb_lead_fila') leadFilaProcessar(); });
 window.addEventListener('focus',function(){ leadFilaProcessar(); });
@@ -14491,11 +14523,12 @@ async function saveToSheets(){
     if(!_alertaBloqueio){ _alertaBloqueio=true; alert('⚠ Não consegui carregar os seus dados do servidor, então NÃO vou salvar nada (isso protege o que já está guardado).\n\nRecarregue a página. Se continuar, avise o suporte antes de editar qualquer coisa.'); }
     return;
   }
+  const _filaPend = leadFilaPendTexto();   // leads vindos das propostas: a fila pendente só é apagada com o save confirmado
   const meu = serializeState();
   const snap = _secSnapshot(meu);
   // seções sujas = o que ESTA aba mudou desde a última carga/save confirmado
   const sujas = _secBase ? Object.keys(snap).filter(k=>!_secBase[k]||_secBase[k].h!==snap[k].h) : Object.keys(snap);
-  if(_secBase && !sujas.length){ setSyncStatus('idle'); return; }  // nada mudou — nem vai à rede
+  if(_secBase && !sujas.length){ leadFilaConfirmar(_filaPend); setSyncStatus('idle'); return; }  // nada mudou — nem vai à rede
   setSyncStatus('saving');
   // 1) baixa o estado mais novo do servidor pra mesclar
   let servidor = null;
@@ -14565,6 +14598,7 @@ async function saveToSheets(){
     if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
     _baseBytes = payload.length;
     _saveAdiados = 0; _alertaAdiado = false;
+    leadFilaConfirmar(_filaPend);
     setSyncStatus('saved');
     aviso.forEach(m=>{ try{ mostrarToast(m); }catch(e){} });
     setTimeout(()=>setSyncStatus('idle'), 3000);
@@ -16681,7 +16715,7 @@ document.getElementById('mod-tabs').style.display='none';
 document.getElementById('nav-home').classList.add('on');
 curPage='home';
 buildSidebar(); buildModTabs(); buildHome();
-loadFromSheets().then(function(){ try{pesMigrarCompetencia();}catch(e){} try{renomearJK();}catch(e){console.error('renomearJK',e);} try{ajustarValorJK();}catch(e){console.error('ajustarValorJK',e);} try{leadFilaProcessar();}catch(e){console.error('leadFilaProcessar',e);} try{ajustarPrazosContratos();}catch(e){console.error('ajustarPrazosContratos',e);} try{contratosSemFim();}catch(e){console.error('contratosSemFim',e);} try{limparTreino();}catch(e){console.error('limparTreino',e);} try{removerNeoVille();}catch(e){console.error('removerNeoVille',e);} try{notasAvulsasBackfill();}catch(e){console.error('notasAvulsasBackfill',e);} try{leoCorrigirBairros();}catch(e){} try{empresaMigrarFixas();}catch(e){console.error('empresaMigrarFixas',e);} try{elevMigrarCondos();}catch(e){console.error('elevMigrarCondos',e);} try{elevMigrarNovos();}catch(e){console.error('elevMigrarNovos',e);} try{elevMigrarHistoricoInvest();}catch(e){console.error('elevMigrarHistoricoInvest',e);} try{elevMigrarInvest38Telas();}catch(e){console.error('elevMigrarInvest38Telas',e);} try{elevAjustarPorTela();}catch(e){console.error('elevAjustarPorTela',e);} try{elevReajustarOperador();}catch(e){console.error('elevReajustarOperador',e);} try{empresaCleitonRateio();}catch(e){console.error('empresaCleitonRateio',e);} try{custosPelaNota();}catch(e){console.error('custosPelaNota',e);} try{mbInstalacaoPaga();}catch(e){console.error('mbInstalacaoPaga',e);} try{vaaptyLicencas();}catch(e){console.error('vaaptyLicencas',e);}try{karenDesdeNovembro();}catch(e){console.error("karenDesdeNovembro",e);} setTimeout(function(){ try{fFatPlanilhaSync();}catch(e){} },4000); buildSidebar(); buildModTabs(); goPage(curPage); setTimeout(function(){ try{avisoAbrir(false);}catch(e){} },1200); setTimeout(function(){ fFatRotinaAuto(); },6000); /* puxarStatusEmpresaDoPlanoDeCaixa() desligada: ler resposta cross-origin do Apps Script exige fetch() em modo cors, que o Google bloqueia por falta de cabeçalho Access-Control-Allow-Origin — sem solução só no navegador. */ }).catch(function(){});
+loadFromSheets().then(function(){ try{pesMigrarCompetencia();}catch(e){} try{renomearJK();}catch(e){console.error('renomearJK',e);} try{ajustarValorJK();}catch(e){console.error('ajustarValorJK',e);} try{leadFilaProcessar(true);}catch(e){console.error('leadFilaProcessar',e);} try{ajustarPrazosContratos();}catch(e){console.error('ajustarPrazosContratos',e);} try{contratosSemFim();}catch(e){console.error('contratosSemFim',e);} try{limparTreino();}catch(e){console.error('limparTreino',e);} try{removerNeoVille();}catch(e){console.error('removerNeoVille',e);} try{notasAvulsasBackfill();}catch(e){console.error('notasAvulsasBackfill',e);} try{leoCorrigirBairros();}catch(e){} try{empresaMigrarFixas();}catch(e){console.error('empresaMigrarFixas',e);} try{elevMigrarCondos();}catch(e){console.error('elevMigrarCondos',e);} try{elevMigrarNovos();}catch(e){console.error('elevMigrarNovos',e);} try{elevMigrarHistoricoInvest();}catch(e){console.error('elevMigrarHistoricoInvest',e);} try{elevMigrarInvest38Telas();}catch(e){console.error('elevMigrarInvest38Telas',e);} try{elevAjustarPorTela();}catch(e){console.error('elevAjustarPorTela',e);} try{elevReajustarOperador();}catch(e){console.error('elevReajustarOperador',e);} try{empresaCleitonRateio();}catch(e){console.error('empresaCleitonRateio',e);} try{custosPelaNota();}catch(e){console.error('custosPelaNota',e);} try{mbInstalacaoPaga();}catch(e){console.error('mbInstalacaoPaga',e);} try{vaaptyLicencas();}catch(e){console.error('vaaptyLicencas',e);}try{karenDesdeNovembro();}catch(e){console.error("karenDesdeNovembro",e);} setTimeout(function(){ try{fFatPlanilhaSync();}catch(e){} },4000); buildSidebar(); buildModTabs(); goPage(curPage); setTimeout(function(){ try{avisoAbrir(false);}catch(e){} },1200); setTimeout(function(){ fFatRotinaAuto(); },6000); /* puxarStatusEmpresaDoPlanoDeCaixa() desligada: ler resposta cross-origin do Apps Script exige fetch() em modo cors, que o Google bloqueia por falta de cabeçalho Access-Control-Allow-Origin — sem solução só no navegador. */ }).catch(function(){});
 </script>
 
 <!-- Bottom nav mobile (usa o CSS .mobile-bottom-nav já existente) -->

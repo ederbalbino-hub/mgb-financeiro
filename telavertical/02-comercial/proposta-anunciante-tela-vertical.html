@@ -520,7 +520,10 @@ if(navigator.webdriver||/[?&]pdf=1/.test(location.search)) document.body.classLi
 function mgbLeadFila(d,soFila){
   try{
     d.ts=Date.now();
-    var f=JSON.parse(localStorage.getItem('mgb_lead_fila')||'[]'); f.push(d);
+    var f=JSON.parse(localStorage.getItem('mgb_lead_fila')||'[]');
+    /* montagem repetida do mesmo cliente: fica só a mais nova na fila */
+    if(d.acao==='montada') f=f.filter(function(x){ return !(x&&x.acao==='montada'&&x.produto===d.produto&&x.cliente===d.cliente); });
+    f.push(d);
     localStorage.setItem('mgb_lead_fila',JSON.stringify(f));
     if(!soFila&&window.parent&&window.parent!==window&&window.parent.leadFilaProcessar) window.parent.leadFilaProcessar();
   }catch(e){}

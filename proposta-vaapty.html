@@ -528,7 +528,10 @@ if(/[?&]autoprint=1/.test(location.search)){
 function mgbLeadFila(d,soFila){
   try{
     d.ts=Date.now();
-    var f=JSON.parse(localStorage.getItem('mgb_lead_fila')||'[]'); f.push(d);
+    var f=JSON.parse(localStorage.getItem('mgb_lead_fila')||'[]');
+    /* montagem repetida do mesmo cliente: fica só a mais nova na fila */
+    if(d.acao==='montada') f=f.filter(function(x){ return !(x&&x.acao==='montada'&&x.produto===d.produto&&x.cliente===d.cliente); });
+    f.push(d);
     localStorage.setItem('mgb_lead_fila',JSON.stringify(f));
     if(!soFila&&window.parent&&window.parent!==window&&window.parent.leadFilaProcessar) window.parent.leadFilaProcessar();
   }catch(e){}
@@ -540,6 +543,19 @@ function vpLead(acao,soFila){
     mgbLeadFila({cliente:n,produto:'vaapty',valor:raw>0?raw:VP_TABELA,acao:acao,obs:'Proposta Gestão Online TV Vaapty · '+(raw>0&&raw!==VP_TABELA?'valor negociado':'valor de tabela')},soFila);
   }catch(e){}
 }
+/* Proposta MONTADA também entra no CRM (08/12): ao confirmar o nome da loja ou o valor (sair do campo). */
+(function(){
+  var ult='';
+  function montada(){
+    try{
+      if(navigator.webdriver||/[?&]autoprint=1/.test(location.search)) return;
+      var n=((document.getElementById('vp-nome')||{}).value||'').trim(); if(n.length<3) return;
+      var c=n+'|'+((document.getElementById('vp-negval')||{}).value||'');
+      if(c===ult) return; ult=c; vpLead('montada');
+    }catch(e){}
+  }
+  ['vp-nome','vp-negval'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('change',montada); });
+})();
 </script>
 <a id="mgb-home-btn" href="index.html" style="display:none;position:fixed;left:18px;bottom:18px;z-index:2147483000;align-items:center;gap:8px;background:#16294F;color:#fff;font:700 14px/1 Helvetica,Arial,sans-serif;padding:13px 20px;border-radius:999px;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.3)">← Voltar ao hub</a>
 <style>@media print{#mgb-home-btn{display:none!important}}</style>
