@@ -18,13 +18,17 @@
 
   // Atrasos por módulo em meses FECHADOS. mesesLinhas = [[{modId,item,pago,valor}...], ...]
   // (uma lista por mês, no formato de coletaClientesMes). Bureau fica fora (dados no Rádio Ops).
-  function atrasosPorModulo(mesesLinhas, ignorar) {
+  // 08/12 (Eder: "8 atrasadas que dá 2.990, o que é?"): cada módulo leva também a LISTA (itens) com cliente, mês e valor,
+  // pra tabela abrir o detalhe e levar direto à Visão Receita daquele mês. `refs` = [{ano,mes}] na mesma ordem dos meses.
+  function atrasosPorModulo(mesesLinhas, ignorar, refs) {
     var fora = ignorar || ['radioops'];
     var porMod = {}, nomes = {}, total = 0;
-    (mesesLinhas || []).forEach(function (linhas) {
+    (mesesLinhas || []).forEach(function (linhas, iMes) {
       (linhas || []).forEach(function (l) {
         if (!l || l.pago || fora.indexOf(l.modId) !== -1) return;
-        var p = porMod[l.modId] || (porMod[l.modId] = { atrasadas: 0, valor: 0, clientes: 0 });
+        var p = porMod[l.modId] || (porMod[l.modId] = { atrasadas: 0, valor: 0, clientes: 0, itens: [] });
+        var rf = (refs || [])[iMes] || {};
+        p.itens.push({ item: l.item, valor: Number(l.valor) || 0, ano: rf.ano, mes: rf.mes });
         var n = nomes[l.modId] || (nomes[l.modId] = {});
         p.atrasadas++; p.valor += Number(l.valor) || 0; total++;
         if (!n[l.item]) { n[l.item] = 1; p.clientes++; }
@@ -71,7 +75,7 @@
         id: m.id, label: m.label, icon: m.icon, parcial: m.id === 'radioops',
         receita: receita, despesa: despesa, resultado: receita - despesa,
         clientes: mes.clientes, emAberto: mes.emAberto,
-        atrasadas: atraso.atrasadas, atrasoValor: atraso.valor,
+        atrasadas: atraso.atrasadas, atrasoValor: atraso.valor, atrasoItens: atraso.itens || [],
         ticket: mes.clientes ? receita / mes.clientes : 0,
         crm: (dados.crm || {})[m.id] || null
       };
@@ -172,6 +176,11 @@
       '.int2-tab th:first-child,.int2-tab td:first-child{text-align:left}' +
       '.int2-tab td{padding:7px 8px;border-bottom:1px solid var(--card-line2,#F0EDF8);text-align:right;white-space:nowrap}' +
       '.int2-tab tr:last-child td{border-bottom:0}.int2-tab .int2-tot td{font-weight:700;border-top:2px solid var(--card-line,#E4DFF0)}' +
+      '.int2-lk{all:unset;cursor:pointer;border-radius:6px}.int2-lk:hover{text-decoration:underline}.int2-lk:focus-visible,.int2-detl:focus-visible{outline:2px solid #6C55DB;outline-offset:2px}' +
+      '.int2-tab .int2-det td{text-align:left;white-space:normal;background:rgba(192,57,43,.04);padding:10px 12px}' +
+      '.int2-detbox{display:flex;flex-direction:column;gap:2px;max-width:640px}.int2-detbox>b{font-size:12px;margin-bottom:4px}' +
+      '.int2-detl{all:unset;cursor:pointer;display:grid;grid-template-columns:1fr 110px 100px 60px;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;font-size:12.5px}' +
+      '.int2-detl:hover{background:rgba(78,56,178,.08)}.int2-detl span:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}.int2-ir{color:#4E38B2;font-weight:600;text-align:right}' +
       '.int2-pos{color:var(--green,#1d7a46);font-weight:600}.int2-neg{color:var(--red,#C0392B);font-weight:600}' +
       '.int2-alerta{color:var(--red,#C0392B);font-weight:700}.int2-zero{opacity:.45}' +
       '.int2-meta{font-size:10.5px;color:var(--muted,#5a6474);font-weight:400}' +
@@ -216,15 +225,15 @@
     });
     var linhasMes = tenta('coletaClientesMes', ano, mes) || [];
     // Meses FECHADOS desde jun/2026 (mesmo corte do aviso ntfy no celular)
-    var meses = [];
+    var meses = [], refs = [];
     for (var a = 2026, m = 5; a < ano || (a === ano && m < mes); (m === 11 ? (a++, m = 0) : m++)) {
-      meses.push(tenta('coletaClientesMes', a, m) || []);
+      meses.push(tenta('coletaClientesMes', a, m) || []); refs.push({ ano: a, mes: m });
     }
     return {
       receita: receita, despesa: despesa,
       despesaEmpresa: tenta('despesaTotalMesMod', '_empresa', ano, mes) || 0,
       linhasMes: linhasMes,
-      atrasos: atrasosPorModulo(meses),
+      atrasos: atrasosPorModulo(meses, null, refs),
       crm: resumoLeads(ler('leads', []))
     };
   }
@@ -274,15 +283,22 @@
     var linhas = saude.linhas.map(function (l) {
       var elev = l.id === 'elev';
       var vazio = !l.receita && !l.despesa && !l.clientes && !l.atrasadas && !(l.crm && l.crm.criados);
-      return '<tr' + (vazio ? ' class="int2-zero"' : '') + '><td>' + esc(l.icon ? l.icon + ' ' : '') + esc(String(l.label).split('—')[0].trim()) +
+      var det = (l.atrasoItens || []).length
+        ? '<tr class="int2-det" id="int2-det-' + esc(l.id) + '" hidden><td colspan="10"><div class="int2-detbox"><b>Cobranças atrasadas — ' + esc(String(l.label).split('—')[0].trim()) + '</b>' +
+          l.atrasoItens.map(function (x) {
+            return '<button type="button" class="int2-detl" data-int="rec:' + x.ano + '-' + x.mes + '" title="Abrir a Visão Receita de ' + MESES_N[x.mes] + ' para cobrar ou dar baixa">' +
+              '<span>' + esc(x.item) + '</span><span class="int2-meta">' + MESES_N[x.mes] + '/' + x.ano + '</span><span>' + din(x.valor) + '</span><span class="int2-ir">abrir ›</span></button>';
+          }).join('') + '</div></td></tr>'
+        : '';
+      return '<tr' + (vazio ? ' class="int2-zero"' : '') + '><td><button type="button" class="int2-lk" data-int="mod:' + esc(l.id) + '" title="Abrir o módulo">' + esc(l.icon ? l.icon + ' ' : '') + esc(String(l.label).split('—')[0].trim()) + '</button>' +
         (l.parcial ? ' <span class="int2-meta" title="Os números do bureau vivem no Rádio Ops — aqui entra só o que está no hub">parcial</span>' : '') + '</td>' +
         '<td>' + din(l.receita) + '</td><td>' + din(l.despesa) + '</td>' +
         '<td class="' + (l.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + din(l.resultado) +
         (elev && l.resultado ? '<div class="int2-meta" title="Divisão 50/50 com o Jadson, como no Relatório Anual">sua metade: ' + din(l.resultado / 2) + '</div>' : '') + '</td>' +
         '<td>' + (l.clientes || '<span class="int2-zero">0</span>') + '</td>' +
         '<td>' + (l.emAberto ? l.emAberto : '<span class="int2-zero">0</span>') + '</td>' +
-        '<td>' + (l.atrasadas ? '<span class="int2-alerta">' + l.atrasadas + '</span> <span class="int2-meta">(' + din(l.atrasoValor) + ')</span>' : '<span class="int2-pos">✓</span>') + '</td>' +
-        '<td>' + (l.clientes ? din(l.ticket) : '<span class="int2-zero">—</span>') + '</td>' + thCrm(l.crm) + '</tr>';
+        '<td>' + (l.atrasadas ? '<button type="button" class="int2-lk" data-int="atr:' + esc(l.id) + '" title="Ver quais são"><span class="int2-alerta">' + l.atrasadas + '</span> <span class="int2-meta">(' + din(l.atrasoValor) + ') ▾</span></button>' : '<span class="int2-pos">✓</span>') + '</td>' +
+        '<td>' + (l.clientes ? din(l.ticket) : '<span class="int2-zero">—</span>') + '</td>' + thCrm(l.crm) + '</tr>' + det;
     }).join('');
     var soltas = saude.soltas.clientes
       ? '<tr><td>➕ Avulsas e manuais</td><td>' + din(saude.soltas.receita) + '</td><td class="int2-zero">—</td><td>' + din(saude.soltas.receita) + '</td>' +
@@ -292,7 +308,7 @@
       return '<tr><td>🛒 ' + esc(nomeProduto(x.id)) + ' <span class="int2-meta">só CRM</span></td><td class="int2-zero" colspan="7">—</td>' + thCrm(x.crm) + '</tr>';
     }).join('');
     var emp = d.despesaEmpresa
-      ? '<tr><td>🏢 Empresa <span class="int2-meta">despesas gerais</span></td><td class="int2-zero">—</td><td>' + din(d.despesaEmpresa) + '</td><td class="int2-neg">−' + din(d.despesaEmpresa) + '</td><td class="int2-zero" colspan="6">—</td></tr>'
+      ? '<tr><td><button type="button" class="int2-lk" data-int="emp" title="Abrir Financeiro › Empresa e ver cada despesa">🏢 Empresa</button> <span class="int2-meta">despesas gerais</span></td><td class="int2-zero">—</td><td>' + din(d.despesaEmpresa) + '</td><td class="int2-neg">−' + din(d.despesaEmpresa) + '</td><td class="int2-zero" colspan="6">—</td></tr>'
       : '';
     var tabela =
       '<div class="int2-card"><h3>Saúde por módulo — ' + MESES_N[mes] + '/' + ano + '</h3>' +
@@ -302,7 +318,9 @@
       '<tr class="int2-tot"><td>Total</td><td>' + din(saude.total.receita) + '</td><td>' + din(saude.total.despesa) + '</td>' +
       '<td class="' + (saude.total.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + din(saude.total.resultado) + '</td>' +
       '<td>' + saude.total.clientes + '</td><td>' + saude.total.emAberto + '</td><td>' + (saude.total.atrasadas || '✓') + '</td><td colspan="3"></td></tr>' +
-      '</tbody></table></div></div>';
+      '</tbody></table></div>' +
+      '<p class="int2-sub" style="margin:10px 0 0">Clique no nome do módulo para abrir, e no número de atrasadas para ver quais são. ' +
+      '<b>Empresa</b> não tem receita própria: são as despesas gerais (imposto, contador, equipe, pró-labore), pagas com o que os módulos faturam — por isso a linha fica negativa. O que sobra para a empresa no mês é o <b>Total</b>.</p></div>';
 
     function rcol(titulo, lista, urgente, dicaVazio) {
       var itens = lista.length
@@ -329,6 +347,24 @@
       '<header style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><div class="page-title">📊 Inteligência</div><div class="page-sub">Cada módulo cruzado com o financeiro, a cobrança e o funil — e os contratos que precisam da sua atenção.</div></div>' +
       '<button type="button" class="int2-olho" onclick="try{togglePrivate()}catch(e){};MGBInteligencia.desenhar()" title="Mostrar/ocultar os valores em R$">👁 ' + (ver() ? 'Ocultar valores' : 'Mostrar valores') + '</button></header>' +
       kpis + grafico + tabela + radarHtml;
+    if (!pg._int2Clique) {
+      pg._int2Clique = true;
+      pg.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('[data-int]') : null; if (!b) return;
+        var ac = b.getAttribute('data-int');
+        try {
+          if (ac.indexOf('atr:') === 0) { var d = doc.getElementById('int2-det-' + ac.slice(4)); if (d) d.hidden = !d.hidden; }
+          else if (ac.indexOf('mod:') === 0) global.drillMod(ac.slice(4));
+          else if (ac === 'emp') { global.goPage('overview'); global.switchOvTab('emp'); }
+          else if (ac.indexOf('rec:') === 0) {
+            var pr = ac.slice(4).split('-'), sa = doc.getElementById('lanc-ano-sel2'), sm = doc.getElementById('lanc-mes-sel2');
+            global.goPage('overview');
+            if (sa) sa.value = pr[0]; if (sm) sm.value = pr[1];
+            global.switchOvTab('lanc');
+          }
+        } catch (e) { console.error('inteligencia clique:', e); }
+      });
+    }
   }
 
   // A página é só do admin. O acesso.js normalmente barra antes (pode()), mas no caminho

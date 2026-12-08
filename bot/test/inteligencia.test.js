@@ -20,8 +20,9 @@ test("atrasosPorModulo: conta por módulo, cliente único, e deixa o bureau de f
   ];
   const r = I.atrasosPorModulo(meses);
   assert.equal(r.total, 3);
-  assert.deepEqual(r.porMod.mb, { atrasadas: 2, valor: 1000, clientes: 1 });
-  assert.deepEqual(r.porMod.taroba, { atrasadas: 1, valor: 1000, clientes: 1 });
+  const semItens = ({ itens, ...resto }) => resto; // a lista detalhada tem teste próprio
+  assert.deepEqual(semItens(r.porMod.mb), { atrasadas: 2, valor: 1000, clientes: 1 });
+  assert.deepEqual(semItens(r.porMod.taroba), { atrasadas: 1, valor: 1000, clientes: 1 });
   assert.equal(r.porMod.radioops, undefined);
   assert.equal(r.porMod.elev, undefined); // pago não é atraso
 });
@@ -113,4 +114,12 @@ test("barrasSaude: ordena por receita, Empresa por último, barras na mesma esca
   assert.equal(b[3].pctRec, 0);
   assert.equal(b[3].pctDesp, Math.round(6737.87 / 17224 * 1000) / 10);
   assert.deepEqual(I.barrasSaude([], 0), []);
+});
+
+test("atrasosPorModulo: leva a lista com cliente, mês e valor (detalhe clicável, 08/12)", () => {
+  const r = I.atrasosPorModulo(
+    [[{ modId: "radio", item: "Loja A", pago: false, valor: 100 }, { modId: "radio", item: "Loja B", pago: true, valor: 50 }], [{ modId: "radio", item: "Loja A", pago: false, valor: 100 }]],
+    null, [{ ano: 2026, mes: 7 }, { ano: 2026, mes: 8 }]);
+  assert.equal(r.porMod.radio.atrasadas, 2);
+  assert.deepEqual(r.porMod.radio.itens, [{ item: "Loja A", valor: 100, ano: 2026, mes: 7 }, { item: "Loja A", valor: 100, ano: 2026, mes: 8 }]);
 });
