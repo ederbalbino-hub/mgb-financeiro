@@ -183,7 +183,7 @@
     var partes = [];
     if (v('leads-f-estagio')) partes.push('só a etapa <b>' + esc(ETQ[v('leads-f-estagio')] || v('leads-f-estagio')) + '</b>');
     if (v('leads-f-prod')) { var rp = v('leads-f-prod'); try { var m2 = global.leadModPor(rp); if (m2 && m2.label) rp = String(m2.label).split('—')[0].trim(); } catch (e) {} partes.push('produto <b>' + esc(rp) + '</b>'); }
-    if (v('leads-f-resp')) partes.push('responsável <b>' + esc(v('leads-f-resp')) + '</b>');
+    if (v('leads-f-resp')) partes.push(v('leads-f-resp') === '__sem__' ? '<b>sem responsável</b>' : 'responsável <b>' + esc(v('leads-f-resp')) + '</b>');
     if (v('leads-f-origem')) partes.push('origem <b>' + esc(v('leads-f-origem')) + '</b>');
     if (v('leads-f-ini') || v('leads-f-fim')) {
       var br = function (d) { return d ? d.split('-').reverse().join('/') : ''; };

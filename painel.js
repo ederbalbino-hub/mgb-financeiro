@@ -114,7 +114,7 @@
     fmt = fmt || curto;
     var mx = Math.max.apply(null, lista.map(function (x) { return Math.abs(x.valor); }).concat([1]));
     return '<div class="pnl-bh">' + lista.map(function (x) {
-      var tg2 = x.ir ? 'button type="button" data-pnl-ir="' + esc(x.ir) + '" aria-label="' + esc('Filtrar por ' + x.rot) + '"' : 'div';
+      var tg2 = x.ir ? 'button type="button" data-pnl-ir="' + esc(x.ir) + '" aria-label="' + esc(x.acao || ('Filtrar por ' + x.rot)) + '" title="' + esc(x.acao || ('Filtrar por ' + x.rot)) + '"' : 'div';
       return '<' + tg2 + '><span>' + esc(x.rot) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><div class="pnl-bh-t" aria-hidden="true"><i style="width:' + Math.max(x.valor ? 2 : 0, Math.abs(x.valor) / mx * 100).toFixed(1) + '%;background:' + (x.cor || '#4E38B2') + '"></i></div><b class="pnl-mono">' + (x.txt != null ? esc(x.txt) : fmt(x.valor)) + '</b></' + (x.ir ? 'button' : 'div') + '>';
     }).join('') + '</div>';
   }
@@ -269,8 +269,9 @@
     var porProd = {}; abertos.forEach(function (l) { var p = l.produto || 'outro'; porProd[p] = (porProd[p] || 0) + 1; });
     var NOME_P = { radio: 'Rádio', tv: 'TV Interna', condo: 'Condomínio', elev: 'Tela Vertical', vaapty: 'Vaapty', mb: 'MB' };
     var prod = Object.keys(porProd).map(function (p) { return { rot: NOME_P[p] || cap(p), valor: porProd[p], ir: 'funilp:' + p }; }).sort(function (a, b) { return b.valor - a.valor; });
-    var porResp = {}; abertos.forEach(function (l) { var r = l.responsavel || 'Sem responsável'; porResp[r] = porResp[r] || { n: 0, v: 0 }; porResp[r].n++; porResp[r].v += Number(l.valor) || 0; });
-    var resp = Object.keys(porResp).map(function (r) { return { rot: r, valor: porResp[r].v, sub: porResp[r].n + ' em aberto', ir: r === 'Sem responsável' ? '' : 'funilr:' + r }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
+    // 08/12 (Eder): clicar no responsável abre a ficha do lead dele no CRM; com mais de um lead (ou "Sem responsável"), abre a lista.
+    var porResp = {}; abertos.forEach(function (l) { var r = String(l.responsavel || '').trim() || 'Sem responsável'; porResp[r] = porResp[r] || { n: 0, v: 0, ids: [] }; porResp[r].n++; porResp[r].v += Number(l.valor) || 0; porResp[r].ids.push(l.id); });
+    var resp = Object.keys(porResp).map(function (r) { var q = porResp[r]; return { rot: r, valor: q.v, sub: q.n + ' em aberto', ir: r === 'Sem responsável' ? 'funilr:__sem__' : (q.n === 1 ? 'lead:' + q.ids[0] : 'funilr:' + r), acao: r === 'Sem responsável' ? 'Ver os leads sem responsável' : (q.n === 1 ? 'Abrir o lead de ' + r : 'Ver os leads de ' + r) }; }).sort(function (a, b) { return b.valor - a.valor; }).slice(0, 6);
     // Funil de verdade (ECharts): etapas na ordem do kanban, largura = quantidade
     var fIds = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) { return s.id; });
     var fDados = ST.filter(function (s) { return s.id !== 'perdido'; }).map(function (s) {

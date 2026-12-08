@@ -13371,8 +13371,9 @@ function initLeadsFiltros(){
     const atual=rSel.value;
     const nomes=[...new Set(leads.map(l=>String(l.responsavel||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     const escA=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-    rSel.innerHTML='<option value="">Todos os responsáveis</option>'+nomes.map(n=>`<option value="${escA(n)}">${escA(n)}</option>`).join('');
-    if(nomes.includes(atual)) rSel.value=atual;
+    // '__sem__' = leads sem responsável (08/12: o painel "Por responsável" abre essa lista)
+    rSel.innerHTML='<option value="">Todos os responsáveis</option><option value="__sem__">(Sem responsável)</option>'+nomes.map(n=>`<option value="${escA(n)}">${escA(n)}</option>`).join('');
+    if(nomes.includes(atual)||atual==='__sem__') rSel.value=atual;
   }
   const lomSel=g('lead-origem');
   if(lomSel && !lomSel.options.length){
@@ -13428,7 +13429,7 @@ function leadsFiltrados(){
     if(prod && l.produto!==prod) return false;
     if(estagio && l.estagio!==estagio) return false;
     if(origem && l.origem!==origem) return false;
-    if(resp && String(l.responsavel||'').trim()!==resp) return false;
+    if(resp==='__sem__' ? String(l.responsavel||'').trim() : (resp && String(l.responsavel||'').trim()!==resp)) return false;
     if(ini && (!l.criado || l.criado<ini)) return false;
     if(fim && (!l.criado || l.criado>fim)) return false;
     if(busca){
@@ -16833,13 +16834,13 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="inicio.js?v=20261208"></script>
 <script src="faturamento.js?v=20261207c"></script>
 <script src="financeiro.js?v=20261207"></script>
-<script src="funil.js?v=20261204"></script>
+<script src="funil.js?v=20261208"></script>
 <script src="busca.js?v=20261204"></script>
 <script src="clientes.js?v=20261207"></script>
 <script src="inteligencia.js?v=20261208b"></script>
 <script src="menu.js?v=20261206"></script>
 <script src="telas2.js?v=20261127q2"></script>
-<script src="painel.js?v=20261204a"></script>
+<script src="painel.js?v=20261208"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261130aud"></script>
 <script src="assistente.js?v=20261029b"></script>
