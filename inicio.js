@@ -184,7 +184,7 @@
   function item(cor, titulo, detalhe, botao, acao, primario, extras) {
     var bts = (botao ? '<button type="button" class="' + (primario ? 'ini-btn' : 'ini-btn ini-btn2') + '" data-ini="' + acao + '">' + botao + '</button>' : '') +
       (extras || []).map(function (x) { return '<button type="button" class="ini-btn ini-btn2" data-ini="' + x[1] + '">' + x[0] + '</button>'; }).join('');
-    return '<div class="ini-item"><span class="ini-ponto" style="background:' + cor + '"></span>' +
+    return '<div class="ini-item" style="border-left-color:' + cor + '"><span class="ini-ponto" style="background:' + cor + '"></span>' +
       '<div class="ini-txt"><b>' + titulo + '</b>' + (detalhe ? '<span>' + detalhe + '</span>' : '') + '</div>' +
       (bts ? '<div class="ini-acoes">' + bts + '</div>' : '') + '</div>';
   }
@@ -354,10 +354,12 @@
         (rotDia.saiu ? '<p class="ini-nota">' + plural(rotDia.saiu, 'etapa já concluída saiu da lista', 'etapas já concluídas saíram da lista') + '.</p>' : '') + '</section>';
     }
 
-    // Esperando por você
-    h += '<section class="ini-card" aria-labelledby="ini-pend"><div class="ini-cab"><h2 id="ini-pend">Esperando por você</h2><span>' +
+    // Esperando por você — 08/12 (Eder): em CARDS (a lista em linhas "não estava bom"), abaixo da Carteira, com sino.
+    var SINO = '<svg class="ini-sino" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+    var hPend = '<section class="ini-avisos-sec" aria-labelledby="ini-pend"><div class="ini-cab"><h2 class="ini-h2" id="ini-pend">' + SINO + 'Esperando por você' +
+      (itens.length ? '<span class="ini-sino-n">' + itens.length + '</span>' : '') + '</h2><span>' +
       (itens.length ? plural(itens.length, 'assunto', 'assuntos') : 'tudo em dia') + '</span></div>' +
-      (itens.length ? itens.join('') : '<p class="ini-vazio">Nada pendente agora.</p>') +
+      (itens.length ? '<div class="ini-avisos">' + itens.join('') + '</div>' : '<p class="ini-vazio">Nada pendente agora.</p>') +
       (eder && funil.semCadastro ? '<p class="ini-nota">' + (funil.semCadastro === funil.fechado ? (funil.fechado === 1 ? 'O cliente fechado ainda espera' : 'Os ' + funil.fechado + ' clientes fechados ainda esperam') : funil.semCadastro + ' dos ' + funil.fechado + ' clientes fechados ainda ' + (funil.semCadastro === 1 ? 'espera' : 'esperam')) + ' a Karen cadastrar.</p>' : '') +
       '<div id="ini-renov"></div><div id="ini-outros"></div></section>';
 
@@ -379,6 +381,7 @@
           return '<button type="button" data-ini="mod:' + esc(md.id) + '"><b>' + md.items.length + '</b><span>' + esc(md.label) + '</span></button>';
         }).join('') + '</div></section>';
     }
+    h += hPend;
 
     raiz.innerHTML = h;
     trazerAvisos();
@@ -519,7 +522,12 @@
       '.ini-card{background:#fff;border:1px solid #E4DFF0;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}' +
       '.ini-escuro{background:#2A1760;border-color:#2A1760;color:#fff}.ini-escuro .ini-sub{color:#D9D2F2}' +
       '.ini-cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}.ini-cab>span{font-size:14px;color:#5D5868}' +
-      '.ini-item{display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid #EFEBF7}' +
+      '.ini-avisos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}' +
+      '.ini-item{display:flex;flex-direction:column;gap:12px;padding:16px 18px;background:#fff;border:1px solid #E4DFF0;border-left:5px solid #4E38B2;border-radius:14px;min-width:0}' +
+      '.ini-item .ini-ponto{display:none}.ini-item .ini-acoes{margin-top:auto}' +
+      '#inicio .ini-avisos-sec .ini-h2{display:flex;align-items:center;gap:8px;margin:0}.ini-avisos-sec .ini-cab{margin-bottom:12px;align-items:center}' +
+      '.ini-sino{flex:none;color:#4E38B2}.ini-sino-n{background:#B42318;color:#fff;font:700 12px "DM Sans",system-ui,sans-serif;border-radius:999px;padding:2px 8px;letter-spacing:0}' +
+      '.ini-avisos-sec .ini-nota{margin-top:12px}' +
       '.ini-ponto{width:10px;height:10px;border-radius:50%;flex:none}.ini-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}' +
       '.ini-txt b{font-size:16px}.ini-txt span{font-size:14px;color:#5D5868}' +
       '.ini-btn{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#4E38B2;color:#fff;font:700 14px "DM Sans",system-ui,sans-serif;cursor:pointer;flex:none}' +
@@ -576,8 +584,8 @@
       '.ini-funil-faixa{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;background:#fff;border:1px solid #E4DFF0;border-radius:12px;padding:9px 14px;font:500 13.5px "DM Sans",system-ui,sans-serif;color:#3A3446}' +
       '.ini-funil-t{font-weight:700;color:#241A38}.ini-funil-e{display:inline-flex;align-items:center;gap:6px}.ini-funil-e i{width:8px;height:8px;border-radius:50%}.ini-funil-e b{font-family:"DM Mono",ui-monospace,monospace}.ini-funil-ir{margin-left:auto;color:#4E38B2;font-weight:700}' +
       '#inicio .ini-card{padding:12px 16px;border-radius:14px;gap:4px}' +
-      '.ini-item{padding:9px 0;gap:12px}.ini-txt b{font-size:14.5px}.ini-txt span{font-size:13px}' +
-      '.ini-acoes{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:none}.ini-acoes .ini-btn{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px}' +
+      '.ini-item{padding:14px 16px;gap:10px}.ini-txt b{font-size:14.5px}.ini-txt span{font-size:13px}' +
+      '.ini-acoes{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;flex:none}.ini-acoes .ini-btn{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px}' +
       '.ini-rapido{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}' +
       '.ini-rapido button{min-height:0;padding:8px 10px;border-radius:12px;flex-direction:row;align-items:center;gap:8px}.ini-rapido b{font-size:13.5px;line-height:1.2}' +
       '.ini-rapido-ico{width:30px;height:30px;border-radius:9px;margin:0;flex:none}.ini-rapido-ico svg{width:17px;height:17px}' +
@@ -585,7 +593,7 @@
       '.ini-carteira b{font-size:15px}.ini-carteira span{font-size:13px}' +
       '.ini-nota{font-size:13px;padding:8px 12px}' +
       '@media (max-width:640px){#inicio>.ini-resumo{order:1}#inicio>.ini-funil-faixa{order:3}#inicio>[aria-labelledby="ini-pend"]{order:2}.ini-resumo{grid-template-columns:repeat(2,minmax(0,1fr))}.ini-acoes{width:100%;justify-content:stretch}.ini-acoes .ini-btn{flex:1}}' +
-      '@media (max-width:640px){#inicio{padding:22px 16px 48px}#inicio h1{font-size:20px}.ini-item{flex-wrap:wrap}.ini-item .ini-btn{width:100%}.ini-funil{grid-template-columns:repeat(3,minmax(0,1fr))}}';
+      '@media (max-width:640px){#inicio{padding:22px 16px 48px}#inicio h1{font-size:20px}.ini-avisos{grid-template-columns:1fr}.ini-item .ini-btn{width:100%}.ini-funil{grid-template-columns:repeat(3,minmax(0,1fr))}}';
     doc.head.appendChild(s);
   }
 

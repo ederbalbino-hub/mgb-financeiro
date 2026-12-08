@@ -98,3 +98,19 @@ test("radarContratos: janelas por fimKey, novos por iniKey, mensais fora do rada
   assert.deepEqual(r.encerrados.map((x) => x.nome), ["Encerrou mês passado"]);
   assert.equal(r.mensais, 1);
 });
+
+test("barrasSaude: ordena por receita, Empresa por último, barras na mesma escala", () => {
+  const b = I.barrasSaude([
+    { id: "mb", label: "MB — Mercadão", icon: "🏪", receita: 3500, despesa: 626.58 },
+    { id: "radio", label: "Rádio Interna", receita: 17224, despesa: 2903.44 },
+    { id: "elev", label: "Tela Vertical", receita: 3066.67, despesa: 5842.94 },
+    { id: "vazio", label: "Sem movimento", receita: 0, despesa: 0 },
+  ], 6737.87);
+  assert.deepEqual(b.map((x) => x.id), ["radio", "mb", "elev", "_empresa"]);
+  assert.equal(b[0].pctRec, 100);
+  assert.equal(b[1].nome, "MB");
+  assert.equal(b[2].resultado < 0, true);
+  assert.equal(b[3].pctRec, 0);
+  assert.equal(b[3].pctDesp, Math.round(6737.87 / 17224 * 1000) / 10);
+  assert.deepEqual(I.barrasSaude([], 0), []);
+});

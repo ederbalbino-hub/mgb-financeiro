@@ -112,7 +112,22 @@
     return r;
   }
 
-  var regras = { atrasosPorModulo: atrasosPorModulo, resumoLeads: resumoLeads, montarSaude: montarSaude, radarContratos: radarContratos };
+  // Gráfico "Receita × despesa por módulo" (08/12, Eder): uma linha por módulo com movimento, maior receita primeiro,
+  // a Empresa (só despesa) por último. As larguras são % do maior valor do mês, na MESMA escala para as duas barras.
+  function barrasSaude(linhas, despesaEmpresa) {
+    var L = (linhas || []).filter(function (l) { return (l.receita || 0) > 0 || (l.despesa || 0) > 0; }).map(function (l) {
+      return { id: l.id, nome: String(l.label || '').split('—')[0].trim(), icon: l.icon || '', receita: l.receita || 0, despesa: l.despesa || 0, resultado: (l.receita || 0) - (l.despesa || 0) };
+    }).sort(function (a, b) { return b.receita - a.receita || b.despesa - a.despesa; });
+    if (despesaEmpresa > 0) L.push({ id: '_empresa', nome: 'Empresa', icon: '🏢', receita: 0, despesa: despesaEmpresa, resultado: -despesaEmpresa });
+    var max = L.reduce(function (m, l) { return Math.max(m, l.receita, l.despesa); }, 0);
+    L.forEach(function (l) {
+      l.pctRec = max ? Math.round(l.receita / max * 1000) / 10 : 0;
+      l.pctDesp = max ? Math.round(l.despesa / max * 1000) / 10 : 0;
+    });
+    return L;
+  }
+
+  var regras = { atrasosPorModulo: atrasosPorModulo, resumoLeads: resumoLeads, montarSaude: montarSaude, radarContratos: radarContratos, barrasSaude: barrasSaude };
   if (typeof module !== 'undefined' && module.exports) module.exports = regras;
   if (!doc) return;
 
@@ -141,6 +156,16 @@
       '.int2-kpi{background:var(--card-bg,#fff);border:1px solid var(--card-line,#E4DFF0);border-radius:14px;padding:14px 16px}' +
       '.int2-kpi b{display:block;font-size:19px;margin-top:3px}.int2-kpi span{font-size:11.5px;color:var(--muted,#5a6474)}' +
       '.int2-card{background:var(--card-bg,#fff);border:1px solid var(--card-line,#E4DFF0);border-radius:14px;padding:16px 18px}' +
+      '.int2-gcab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}' +
+      '.int2-leg{display:flex;gap:14px;font-size:11.5px;color:var(--muted,#5a6474)}.int2-leg span{display:inline-flex;align-items:center;gap:6px}.int2-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}' +
+      '.int2-graf{display:flex;flex-direction:column;margin-top:6px}' +
+      '.int2-gl{display:grid;grid-template-columns:minmax(110px,170px) 1fr minmax(96px,auto);align-items:center;gap:14px;padding:9px 6px;border-bottom:1px solid var(--card-line2,#F0EDF8);border-radius:8px}' +
+      '.int2-gl:last-child{border-bottom:0}.int2-gl:hover{background:rgba(78,56,178,.06)}' +
+      '.int2-gn{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.int2-gb{display:flex;flex-direction:column;gap:3px;min-width:0}.int2-gb i{display:block;height:9px;min-width:2px;border-radius:0 4px 4px 0}' +
+      '.int2-br{background:#4E38B2}.int2-bd{background:#E0A458}.int2-gb i[style="width:0%"]{visibility:hidden}' +
+      '.int2-gr{font-size:12.5px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}' +
+      '@media (max-width:640px){.int2-gl{grid-template-columns:1fr auto;gap:6px 10px}.int2-gb{grid-column:1/-1;order:3}}' +
       '.int2-card h3{margin:0 0 4px;font-size:14.5px}.int2-sub{font-size:11.5px;color:var(--muted,#5a6474);margin:0 0 10px}' +
       '.int2-tabwrap{overflow-x:auto}.int2-tab{width:100%;border-collapse:collapse;font-size:12.5px;min-width:860px}' +
       '.int2-tab th{text-align:right;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#5a6474);padding:6px 8px;border-bottom:1px solid var(--card-line,#E4DFF0);white-space:nowrap}' +
@@ -232,6 +257,20 @@
       '<div class="int2-kpi"><span>Contratos vencendo (90 dias)</span><b class="' + (venc90 ? 'int2-alerta' : 'int2-pos') + '">' + venc90 + '</b></div>' +
       '</div>';
 
+    var barras = barrasSaude(saude.linhas, d.despesaEmpresa);
+    var grafico = barras.length
+      ? '<div class="int2-card"><div class="int2-gcab"><h3>Receita × despesa por módulo — ' + MESES_N[mes] + '/' + ano + '</h3>' +
+        '<div class="int2-leg"><span><i style="background:#4E38B2"></i>receita</span><span><i style="background:#E0A458"></i>despesa</span></div></div>' +
+        '<p class="int2-sub">Barras na mesma escala. À direita, o que sobrou (ou faltou) em cada módulo. Os números completos estão na tabela abaixo.</p>' +
+        '<div class="int2-graf" role="img" aria-label="Gráfico de barras: receita e despesa de cada módulo no mês. Os valores estão na tabela abaixo.">' +
+        barras.map(function (b) {
+          var tip = b.nome + ' — receita ' + din(b.receita) + ' · despesa ' + din(b.despesa) + ' · resultado ' + din(b.resultado);
+          return '<div class="int2-gl" title="' + esc(tip) + '"><div class="int2-gn">' + esc(b.icon ? b.icon + ' ' : '') + esc(b.nome) + '</div>' +
+            '<div class="int2-gb"><i class="int2-br" style="width:' + b.pctRec + '%"></i><i class="int2-bd" style="width:' + b.pctDesp + '%"></i></div>' +
+            '<div class="int2-gr ' + (b.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + (b.resultado >= 0 ? '▲ ' : '▼ ') + din(Math.abs(b.resultado)) + '</div></div>';
+        }).join('') + '</div></div>'
+      : '';
+
     var linhas = saude.linhas.map(function (l) {
       var elev = l.id === 'elev';
       var vazio = !l.receita && !l.despesa && !l.clientes && !l.atrasadas && !(l.crm && l.crm.criados);
@@ -289,7 +328,7 @@
     pg.innerHTML =
       '<header style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><div class="page-title">📊 Inteligência</div><div class="page-sub">Cada módulo cruzado com o financeiro, a cobrança e o funil — e os contratos que precisam da sua atenção.</div></div>' +
       '<button type="button" class="int2-olho" onclick="try{togglePrivate()}catch(e){};MGBInteligencia.desenhar()" title="Mostrar/ocultar os valores em R$">👁 ' + (ver() ? 'Ocultar valores' : 'Mostrar valores') + '</button></header>' +
-      kpis + tabela + radarHtml;
+      kpis + grafico + tabela + radarHtml;
   }
 
   // A página é só do admin. O acesso.js normalmente barra antes (pode()), mas no caminho
