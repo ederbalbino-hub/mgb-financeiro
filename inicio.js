@@ -157,6 +157,9 @@
     if (f.taroba && f.taroba.unidades) p.push({ id: 'taroba', quando: 'quando fechar', titulo: 'Lançar a comissão da Tarobá', ir: 'mod:taroba',
       desc: f.taroba.lancadas ? f.taroba.lancadas + ' de ' + f.taroba.unidades + ' unidades com valor em ' + f.mesNome : 'quando a comissão fechar, lance no módulo — o cliente entra sozinho no Faturamento',
       status: f.taroba.lancadas ? 'feito' : 'info' });
+    if (f.massa && f.massa.unidades) p.push({ id: 'massa', quando: 'quando fechar', titulo: 'Lançar a comissão da Rede Massa', ir: 'mod:massa',
+      desc: f.massa.lancadas ? f.massa.lancadas + ' de ' + f.massa.unidades + ' emissoras com valor em ' + f.mesNome : 'quando a relação de comissão chegar, lance no módulo — a emissora entra sozinha no Faturamento',
+      status: f.massa.lancadas ? 'feito' : 'info' });
     return p;
   }
 
@@ -327,6 +330,9 @@
       var tarM = (ler('MODULES', []) || []).filter(function (x) { return x.id === 'taroba'; })[0];
       var tarL = 0, tarU = tarM ? (tarM.items || []).length : 0;
       try { if (tarM && typeof global.recOfMes === 'function') tarM.items.forEach(function (i) { if (Number(global.recOfMes('taroba', i, hoje.getFullYear(), hoje.getMonth())) > 0) tarL++; }); } catch (e) {}
+      var masM = (ler('MODULES', []) || []).filter(function (x) { return x.id === 'massa'; })[0];
+      var masL = 0, masU = masM ? (masM.items || []).length : 0;
+      try { if (masM && typeof global.recOfMes === 'function') masM.items.forEach(function (i) { if (Number(global.recOfMes('massa', i, hoje.getFullYear(), hoje.getMonth())) > 0) masL++; }); } catch (e) {}
       var abertos = abertosAnteriores(emissoes, comp);
       var rotTodos = roteiroMes({ dia: hoje.getDate(), mesNome: nomeMes, fat: fat, antesN: abertos.length,
         vencNomes: (fat.vencidosNomes || []).concat(abertos.map(function (v) { return v.cliente + ' (' + MESES[+v.comp.slice(5) - 1] + (v.comp.slice(0, 4) !== String(hoje.getFullYear()) ? '/' + v.comp.slice(2, 4) : '') + ')'; })),
@@ -334,7 +340,7 @@
         aliquotaDoMes: nc.aliquotaMes != null && nc.atualizadaEm === comp,
         merc: { janela: jan.janela && !!mercC, rotulo: jan.janela ? MESES[jan.mes] : '', enviado: !!(mercC && (mercC.enviado || {})[kJan]) },
         vaapty: { janela: jan.janela && !!vaapC, temBase: !!(vaapR && vaapR.base), rotulo: jan.janela ? MESES[jan.mes] : '', enviado: !!(vaapC && (vaapC.enviado || {})[kJan]) },
-        taroba: { lancadas: tarL, unidades: tarU } });
+        taroba: { lancadas: tarL, unidades: tarU }, massa: { lancadas: masL, unidades: masU } });
       var K_ROT = 'mgb_roteiro_feitos', rotFeitos = {};
       try { rotFeitos = JSON.parse(global.localStorage.getItem(K_ROT) || '{}') || {}; } catch (e) { rotFeitos = {}; }
       var rotDia = roteiroDoDia(rotTodos, rotFeitos, hISO), rot = rotDia.passos;

@@ -449,7 +449,7 @@
   // Cobrança mensal (relatórios de repasse)
   AREAS.relatorios = function () {
     var H = hoje(), mods = ler('MODULES', []) || [];
-    var linhas = mods.filter(function (m) { return m.id !== 'taroba'; }).map(function (m) { return { id: m.id, rot: String(m.label).split('—')[0].trim(), valor: tenta('recModMes', m.id, H.ano, H.mes) || 0, n: (m.items || []).filter(function (i) { return (tenta('recOfMes', m.id, i, H.ano, H.mes) || 0) > 0; }).length }; }).filter(function (x) { return x.valor > 0; }).sort(function (a, b) { return b.valor - a.valor; });
+    var linhas = mods.filter(function (m) { return m.id !== 'taroba' && m.id !== 'massa'; }).map(function (m) { return { id: m.id, rot: String(m.label).split('—')[0].trim(), valor: tenta('recModMes', m.id, H.ano, H.mes) || 0, n: (m.items || []).filter(function (i) { return (tenta('recOfMes', m.id, i, H.ano, H.mes) || 0) > 0; }).length }; }).filter(function (x) { return x.valor > 0; }).sort(function (a, b) { return b.valor - a.valor; });
     var cli = tenta('coletaClientesMes', H.ano, H.mes) || [], prev = cli.reduce(function (a, l) { return a + (l.valor || 0); }, 0), pago = cli.filter(function (l) { return l.pago; }).reduce(function (a, l) { return a + l.valor; }, 0);
     var venc = cli.filter(function (l) { return !l.pago && l.asaas && l.asaas.st === 'vencido'; });
     return {

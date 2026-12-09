@@ -6132,7 +6132,7 @@ const REC_EMPRESA={ razao:'MGB Comunicação e Marketing LTDA', fantasia:'MGB M�
 const REC_DESC={ mb:'Prestação de serviços de gestão e veiculação de conteúdo em painel de telas (TV corporativa) — unidade {item}',
   elev:'Veiculação de mídia publicitária em telas digitais de elevadores (rede Tela Vertical) — anunciante {item}',
   vaapty:'Gestão e operação da TV Vaapty (rede de telas) — {item}', radio:'Gestão e veiculação de rádio interna — {item}',
-  tv:'Gestão de TV corporativa interna — {item}', taroba:'Agenciamento e veiculação de mídia em {item}',
+  tv:'Gestão de TV corporativa interna — {item}', taroba:'Agenciamento e veiculação de mídia em {item}', massa:'Comissão de agência de publicidade — {item}',
   radioops:'Fee de gestão e agenciamento de mídia em rádio (Bureau de Mídia) — {item}' };
 function fRecNum(v){ return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fRecParseValor(s){ s=String(s||'').trim().replace(/[R$\s]/g,''); if(!s) return 0; if(s.indexOf(',')>-1){ s=s.replace(/\./g,'').replace(',','.'); } else if((s.match(/\./g)||[]).length>1){ s=s.replace(/\./g,''); } return parseFloat(s)||0; }
@@ -6560,13 +6560,13 @@ function fNotaCliente(){
   }
   // Tarobá: mesma ideia — a receita mensal por unidade (Rádio/TV Tarobá Londrina/Cascavel) já é lançada
   // na página do módulo (Financeiro MGB → Tarobá); puxa sozinho pra cá em vez de digitar de novo
-  if(mod==='taroba' && valorEl && !valorEl.value){
-    const hoje=new Date(); const vlr=(typeof recTarobaGetMes==='function')?recTarobaGetMes(item,hoje.getFullYear(),hoje.getMonth()):0;
+  if(modMensal(mod) && valorEl && !valorEl.value){
+    const hoje=new Date(); const vlr=recMensalGet(mod,item,hoje.getFullYear(),hoje.getMonth());
     if(vlr>0){
       valorEl.value=fRecNum(vlr);
       modEl.innerHTML='Módulo: '+(m.label||mod)+' · <span style="color:var(--green)">✓ valor de '+MESES[hoje.getMonth()]+'/'+hoje.getFullYear()+' puxado da página do módulo</span>';
     }else{
-      modEl.innerHTML='Módulo: '+(m.label||mod)+' · <span style="color:#B45309">⚠ '+item+' ainda não tem valor lançado este mês (Financeiro MGB → Tarobá) — digite manual ou lance lá primeiro</span>';
+      modEl.innerHTML='Módulo: '+(m.label||mod)+' · <span style="color:#B45309">⚠ '+item+' ainda não tem valor lançado este mês (Financeiro MGB → '+(m.label||'módulo')+') — digite manual ou lance lá primeiro</span>';
     }
   }
 }
@@ -6588,7 +6588,7 @@ function fNotaRegistrarReceita(nota,d){
   if(hubReal){
     if(d.tipo==='mensal'){
       if(cobre(d.mod,d.item)) msg='Cliente já tem contrato mensal ativo — não mexi nele; liguei só o status do boleto à receita de '+mesTxt;
-      else if(d.mod==='taroba'){ recTarobaSetMes(d.item,+mes.slice(0,4),+mes.slice(5,7)-1,d.valor); msg='Tarobá é lançada mês a mês: registrei '+f(d.valor)+' em '+mesTxt+' para '+d.item+' (os outros meses não mudam)'; }
+      else if(modMensal(d.mod)){ recMensalSet(d.mod,d.item,+mes.slice(0,4),+mes.slice(5,7)-1,d.valor); msg='Comissão lançada mês a mês: registrei '+f(d.valor)+' em '+mesTxt+' para '+d.item+' (os outros meses não mudam)'; }
       else { rec[d.mod][d.item]={valor:d.valor,inicio:mes,meses:d.meses}; msg='Contrato mensal de '+d.item+': '+f(d.valor)+' por '+d.meses+' mês(es) a partir de '+mesTxt+' (entra no Faturamento todo mês)'; }
       ligar(d.mod,d.item);
     } else if(cobre(d.mod,d.item)){ ligar(d.mod,d.item); msg='Esse mês já está na receita mensal dele — só liguei o status do boleto'; }
@@ -7083,8 +7083,12 @@ async function fLeoEnviarEmail(){
 /* ---- FATURAMENTO EM LOTE (sub-aba 🚀) — lê a planilha "MGB Faturamento - Clientes" ---- */
 // Planilha do Faturamento via Vercel (exige login de admin/financeiro; o segredo do Apps Script fica no servidor).
 const FATURAMENTO_API_URL = 'https://mgb-financeiro.vercel.app/api/faturamento';
-const FAT_MANUAL_MODULOS = ['Tarobá','Bureau de Mídia']; // valor digitado à mão (comissão fecha depois), padrão só nota, fora do "Marcar todos"
+const FAT_MANUAL_MODULOS = ['Tarobá','Rede Massa','Bureau de Mídia']; // valor digitado à mão (comissão fecha depois), padrão só nota, fora do "Marcar todos"
 const FAT_DESC_TAROBA = 'PLANEJAMENTO COMISSÃO DE VENDAS'; // texto das notas reais da Tarobá (NFS-e 446/447 de 06/10/2026)
+// Módulos mês a mês no Faturamento: nome do módulo na planilha → id no hub, e o texto da nota de cada um.
+const FAT_MOD_MENSAL = { 'Tarobá':'taroba', 'Rede Massa':'massa' };
+const FAT_DESC_MENSAL = { taroba:FAT_DESC_TAROBA, massa:'COMISSÃO DE AGÊNCIA DE PUBLICIDADE' };
+function fFatModMensal(modulo){ return FAT_MOD_MENSAL[modulo]||''; }
 let fatLinhas = [];
 function fFatInit(){
   fVencAtualizar();
@@ -7117,7 +7121,7 @@ function fFatEhManual(modulo){ return FAT_MANUAL_MODULOS.indexOf(modulo)>-1; }
 // Linha com nota do mês já andando (emitida/aguardando/boleto) ou cobrança vencida continua à vista.
 // Só vale pra Tarobá: o Bureau de Mídia não tem de onde puxar o valor além da própria linha.
 function fFatOcultaTaroba(r){
-  return r.modulo==='Tarobá' && !(Number(r.valor)>0)
+  return !!fFatModMensal(r.modulo) && !(Number(r.valor)>0)
     && ['emitida','aguardando-nota','boleto-emitido','emitindo'].indexOf(r.status)===-1
     && r.statusPagamento!=='vencido';
 }
@@ -7125,9 +7129,8 @@ function fFatOcultaTaroba(r){
 // inclusive outra aba via sync), o Faturamento recarrega sozinho ao abrir — sem depender de clique.
 function fFatTarAssinatura(comp){
   try{
-    const mt=/^(\d{4})-(\d{2})$/.exec(comp||''); const m=(typeof MODULES!=='undefined')&&MODULES.find(x=>x.id==='taroba');
-    if(!mt||!m) return '';
-    return m.items.map(i=>i+'='+(recTarobaGetMes(i,+mt[1],+mt[2]-1)||0)).join('|');
+    const mt=/^(\d{4})-(\d{2})$/.exec(comp||''); if(!mt||typeof MODULES==='undefined') return '';
+    return MODULES.filter(m=>modMensal(m.id)).map(m=>m.items.map(i=>i+'='+(recMensalGet(m.id,i,+mt[1],+mt[2]-1)||0)).join('|')).join('||');
   }catch(e){ return ''; }
 }
 // ── Histórico do Faturamento: o que já foi enviado a cada cliente em cada mês (sobrevive a recarregar a página) ──
@@ -7550,7 +7553,7 @@ async function _fFatCarregar(){
     const r=await fetch(FATURAMENTO_API_URL+'?action=listar'+(compSel?'&mesRef='+encodeURIComponent(compSel):''));
     const j=await r.json();
     if(j.erro) throw new Error(j.erro);
-    fatLinhas=(j.rows||[]).map(row=>({ ...row, modo:((row.boleto===false||fFatEhManual(row.modulo))?'nota':'ambos'), descricao:(row.modulo==='Tarobá'?FAT_DESC_TAROBA:row.descricao), selecionado:false, status:'pendente', erro:null, invoiceId:null, boletoUrl:null }));
+    fatLinhas=(j.rows||[]).map(row=>({ ...row, modo:((row.boleto===false||fFatEhManual(row.modulo))?'nota':'ambos'), descricao:(fFatModMensal(row.modulo)?FAT_DESC_MENSAL[fFatModMensal(row.modulo)]:row.descricao), selecionado:false, status:'pendente', erro:null, invoiceId:null, boletoUrl:null }));
     // linhas que o hub incluiu na planilha (id "hub-…"): religa ao cliente do hub e completa o código de serviço
     const ref=(j.rows||[]).find(x=>x.modulo==='TV Interna'&&x.ctribnac);
     if(ref&&(notaConfig.fatCtribnac!==ref.ctribnac||notaConfig.fatCnbs!==ref.cnbs)){ notaConfig.fatCtribnac=ref.ctribnac; notaConfig.fatCnbs=ref.cnbs; }
@@ -7559,20 +7562,22 @@ async function _fFatCarregar(){
     // e sem linha na planilha (ex.: TV Tarobá Londrina) entra como linha própria do hub, valor editável, padrão só nota.
     try{
       const mt=/^(\d{4})-(\d{2})$/.exec(compSel);
-      const mTar=MODULES.find(x=>x.id==='taroba');
-      if(mt&&mTar) mTar.items.forEach(item=>{
-        const v=recTarobaGetMes(item,+mt[1],+mt[2]-1);
-        const r=fatLinhas.find(x=>x.modulo==='Tarobá'&&fSimNome(x.cliente,item)>=0.85);
-        if(r){ r.hubMod='taroba'; r.hubItem=item; if(v>0){ r.valor=v; r.valorDoModulo=true; } }
-        else if(v>0){
-          const info=(((typeof clientesInfo!=='undefined'?clientesInfo:{}).taroba)||{})[item]||{};
-          fatLinhas.push({ linha:null, id:'hub-taroba-'+fNormNome(item), modulo:'Tarobá', cliente:info.razao||item,
-            cnpj:info.cnpj||'', email:info.email||'', logradouro:info.logradouro||'', numero:info.numero||'', complemento:info.complemento||'',
-            bairro:info.bairro||'', cidade:info.cidade||'', uf:info.uf||'', cep:info.cep||'',
-            valor:v, valorDoModulo:true, descricao:FAT_DESC_TAROBA, ctribnac:notaConfig.fatCtribnac||'', cnbs:notaConfig.fatCnbs||'',
-            boleto:false, modo:'nota', issRetido:false, selecionado:false, status:'pendente', erro:null, invoiceId:null, boletoUrl:null,
-            hubMod:'taroba', hubItem:item, apelido:item, doHub:true });
-        }
+      if(mt) Object.keys(FAT_MOD_MENSAL).forEach(rotulo=>{
+        const mid=FAT_MOD_MENSAL[rotulo], mTar=MODULES.find(x=>x.id===mid); if(!mTar) return;
+        mTar.items.forEach(item=>{
+          const v=recMensalGet(mid,item,+mt[1],+mt[2]-1);
+          const r=fatLinhas.find(x=>x.modulo===rotulo&&fSimNome(x.cliente,item)>=0.85);
+          if(r){ r.hubMod=mid; r.hubItem=item; if(v>0){ r.valor=v; r.valorDoModulo=true; } }
+          else if(v>0){
+            const info=(((typeof clientesInfo!=='undefined'?clientesInfo:{})[mid])||{})[item]||{};
+            fatLinhas.push({ linha:null, id:'hub-'+mid+'-'+fNormNome(item), modulo:rotulo, cliente:info.razao||item,
+              cnpj:info.cnpj||'', email:info.email||'', logradouro:info.logradouro||'', numero:info.numero||'', complemento:info.complemento||'',
+              bairro:info.bairro||'', cidade:info.cidade||'', uf:info.uf||'', cep:info.cep||'',
+              valor:v, valorDoModulo:true, descricao:FAT_DESC_MENSAL[mid], ctribnac:notaConfig.fatCtribnac||'', cnbs:notaConfig.fatCnbs||'',
+              boleto:false, modo:'nota', issRetido:false, selecionado:false, status:'pendente', erro:null, invoiceId:null, boletoUrl:null,
+              hubMod:mid, hubItem:item, apelido:item, doHub:true });
+          }
+        });
       });
     }catch(e){ console.warn('Tarobá → Faturamento',e); }
     const doHubPorId={}; fFatContratosHub(j.rows||[]).forEach(c=>doHubPorId[c.id]=c);
@@ -7668,7 +7673,7 @@ function fFatEncerrarLinhaOk(id){
   (notaConfig.fatEncerrados=notaConfig.fatEncerrados||{})[id]={ultimo:ult,nome:r.apelido||r.cliente,em:new Date().toISOString()};
   // encerra também o contrato no módulo (receita dos meses seguintes), se der para saber qual é
   let alvos=[]; try{ const mt=/^(\d{4})-(\d{2})$/.exec(comp); alvos=(r.hubMod&&r.hubItem)?[{mod:r.hubMod,item:r.hubItem}]:(fFatAlvos(r,coletaClientesMes(+mt[1],+mt[2]-1))||[]); }catch(e){}
-  let noModulo=0; alvos.forEach(al=>{ try{ if(al.mod!=='taroba'&&al.mod!=='radioops'){ const x=mgbEncerrarContrato(al.mod,al.item,ult); if(x&&x.ok) noModulo++; } }catch(e){} });
+  let noModulo=0; alvos.forEach(al=>{ try{ if(!modMensal(al.mod)&&al.mod!=='radioops'){ const x=mgbEncerrarContrato(al.mod,al.item,ult); if(x&&x.ok) noModulo++; } }catch(e){} });
   try{ scheduleSave(); }catch(e){}
   const m=document.getElementById('f-fat-enc-modal'); if(m) m.remove();
   const fora=fFatTirarEncerrados(comp), saiu=fora.some(x=>x.id===id);
@@ -7801,10 +7806,10 @@ function fFatBoleto(r){
 function fFatValor(id,v){ const r=fatLinhas.find(x=>x.id===id); if(r){
   if(r.status==='emitida'||r.status==='aguardando-nota'){ fFatLista(); return; }   // já emitido: o valor é o da nota
   const novo=fRecParseValor(v);
-  if(r.valorDoModulo||(r.hubMod==='taroba'&&r.hubItem)){
+  if(r.valorDoModulo||(modMensal(r.hubMod)&&r.hubItem)){
     // Tarobá: o valor do mês mora no módulo — grava LÁ, senão a próxima carga trazia o antigo de volta.
     const mt=/^(\d{4})-(\d{2})$/.exec((document.getElementById('f-fat-comp')||{}).value||'');
-    if(mt&&r.hubItem&&typeof recTarobaSetMes==='function'){ try{ recTarobaSetMes(r.hubItem,+mt[1],+mt[2]-1,novo>0?novo:0); }catch(e){} }
+    if(mt&&r.hubItem&&modMensal(r.hubMod)){ try{ recMensalSet(r.hubMod,r.hubItem,+mt[1],+mt[2]-1,novo>0?novo:0); }catch(e){} }
     r.valor=novo; r.valorDoModulo=true;
   } else {
     if(r._valorBase===undefined) r._valorBase=Number(r.valor)||0;
@@ -7985,7 +7990,7 @@ function fFatIncSalvar(){
   const valor=fRecParseValor(document.getElementById('f-inc-valor').value), inicio=document.getElementById('f-inc-inicio').value, meses=parseInt(document.getElementById('f-inc-meses').value,10)||12;
   if(!(valor>0)||!/^\d{4}-\d{2}$/.test(inicio)){ res.innerHTML='<div class="ferr-info" style="color:var(--red)">Informe valor e mês de início.</div>'; return; }
   rec[mid]=rec[mid]||{};
-  if(mid==='taroba') recTarobaSetMes(item,+inicio.slice(0,4),+inicio.slice(5,7)-1,valor);   // Tarobá é mês a mês: lança só o mês informado, sem tocar no histórico
+  if(modMensal(mid)) recMensalSet(mid,item,+inicio.slice(0,4),+inicio.slice(5,7)-1,valor);   // Tarobá é mês a mês: lança só o mês informado, sem tocar no histórico
   else rec[mid][item]={...(rec[mid][item]||{}),valor,inicio,meses};
   // o cadastro às vezes tem outro nome (ex.: "Vaapty - JK" × "Vaapty JK"): puxa CNPJ/e-mail/telefone do parecido
   clientesInfo[mid]=clientesInfo[mid]||{}; const atual=clientesInfo[mid][item]||{}; const n=fNormNome(item);
@@ -8286,7 +8291,7 @@ async function fFatEmitirUma(row){
   }
   const payload={
     tomador:{ nome:nomeOficial||row.cliente, nomeOficial:nomeOficial||undefined, cnpj:row.cnpj, email:row.email, endereco:{ cep:row.cep, logradouro:row.logradouro, numero:row.numero, complemento:row.complemento, bairro:row.bairro } },
-    servico:{ codigo:String(row.ctribnac||''), descricao:(row.modulo==='Tarobá'?row.descricao:(row.descricao||'Prestação de serviços de mídia')+' — competência '+comp) },
+    servico:{ codigo:String(row.ctribnac||''), descricao:(fFatModMensal(row.modulo)?row.descricao:(row.descricao||'Prestação de serviços de mídia')+' — competência '+comp) },
     valores:{ total:row.valor, cobranca:fFatBoleto(row), aliquotaIss:notaConfig.aliquotaMes||undefined, retemIss:!!row.issRetido },
     vencimento:fFatVenc(row).iso,
     referencia:row.id+'-'+comp, // mesmo cliente + mês nunca gera 2 boletos/2 notas, nem recarregando a página
@@ -9093,6 +9098,9 @@ const MODULES=[
    items:['Cliente Piloto','Expansão']},
   {id:'taroba',label:'Tarobá',icon:'📡',color:'#0D9488',desc:'Rádio e TV Tarobá',agrupado:false,
    items:['Rádio Tarobá Londrina','Rádio Tarobá Cascavel','TV Tarobá Londrina','TV Tarobá Cascavel']},
+  // Rede Massa (09/12/2026): comissão de agência por emissora, lançada mês a mês como a Tarobá (ver MOD_MENSAIS).
+  {id:'massa',label:'Rede Massa',icon:'📺',color:'#B91C1C',desc:'Comissão de agência — TVs, rádios e portal da Rede Massa',agrupado:false,
+   items:['TV Iguaçu','TV Tibagi','TV Naipi','TV Cidade','TV Guará','Portal Massa','Rádio Náutica','Rádio Menina','Rádio Guairacá','Rádio FM Norte','Rádio Itaipu']},
   {id:'radioops',label:'Rádio Moinho (Bureau)',icon:'📻',color:'#4E38B2',desc:'Agência de rádio — Famiglia Venturelli',agrupado:false,
    items:['Famiglia Venturelli']}
 ];
@@ -9132,11 +9140,11 @@ const recOf=(modId,item)=>{
     const mes=parseInt(mSel&&mSel.value!==''?mSel.value:new Date().getMonth());
     return ropsFinMes(ano,mes).receita;
   }
-  if(modId==='taroba'){
+  if(modMensal(modId)){
     const mSel=g('mod-mes-sel'), aSel=g('mod-ano-sel');
     const ano=parseInt(aSel&&aSel.value!==''?aSel.value:new Date().getFullYear());
     const mes=parseInt(mSel&&mSel.value!==''?mSel.value:new Date().getMonth());
-    return recTarobaGetMes(item,ano,mes);
+    return recMensalGet(modId,item,ano,mes);
   }
   return ((rec[modId]||{})[item]||{}).valor||0;
 };
@@ -9144,19 +9152,37 @@ const recObj=(modId,item)=>(rec[modId]||{})[item]||{valor:0,inicio:'',meses:12};
 // Tarobá: receita é digitada mês a mês (não é regra recorrente) — rec['taroba'][item] vira um mapa {'YYYY-MM':valor}.
 // Dados antigos no formato {valor,inicio,meses} são migrados na hora (lazy), preservando o valor no mês de início que já estava configurado.
 function ymKey(ano,mes){ return ano+'-'+String(mes+1).padStart(2,'0'); }
-function tarobaRecMap(item){
-  if(!rec['taroba']) rec['taroba']={};
-  let v=rec['taroba'][item];
+// Módulos de comissão MÊS A MÊS (09/12/2026): Tarobá e Rede Massa. rec[mod][item] é o mapa {'AAAA-MM':valor}; sem contrato,
+// sem boleto automático, só nota. Tudo que era "se for Tarobá" passa por modMensal()/recMensal*().
+const MOD_MENSAIS=['taroba','massa'];
+function modMensal(id){ return MOD_MENSAIS.indexOf(id)>=0; }
+function recMensalMap(mod,item){
+  if(!rec[mod]) rec[mod]={};
+  let v=rec[mod][item];
   // 08/12/2026 (Eder: "a receita da Tarobá dos meses anteriores está se perdendo"): esta migração trocava o mapa INTEIRO
   // por um mês só sempre que apareciam os campos valor/inicio — e telas genéricas ("Incluir cliente no faturamento",
-  // "Registrar receita" da nota avulsa) gravavam valor/inicio/meses POR CIMA do mapa da Tarobá. Resultado: o histórico
+  // "Registrar receita" da nota avulsa) gravavam valor/inicio/meses POR CIMA do mapa. Resultado: o histórico
   // mês a mês sumia. Agora a limpeza PRESERVA todo mês já lançado e só acrescenta o mês de início se ele estiver vazio.
   if(v && typeof v==='object' && ('valor' in v || 'inicio' in v || 'meses' in v)){
     v=tarobaLimparMapa(v);
-    rec['taroba'][item]=v;
+    rec[mod][item]=v;
   }
-  if(!v || typeof v!=='object'){ v={}; rec['taroba'][item]=v; }
+  if(!v || typeof v!=='object'){ v={}; rec[mod][item]=v; }
   return v;
+}
+function recMensalGet(mod,item,ano,mes){ return recMensalMap(mod,item)[ymKey(ano,mes)]||0; }
+function recMensalSet(mod,item,ano,mes,valor){
+  const map=recMensalMap(mod,item), key=ymKey(ano,mes);
+  if(valor>0) map[key]=valor; else delete map[key];
+}
+function tarobaRecMap(item){ return recMensalMap('taroba',item); }
+// Módulo novo (Rede Massa, 09/12/2026): o estado salvo ainda não tem rec/db/pagamentos/moduleItems dele, então essas seções
+// já nasceriam "sujas" e iriam por cima do trabalho de outra pessoa horas depois, no primeiro save qualquer. Grava UMA vez,
+// logo depois da carga (cópia com segundos de idade, pelo saveToSheets normal com todas as travas).
+function massaSemear(){
+  if(!_cargaSheetsOk || migracoes.massaModulo_20261209) return;
+  migracoes.massaModulo_20261209=true;
+  scheduleSave();
 }
 // Puro (testável): fica só com as chaves 'AAAA-MM' de valor positivo; o formato antigo {valor,inicio} vira o mês de início
 // SEM apagar o que já existe.
@@ -9166,11 +9192,8 @@ function tarobaLimparMapa(v){
   if(v && Number(v.valor)>0 && /^\d{4}-\d{2}$/.test(String(v.inicio||'')) && !(out[v.inicio]>0)) out[v.inicio]=Number(v.valor);
   return out;
 }
-function recTarobaGetMes(item,ano,mes){ return tarobaRecMap(item)[ymKey(ano,mes)]||0; }
-function recTarobaSetMes(item,ano,mes,valor){
-  const map=tarobaRecMap(item), key=ymKey(ano,mes);
-  if(valor>0) map[key]=valor; else delete map[key];
-}
+function recTarobaGetMes(item,ano,mes){ return recMensalGet('taroba',item,ano,mes); }
+function recTarobaSetMes(item,ano,mes,valor){ recMensalSet('taroba',item,ano,mes,valor); }
 // Receita por tela do módulo Elevadores num mês específico — vem dos anunciantes
 function anuncRecByTelaMes(ano,mes){
   const result={};
@@ -9200,8 +9223,8 @@ function recOfMes(modId,item,ano,mes){
     return anuncRecByTelaMes(ano,mes)[item]||0;
   }
   // Tarobá: valor digitado mês a mês, sem repetição automática
-  if(modId==='taroba'){
-    return recTarobaGetMes(item,ano,mes);
+  if(modMensal(modId)){
+    return recMensalGet(modId,item,ano,mes);
   }
   // Rádio Moinho (bureau): nota MGB do mês, sincronizada do MGB Rádio Ops
   if(modId==='radioops'){
@@ -11325,7 +11348,7 @@ function contratosLista(){
       iniKey: inicio ? (parseInt(inicio)*12 + parseInt(inicio.split('-')[1])-1) : null});
   };
   MODULES.forEach(m=>{
-    if(m.id==='elev'||m.id==='taroba'||m.id==='radioops') return;
+    if(m.id==='elev'||modMensal(m.id)||m.id==='radioops') return;
     // 30/11 (Diego): "Expansão" e os "Pilotos" não são clientes — ficam de fora aqui, igual à tela Clientes (IGNORAR em clientes.js)
     m.items.forEach(item=>{ if(/^(Outros|Expansão|Cliente Piloto|Franqueado Piloto)$/.test(item)) return; const ro=recObj(m.id,item); if(ro.valor) push(m.label,item,ro.valor,ro.inicio,ro.meses); });
   });
@@ -11354,13 +11377,12 @@ function buildContratos(){
   const vis=(typeof valuesVisible==='undefined')?false:valuesVisible;
   const fv=v=>vis?f(v):MASK;
   // Tarobá: digitado mês a mês — avisa se o mês de referência está sem lançamento
-  const tbMod=MODULES.find(x=>x.id==='taroba');
   let tbAviso='';
-  if(tbMod){
-    const temNoMes=tbMod.items.some(i=>recTarobaGetMes(i,ano,mes)>0);
-    const temAlgum=tbMod.items.some(i=>Object.keys(tarobaRecMap(i)).length);
-    if(temAlgum&&!temNoMes) tbAviso='<div style="font-size:11.5px;color:var(--amber,#D97706);margin-top:8px">⚠️ <b>Tarobá</b>: nenhum valor lançado em '+MESES[mes]+'/'+ano+' — as receitas da Tarobá são digitadas mês a mês no módulo.</div>';
-  }
+  MODULES.filter(m=>modMensal(m.id)).forEach(tbMod=>{
+    const temNoMes=tbMod.items.some(i=>recMensalGet(tbMod.id,i,ano,mes)>0);
+    const temAlgum=tbMod.items.some(i=>Object.keys(recMensalMap(tbMod.id,i)).length);
+    if(temAlgum&&!temNoMes) tbAviso+='<div style="font-size:11.5px;color:var(--amber,#D97706);margin-top:8px">⚠️ <b>'+tbMod.label+'</b>: nenhum valor lançado em '+MESES[mes]+'/'+ano+' — essas comissões são digitadas mês a mês no módulo.</div>';
+  });
   // Rádio Moinho: vigência via cache do Rádio Ops
   let ropsInfo='';
   try{
@@ -11666,7 +11688,7 @@ function buildItemTabs(){
 // ── RECEITAS ──────────────────────────────────────────────────────────────
 function buildReceitas(){
   const grid=g('rec-grid');
-  const isTaroba=curMod==='taroba';
+  const isTaroba=modMensal(curMod);   // Tarobá e Rede Massa: valor digitado mês a mês
   const mSel=g('mod-mes-sel'), aSel=g('mod-ano-sel');
   const selAno=parseInt(aSel&&aSel.value!==''?aSel.value:new Date().getFullYear());
   const selMes=parseInt(mSel&&mSel.value!==''?mSel.value:new Date().getMonth());
@@ -11681,7 +11703,7 @@ function buildReceitas(){
     const isElev=curMod==='elev';
     grid.innerHTML=items().map(item=>{
       const custo=totalOf(curMod,item);
-      const valorMes=isTaroba?recTarobaGetMes(item,selAno,selMes):isElev?(recOfMes('elev',item,selAno,selMes)||0):recObj(curMod,item).valor; // Tela Vertical: receita dos anunciantes no mês escolhido
+      const valorMes=isTaroba?recMensalGet(curMod,item,selAno,selMes):isElev?(recOfMes('elev',item,selAno,selMes)||0):recObj(curMod,item).valor; // Tela Vertical: receita dos anunciantes no mês escolhido
       const mesesPb=valorMes>0?custo/valorMes:null;
       const cls=mesesPb?pbClass(mesesPb):'pb-neu';
       const pbStr=mesesPb?mesesPb.toFixed(1)+' meses':'sem receita';
@@ -11783,11 +11805,11 @@ function setRecTaroba(input,isFinal){
     // Campo vazio ENQUANTO digita (ex: selecionou tudo pra trocar o número) NÃO apaga o valor salvo —
     // só apaga de verdade se o campo for deixado vazio de propósito ao sair dele (blur).
     if(!isFinal) return;
-    recTarobaSetMes(item,ano,mes,0);
+    recMensalSet(curMod,item,ano,mes,0);
   } else {
     const val=parseFloat(raw.replace(',','.'));
     if(isNaN(val)) return;
-    recTarobaSetMes(item,ano,mes,val);
+    recMensalSet(curMod,item,ano,mes,val);
   }
   syncFinanceiro();
   buildReceitas();
@@ -13888,7 +13910,7 @@ function numExtensoAte120(n){
   const c=n>100?'cento e ':'', r=n>100?n-100:n;
   return c+(r<20?U[r]:D[Math.floor(r/10)]+(r%10?' e '+U[r%10]:''));
 }
-function leadSemContrato(produto){ return ['radioops','taroba'].indexOf(produto)>=0; }
+function leadSemContrato(produto){ return ['radioops','taroba','massa'].indexOf(produto)>=0; }
 // Condomínio (parceria, 08/12 Eder): contrato padrão de 36 meses, mas a quantidade fica aberta — há condomínio que já
 // está no ar sem contrato enviado e precisa da quantidade certa. Não paga nada, então não tem "1º pagamento", e nada
 // aqui é obrigatório para fechar (vazio = 36 meses a partir do início informado no Novo cliente).
@@ -16715,7 +16737,7 @@ document.getElementById('mod-tabs').style.display='none';
 document.getElementById('nav-home').classList.add('on');
 curPage='home';
 buildSidebar(); buildModTabs(); buildHome();
-loadFromSheets().then(function(){ try{pesMigrarCompetencia();}catch(e){} try{renomearJK();}catch(e){console.error('renomearJK',e);} try{ajustarValorJK();}catch(e){console.error('ajustarValorJK',e);} try{leadFilaProcessar(true);}catch(e){console.error('leadFilaProcessar',e);} try{ajustarPrazosContratos();}catch(e){console.error('ajustarPrazosContratos',e);} try{contratosSemFim();}catch(e){console.error('contratosSemFim',e);} try{limparTreino();}catch(e){console.error('limparTreino',e);} try{removerNeoVille();}catch(e){console.error('removerNeoVille',e);} try{notasAvulsasBackfill();}catch(e){console.error('notasAvulsasBackfill',e);} try{leoCorrigirBairros();}catch(e){} try{empresaMigrarFixas();}catch(e){console.error('empresaMigrarFixas',e);} try{elevMigrarCondos();}catch(e){console.error('elevMigrarCondos',e);} try{elevMigrarNovos();}catch(e){console.error('elevMigrarNovos',e);} try{elevMigrarHistoricoInvest();}catch(e){console.error('elevMigrarHistoricoInvest',e);} try{elevMigrarInvest38Telas();}catch(e){console.error('elevMigrarInvest38Telas',e);} try{elevAjustarPorTela();}catch(e){console.error('elevAjustarPorTela',e);} try{elevReajustarOperador();}catch(e){console.error('elevReajustarOperador',e);} try{empresaCleitonRateio();}catch(e){console.error('empresaCleitonRateio',e);} try{custosPelaNota();}catch(e){console.error('custosPelaNota',e);} try{mbInstalacaoPaga();}catch(e){console.error('mbInstalacaoPaga',e);} try{vaaptyLicencas();}catch(e){console.error('vaaptyLicencas',e);}try{karenDesdeNovembro();}catch(e){console.error("karenDesdeNovembro",e);} setTimeout(function(){ try{fFatPlanilhaSync();}catch(e){} },4000); buildSidebar(); buildModTabs(); goPage(curPage); setTimeout(function(){ try{avisoAbrir(false);}catch(e){} },1200); setTimeout(function(){ fFatRotinaAuto(); },6000); /* puxarStatusEmpresaDoPlanoDeCaixa() desligada: ler resposta cross-origin do Apps Script exige fetch() em modo cors, que o Google bloqueia por falta de cabeçalho Access-Control-Allow-Origin — sem solução só no navegador. */ }).catch(function(){});
+loadFromSheets().then(function(){ try{pesMigrarCompetencia();}catch(e){} try{renomearJK();}catch(e){console.error('renomearJK',e);} try{ajustarValorJK();}catch(e){console.error('ajustarValorJK',e);} try{leadFilaProcessar(true);}catch(e){console.error('leadFilaProcessar',e);} try{massaSemear();}catch(e){console.error('massaSemear',e);} try{ajustarPrazosContratos();}catch(e){console.error('ajustarPrazosContratos',e);} try{contratosSemFim();}catch(e){console.error('contratosSemFim',e);} try{limparTreino();}catch(e){console.error('limparTreino',e);} try{removerNeoVille();}catch(e){console.error('removerNeoVille',e);} try{notasAvulsasBackfill();}catch(e){console.error('notasAvulsasBackfill',e);} try{leoCorrigirBairros();}catch(e){} try{empresaMigrarFixas();}catch(e){console.error('empresaMigrarFixas',e);} try{elevMigrarCondos();}catch(e){console.error('elevMigrarCondos',e);} try{elevMigrarNovos();}catch(e){console.error('elevMigrarNovos',e);} try{elevMigrarHistoricoInvest();}catch(e){console.error('elevMigrarHistoricoInvest',e);} try{elevMigrarInvest38Telas();}catch(e){console.error('elevMigrarInvest38Telas',e);} try{elevAjustarPorTela();}catch(e){console.error('elevAjustarPorTela',e);} try{elevReajustarOperador();}catch(e){console.error('elevReajustarOperador',e);} try{empresaCleitonRateio();}catch(e){console.error('empresaCleitonRateio',e);} try{custosPelaNota();}catch(e){console.error('custosPelaNota',e);} try{mbInstalacaoPaga();}catch(e){console.error('mbInstalacaoPaga',e);} try{vaaptyLicencas();}catch(e){console.error('vaaptyLicencas',e);}try{karenDesdeNovembro();}catch(e){console.error("karenDesdeNovembro",e);} setTimeout(function(){ try{fFatPlanilhaSync();}catch(e){} },4000); buildSidebar(); buildModTabs(); goPage(curPage); setTimeout(function(){ try{avisoAbrir(false);}catch(e){} },1200); setTimeout(function(){ fFatRotinaAuto(); },6000); /* puxarStatusEmpresaDoPlanoDeCaixa() desligada: ler resposta cross-origin do Apps Script exige fetch() em modo cors, que o Google bloqueia por falta de cabeçalho Access-Control-Allow-Origin — sem solução só no navegador. */ }).catch(function(){});
 </script>
 
 <!-- Bottom nav mobile (usa o CSS .mobile-bottom-nav já existente) -->
@@ -16880,22 +16902,22 @@ function renderRadioOps(data){
 }
 function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC+'?rel=1&chave='+encodeURIComponent(k)+'&mes='+mes,'_blank'); }
 </script>
-<script src="lancar.js?v=20261208"></script>
+<script src="lancar.js?v=20261209"></script>
 <script src="dialogo.js?v=20261201a"></script>
-<script src="novo.js?v=20261208b"></script>
+<script src="novo.js?v=20261209"></script>
 <script src="acesso.js?v=20261204"></script>
-<script src="inicio.js?v=20261208"></script>
+<script src="inicio.js?v=20261209"></script>
 <script src="faturamento.js?v=20261207c"></script>
-<script src="financeiro.js?v=20261207"></script>
+<script src="financeiro.js?v=20261209"></script>
 <script src="funil.js?v=20261208"></script>
-<script src="busca.js?v=20261204"></script>
-<script src="clientes.js?v=20261208"></script>
+<script src="busca.js?v=20261209"></script>
+<script src="clientes.js?v=20261209"></script>
 <script src="inteligencia.js?v=20261208b"></script>
 <script src="menu.js?v=20261206"></script>
 <script src="telas2.js?v=20261127q2"></script>
-<script src="painel.js?v=20261208"></script>
+<script src="painel.js?v=20261209"></script>
 <script src="historico.js?v=20261127"></script>
-<script src="fluxos.js?v=20261130aud"></script>
+<script src="fluxos.js?v=20261209"></script>
 <script src="assistente.js?v=20261208"></script>
 <script src="usabilidade.js?v=20261204a"></script>
 <script src="compacto.js?v=20261130b"></script>

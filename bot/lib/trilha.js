@@ -10,7 +10,7 @@
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const MODULOS = {
   mb: "MB", elev: "Tela Vertical", vaapty: "Vaapty", radio: "Rádio Interna",
-  tv: "TV Interna", taroba: "Tarobá", radioops: "Rádio Moinho",
+  tv: "TV Interna", taroba: "Tarobá", massa: "Rede Massa", radioops: "Rádio Moinho",
 };
 const NOMES_SECAO = {
   db: "despesas dos módulos", rec: "receitas dos módulos", fin: "financeiro mensal",

@@ -679,7 +679,7 @@
 
   // Lista única de quem falta assinar (27/11, Usabilidade item 9): contratos e aditivos de todos os cadastros
   // (clientes, condomínios, lojas do Mercadão), com dias desde o envio, contato e "Conferir agora".
-  var ROT_MOD = { elev: 'Tela Vertical', mercadao: 'Mercadão', radio: 'Rádio interna', tv: 'TV interna', vaapty: 'Vaapty', mb: 'Móveis Brasília', radioops: 'Rádio Moinho', taroba: 'Tarobá' };
+  var ROT_MOD = { elev: 'Tela Vertical', mercadao: 'Mercadão', radio: 'Rádio interna', tv: 'TV interna', vaapty: 'Vaapty', mb: 'Móveis Brasília', radioops: 'Rádio Moinho', taroba: 'Tarobá', massa: 'Rede Massa' };
   function abrirListaAssinaturas() {
     var antigo = document.getElementById('flx-assin'); if (antigo) antigo.remove();
     var w = document.createElement('div'); w.id = 'flx-assin'; w.className = 'flx-fundo';

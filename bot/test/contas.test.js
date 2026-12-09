@@ -150,3 +150,15 @@ test("condomínio: vigência padrão 36, quantidade livre e por extenso no contr
   assert.equal(c.numExtensoAte120(115), "cento e quinze");
   assert.equal(c.numExtensoAte120(1), "um");
 });
+
+test("Rede Massa: comissão mês a mês como a Tarobá, sem misturar os módulos", () => {
+  const c = novoCtx();
+  c.recMensalSet("massa", "TV Iguaçu", 2026, 10, 2300.74);
+  c.recTarobaSetMes("Rádio Tarobá Londrina", 2026, 10, 1332.64);
+  assert.equal(c.recOfMes("massa", "TV Iguaçu", 2026, 10), 2300.74);
+  assert.equal(c.recOfMes("massa", "TV Iguaçu", 2026, 11), 0);
+  assert.equal(c.recModMes("massa", 2026, 10), 2300.74);
+  assert.equal(c.recModMes("taroba", 2026, 10), 1332.64);
+  const rel = c.relAnualDados(2026);
+  assert.equal(rel.porModulo.find((m) => m.id === "massa").receitas[10], 2300.74);
+});

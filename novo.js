@@ -543,7 +543,7 @@
   function leadPorId(id) { return listaLeads().filter(function (l) { return String(l.id) === String(id); })[0] || null; }
 
   function abrirForm(acao, lead) {
-    if (acao === 'taroba') return formTaroba();
+    if (acao === 'taroba' || acao === 'massa') return formTaroba(acao);
     if (!lead) return escolherLead(acao);
     if (acao === 'condominio') return formCondominio(lead);
     if (acao === 'radio') return formUnidade('radio', lead);
@@ -590,7 +590,8 @@
       ['mercadao', 'Anunciante · Rádio Mercadão', 'Loja no Mercadão Prochet. Cotas nos Blocos, cobrança mensal e contrato.'],
       ['tv', 'TV interna', 'TV corporativa em empresa ou loja, uma unidade por vez, com contrato padrão.'],
       ['avulsa', 'Venda avulsa · Nota única', 'Venda pontual, sem contrato: lança a receita do mês, conclui o cliente e ele aparece na Nota Fiscal pra emitir a NFS-e.'],
-      ['taroba', 'Comissão Tarobá', 'Rádio ou TV Tarobá, Londrina ou Cascavel. Lança o valor do mês.']
+      ['taroba', 'Comissão Tarobá', 'Rádio ou TV Tarobá, Londrina ou Cascavel. Lança o valor do mês.'],
+      ['massa', 'Comissão Rede Massa', 'TVs, rádios e portal da Rede Massa. Lança o valor do mês por emissora.']
     ].map(function (p) {
       return '<button type="button" class="prod" data-acao="' + p[0] + '"><b>' + p[1] + '</b><span>' + p[2] + '</span></button>';
     }).join('');
@@ -1658,26 +1659,29 @@
   }
 
   // ── Comissão Tarobá (lançamento do mês, sem contrato) ─────────────────
-  function formTaroba() {
+  var COMISSAO = { taroba: { nome: 'Tarobá', art: 'da Tarobá' }, massa: { nome: 'Rede Massa', art: 'da Rede Massa' } };
+  function formTaroba(modId) {
+    modId = COMISSAO[modId] ? modId : 'taroba';
+    var CM = COMISSAO[modId];
     injetarEstilos();
     leadAtual = null;
-    var veic = itensModulo('taroba');
+    var veic = itensModulo(modId);
     var hoje = new Date();
     var mesAtual = (function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })(hoje); // mês local, não UTC (auditoria 27/11)
-    var el = moldura('Comissão Tarobá',
+    var el = moldura('Comissão ' + CM.nome,
       '<div class="duas"><main>' +
-      '<p class="sub">A comissão da Tarobá é lançada mês a mês, pelo valor do extrato. Não tem contrato nem cadastro de cliente.</p>' +
+      '<p class="sub">A comissão ' + CM.art + ' é lançada mês a mês, pelo valor do extrato. Não tem contrato nem cadastro de cliente.</p>' +
       '<section class="card"><div class="sec">Lançamento</div><div class="campos">' +
       campoSel('veic', 'Veículo', veic, veic[0]) + campoNv('mes', 'Mês', mesAtual, 'month') +
       campoNv('valor', 'Valor da comissão (R$) *', '', 'text', ' inputmode="decimal" placeholder="0,00"') +
       '</div><p class="sub" id="nv-atual"></p></section></main>' +
       '<aside><section class="card"><div class="sec">Ao lançar, o hub faz</div>' +
-      '<div class="passo" id="nv-p1"><i>1</i><span>Grava a receita do mês no módulo Tarobá, no veículo escolhido.</span></div>' +
+      '<div class="passo" id="nv-p1"><i>1</i><span>Grava a receita do mês no módulo ' + CM.nome + ', no veículo escolhido.</span></div>' +
       '<div class="erros" id="nv-erros" role="alert"></div>' +
       '<button type="button" class="b p" id="nv-criar">Lançar comissão</button></section></aside></div>', true);
     function atual() {
       var m = val('mes').split('-').map(Number);
-      var v = 0; try { v = global.recTarobaGetMes(val('veic'), m[0], m[1] - 1); } catch (e) {}
+      var v = 0; try { v = global.recMensalGet(modId, val('veic'), m[0], m[1] - 1); } catch (e) {}
       el.querySelector('#nv-atual').textContent = v ? 'Já lançado neste mês: ' + brl(v) + '. Lançar de novo substitui o valor.' : 'Nada lançado ainda neste mês.';
     }
     el.querySelector('.box').addEventListener('change', atual); atual();
@@ -1687,7 +1691,7 @@
       if (!(v > 0) || !m[0]) { errosEl.textContent = 'Informe o mês e o valor.'; return; }
       errosEl.textContent = '';
       try {
-        global.recTarobaSetMes(val('veic'), m[0], m[1] - 1, v);
+        global.recMensalSet(modId, val('veic'), m[0], m[1] - 1, v);
         try { scheduleSave(); } catch (e) {}                     // eslint-disable-line no-undef
         try { global.buildAll(); } catch (e) {}
         try { global.buildHome(); } catch (e) {}

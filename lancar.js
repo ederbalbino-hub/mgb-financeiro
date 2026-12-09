@@ -35,7 +35,7 @@
     { id: 'outro', rotulo: '✏️ Outro (escrever)', livre: true }
   ];
   var MGB_DIA = '_mgb';          // destino "MGB · dia a dia"
-  var SEM_DESPESA = ['taroba'];  // módulos que não recebem despesa por aqui
+  var SEM_DESPESA = ['taroba', 'massa'];  // módulos que não recebem despesa por aqui
 
   function categoria(id) { return CATEGORIAS.filter(function (c) { return c.id === id; })[0] || null; }
   function servico(id) { return SERVICOS_RECEITA.filter(function (s) { return s.id === id; })[0] || null; }
@@ -296,7 +296,7 @@
     try { f.leads = leads; } catch (e) {}                                                     // eslint-disable-line no-undef
     try { f.clientesInfo = clientesInfo; } catch (e) {}                                       // eslint-disable-line no-undef
     try { f.anunciantes = anunciantes; } catch (e) {}                                         // eslint-disable-line no-undef
-    f.modulos = modulos().filter(function (m) { return m.id !== 'taroba'; });
+    f.modulos = modulos().filter(function (m) { return SEM_DESPESA.indexOf(m.id) < 0; });
     return unirClientes(f);
   }
   function seletorCliente(caixa, opts) {

@@ -22,7 +22,7 @@ function linha(nome) { const m = new RegExp('^function ' + nome + '\\s*\\(', 'm'
 const FUNCS = ['mesLocal', 'diaLocal', 'ymKey', 'impostoIss', 'impostoSimples', 'impostoAliq', 'impostoRotulo', 'pesValorNoMes', 'pesPulou', 'pessoalRecMes', 'pessoalDespMes',
   'anuncRecByTelaMes', 'recOfMes', 'recModMes', 'finYear', 'finGetRecPrevista', 'receitaOficialMes', 'finGetRec', 'despPagKey',
   'coletaDespesasMes', 'despesaTotalMes', 'despesaTotalMesMod', 'finGetDesp', 'elevInvestTotais', 'elevInvestidoDoItem', 'elevMesResumo', 'fFatBoleto', 'fFatKey', 'fFatGuardar', 'fFatNoContrato',
-  'relAnualDados', 'despCompIsAtivo', 'contratosLista', 'leadContratoLer', 'leadContratoUltimoMes', 'numExtensoAte120', 'recTarobaGetMes', 'recTarobaSetMes', 'tarobaRecMap', 'tarobaLimparMapa', 'recPagKey', 'recDefault', 'coletaClientesMes'];
+  'relAnualDados', 'despCompIsAtivo', 'contratosLista', 'leadContratoLer', 'leadContratoUltimoMes', 'numExtensoAte120', 'modMensal', 'recMensalMap', 'recMensalGet', 'recMensalSet', 'recTarobaGetMes', 'recTarobaSetMes', 'tarobaRecMap', 'tarobaLimparMapa', 'recPagKey', 'recDefault', 'coletaClientesMes'];
 
 function novoCtx(estado) {
   const MGBFinancas = require(path.join(REPO, 'financas.js'));
@@ -30,13 +30,14 @@ function novoCtx(estado) {
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const ctx = Object.assign({
     console, Math, Number, String, Object, Array, JSON, Date, isFinite, parseInt, parseFloat, Set,
-    MGBFinancas, MGBLancar, MESES, window: {}, ELEV_SOCIO_NO_RESULTADO: true,
+    MGBFinancas, MGBLancar, MESES, window: {}, ELEV_SOCIO_NO_RESULTADO: true, MOD_MENSAIS: ['taroba', 'massa'],
     MODULES: [
       { id: 'mb', label: 'MB — Móveis Brasília', items: ['Benjamin', 'Calçadão'] },
       { id: 'elev', label: 'Tela Vertical', items: ['Lagoa Dourada', 'Uptown', 'Spot'] },
       { id: 'vaapty', label: 'Vaapty', items: ['Franqueado Piloto'] },
       { id: 'radio', label: 'Rádio Interna', items: ['Leo Cosméticos'] },
       { id: 'taroba', label: 'Tarobá', items: ['Rádio Tarobá Londrina'] },
+      { id: 'massa', label: 'Rede Massa', items: ['TV Iguaçu'] },
       { id: 'radioops', label: 'Rádio Moinho', items: ['Famiglia Venturelli'] },
     ],
     rec: {}, db: {}, fin: {}, notaConfig: { aliquotaMes: null }, anunciantes: [], despesasComp: [], elevInvestimentos: [],

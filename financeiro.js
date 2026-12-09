@@ -864,7 +864,7 @@
   // ── 3. Módulo ────────────────────────────────────────────────────────────
   var aberto = null;
   function moduloAtual() { var id = ler('curMod', ''); return (ler('MODULES', []) || []).filter(function (m) { return m.id === id; })[0] || null; }
-  function usaTelaNova(m) { return m && m.id !== 'taroba' && m.id !== 'elev' && m.id !== 'radioops'; }
+  function usaTelaNova(m) { return m && m.id !== 'taroba' && m.id !== 'massa' && m.id !== 'elev' && m.id !== 'radioops'; }
   function custosItem(m, item, s) {
     return (tenta('coletaDespesasMes', s.ano, s.mes) || []).filter(function (d) { return d.m.id === m.id && d.item === item; });
   }

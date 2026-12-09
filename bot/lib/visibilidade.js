@@ -81,6 +81,20 @@ export function filtrarLeitura(estado, papel) {
   return out;
 }
 
+// Seções indexadas por módulo: um navegador com versão ANTIGA do hub reconstrói a seção só com os módulos que conhece
+// e gravaria sem o módulo novo (09/12/2026, módulo Rede Massa). Módulo que existe no banco e não veio no envio é mantido.
+// Módulo nunca é removido pelo hub, então isso não bloqueia nenhuma gravação legítima.
+const SECOES_POR_MODULO = ["rec", "db", "pagamentos", "moduleItems"];
+const ehObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+export function manterModulosDoBanco(secao, noBanco, enviado) {
+  if (!SECOES_POR_MODULO.includes(secao) || !ehObj(noBanco) || !ehObj(enviado)) return enviado;
+  const faltam = Object.keys(noBanco).filter((m) => !(m in enviado));
+  if (!faltam.length) return enviado;
+  const out = { ...enviado };
+  for (const m of faltam) out[m] = noBanco[m];
+  return out;
+}
+
 // Junta o que o papel mandou com o que está no banco: só as seções que ele pode gravar mudam.
 // Seção que não veio no envio fica como está (um navegador com versão antiga do hub, que ainda não
 // conhece uma seção nova, não a apaga).
@@ -94,6 +108,7 @@ export function mesclarGravacao(atual, enviado, papel) {
     let v = v0;
     if (mesclas[k]) v = mesclas[k](atual[k], v0); // gravação parcial de uma seção (ex.: leads da Karen)
     else if (!podeGravar(papel, k)) continue;
+    else v = manterModulosDoBanco(k, atual[k], v0);
     if (JSON.stringify(atual[k]) !== JSON.stringify(v)) mudou = true;
     doc[k] = v;
   }
