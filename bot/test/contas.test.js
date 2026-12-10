@@ -162,3 +162,21 @@ test("Rede Massa: comissão mês a mês como a Tarobá, sem misturar os módulos
   const rel = c.relAnualDados(2026);
   assert.equal(rel.porModulo.find((m) => m.id === "massa").receitas[10], 2300.74);
 });
+
+test("contrato que muda de valor: o histórico fica com o valor antigo (Léo, 32ª loja)", () => {
+  const c = novoCtx();
+  c.rec.radio = { "Leo Cosméticos": { valor: 8184, inicio: "2026-06", meses: 120 } };
+  assert.equal(c.recAjustarValor("radio", "Leo Cosméticos", 8448, "2026-12"), true);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2026, 10), 8184);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2026, 5), 8184);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2026, 11), 8448);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2027, 3), 8448);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2026, 4), 0);
+  assert.equal(c.rec.radio["Leo Cosméticos"].valor, 8448);
+  // segundo aumento depois: cada faixa mantém o seu valor
+  assert.equal(c.recAjustarValor("radio", "Leo Cosméticos", 8712, "2027-03"), true);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2026, 10), 8184);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2027, 1), 8448);
+  assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2027, 2), 8712);
+  assert.equal(c.recAjustarValor("radio", "Leo Cosméticos", 8712, "2027-04"), false);
+});

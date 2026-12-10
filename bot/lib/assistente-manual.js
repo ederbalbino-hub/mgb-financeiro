@@ -78,6 +78,8 @@ Serve para emitir nota fiscal e boleto do mês, em lote, via Asaas.
 - Loja incluída por engano: o link "remover" aparece só nas lojas incluídas por esse botão e que ainda não tiveram nota no mês.
 - Despesa de viagem ou instalação numa loja do Léo: Home > "+ Despesa" > "para quem é?" = Leo Cosméticos > categoria do grupo Viagem (combustível, alimentação, hospedagem, pedágio) ou Operação. A despesa fica no Léo como um todo; escreva o nome da loja na descrição.
 
+- Loja nova e a receita do Léo (desde 10/12/2026): ao incluir a loja pelo \"＋ Nova loja\", o hub já soma o valor dela na receita mensal do Léo no módulo Rádio Interna, a partir do mês atual, e os meses anteriores continuam com o valor antigo (o relatório anual não muda para trás). Não é mais preciso somar à mão. Ex.: a 32ª loja (Catuaí Maringá) entrou em dez/2026: até nov/2026 a receita do Léo é R$ 8.184,00; a partir de dez/2026, R$ 8.448,00.
+
 ## Léo Cosméticos — baixa do recebimento
 - O Léo é nota fiscal SEM boleto (ele paga PIX fora do sistema). Em Contabilidade > Nota Fiscal > aba Léo: "Emitir as 31 notas", "🔄 Conferir status" (serve só para as NOTAS: confere se a prefeitura já autorizou; NÃO confere pagamento) e "Enviar e-mail consolidado".
 - Para dar baixa no recebimento: na mesma aba Léo, card "💰 Recebimento do Léo (baixa)": escolha o mês, confira a situação (aguardando/recebido) e clique em "Dar baixa" quando o PIX entrar. Dá para "Desfazer baixa". Isso marca a receita "Leo Cosméticos" daquele mês como recebida na Visão Receita.

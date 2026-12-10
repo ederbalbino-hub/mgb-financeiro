@@ -6927,11 +6927,13 @@ function fLeoNovaSalvar(){
   const r=fLeoMontarLoja({nome:g('fln-nome'),cnpj:g('fln-cnpj'),logradouro:g('fln-log'),numero:g('fln-num'),complemento:g('fln-comp'),bairro:g('fln-bairro'),cidade:g('fln-cidade'),uf:g('fln-uf'),cep:g('fln-cep'),valor:g('fln-valor'),email:g('fln-email')}, leoUnidades);
   if(r.erro){ erro.style.color='var(--red)'; erro.textContent=r.erro; return; }
   leoUnidades.push(r.loja);
+  // a receita do Léo no módulo sobe junto, a partir deste mês, sem mexer nos meses anteriores
+  let somou=false; try{ const li=fLeoItem(); if(li){ const ro=recObj(li.modId,li.item); somou=recAjustarValor(li.modId,li.item,Math.round((ro.valor+r.loja.valor)*100)/100,mesLocal()); } }catch(e){ console.error('Léo: somar loja',e); }
   try{ scheduleSave(); }catch(e){}
   document.getElementById('f-leo-nova-modal').remove();
   fLeoLista();
   const st=document.getElementById('f-leo-status');
-  if(st) st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+r.loja.nome.replace('Leo Cosméticos Ltda ','')+' incluída: agora são '+leoUnidades.length+' lojas. Lembre de somar '+f(r.loja.valor)+' no valor mensal do Léo no módulo (receita) e avisar o Eder para atualizar o envio automático das notas.</div>';
+  if(st) st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ '+r.loja.nome.replace('Leo Cosméticos Ltda ','')+' incluída: agora são '+leoUnidades.length+' lojas. '+(somou?'A receita do Léo no módulo já subiu '+f(r.loja.valor)+' a partir deste mês (os meses anteriores não mudam).':'⚠ Não consegui somar '+f(r.loja.valor)+' na receita do Léo no módulo: avise o Eder.')+' Avise o Eder para atualizar o envio automático das notas.</div>';
 }
 function fLeoRemoverLoja(id){
   const u=leoUnidades.find(x=>x.id===id); if(!u||!u.manual||u.invoiceId) return;
@@ -9264,9 +9266,26 @@ function recOfMes(modId,item,ano,mes){
   for(let k=0;k<dur;k++){
     const mk=(mesI-1+k)%12;
     const ak=anoI+Math.floor((mesI-1+k)/12);
-    if(ak===ano&&mk===mes) return ro.valor;
+    if(ak===ano&&mk===mes) return recValorNoMes(ro,ano,mes);
   }
   return 0;
+}
+// Contrato que mudou de valor no meio do caminho (10/12/2026, Léo ganhou a 32ª loja): 'valor' é o ATUAL e
+// ro.valorAntes=[{ate:'AAAA-MM',valor}] guarda o que valia até cada mês, para o histórico não ser reescrito.
+function recValorNoMes(ro,ano,mes){
+  const k=ymKey(ano,mes), ant=(ro.valorAntes||[]).filter(x=>x&&/^\d{4}-\d{2}$/.test(x.ate)).sort((a,b)=>a.ate<b.ate?-1:1);
+  for(const x of ant){ if(k<=x.ate) return Number(x.valor)||0; }
+  return ro.valor;
+}
+// Muda o valor do contrato a partir de um mês ('AAAA-MM'), preservando o que valia antes. Devolve false se não mexeu.
+function recAjustarValor(modId,item,novoValor,deComp){
+  const ro=(rec[modId]||{})[item]; const m=/^(\d{4})-(\d{2})$/.exec(deComp||'');
+  if(!ro||!(ro.valor>0)||!ro.inicio||!m||!(novoValor>0)||novoValor===ro.valor) return false;
+  let a=+m[1], mm=+m[2]-2; if(mm<0){ mm=11; a--; }
+  const ate=ymKey(a,mm);
+  if(ate>=ro.inicio){ ro.valorAntes=(ro.valorAntes||[]).filter(x=>x&&x.ate<ate); ro.valorAntes.push({ate,valor:ro.valor}); }
+  ro.valor=novoValor;
+  return true;
 }
 // Lista clientes com receita mas sem inicio configurado (precisam ser configurados)
 function clientesSemInicio(){
