@@ -7455,6 +7455,30 @@ async function lancRecConferirAsaas(){
   catch(e){ console.error(e); }
   finally{ if(btn){ btn.disabled=false; btn.textContent='🔄 Conferir com o Asaas'; } try{ buildLancRec(); }catch(e){} }
 }
+// Baixa manual feita pela Visão Receita não marcava a emissão (pgManual), e o Faturamento e o Início continuavam dizendo
+// "boleto vencido" de quem já tinha pago por fora (10/12/2026, caso Vaapty JK). Esta conferência marca a emissão quando
+// TODOS os clientes ligados a ela estão pagos naquele mês e pelo menos um por baixa manual. Devolve quantas marcou.
+function fFatPgManualConferir(){
+  const porFat={};
+  Object.keys(recPagamentos||{}).forEach(mod=>{ Object.keys(recPagamentos[mod]||{}).forEach(item=>{
+    const I=recPagamentos[mod][item]||{}; const id=(I._default&&I._default.fatId)||('hub-'+mod+'-'+fNormNome(item));
+    (porFat[id]=porFat[id]||[]).push(I);
+  }); });
+  let n=0;
+  Object.keys(fatEmissoes||{}).forEach(k=>{
+    const e=fatEmissoes[k]||{}, i=k.lastIndexOf('|'), comp=k.slice(i+1), itens=porFat[k.slice(0,i)];
+    if(e.pgManual||!e.paymentId||e.pg==='pago'||e.pg==='cancelado'||e.status==='cancelada'||!itens||!/^\d{4}-\d{2}$/.test(comp)) return;
+    const pk=recPagKey(+comp.slice(0,4),+comp.slice(5,7)-1), pgs=itens.map(I=>I[pk]);
+    if(pgs.every(pg=>pg&&pg.pago)&&pgs.some(pg=>pg.fonte==='manual')){ e.pgManual=true; n++; }
+  });
+  return n;
+}
+// A emissão (fatEmissoes) ligada a um cliente num mês, se existir.
+function fFatEmissaoDoCliente(modId,item,key){
+  const I=((recPagamentos[modId]||{})[item])||{}, id=(I._default&&I._default.fatId)||('hub-'+modId+'-'+fNormNome(item));
+  const m=/^(\d{4})-(\d{1,2})$/.exec(key||''); if(!m) return null;
+  return fatEmissoes[id+'|'+m[1]+'-'+String(+m[2]+1).padStart(2,'0')]||null;
+}
 // 27/11 (design): janela do hub (dialogo.js) com data, forma e valor no lugar do confirm do navegador
 async function recBaixaManual(modId,item,key,valorPrevisto){
   const P=recPagamentos[modId]||(recPagamentos[modId]={}), Q=P[item]||(P[item]={}); const pg=Q[key]||{pago:false,obs:''};
@@ -7462,6 +7486,7 @@ async function recBaixaManual(modId,item,key,valorPrevisto){
   if(pg.fonte==='manual'&&pg.pago){
     const ok=temJanela?await mgbConfirmar({titulo:'Desfazer a baixa manual?',texto:item+' volta a aparecer como não recebido.',linhas:[['Recebido em',pg.baixaData?pg.baixaData.split('-').reverse().join('/'):(pg.baixaEm?new Date(pg.baixaEm).toLocaleDateString('pt-BR'):'—')],['Forma',pg.baixaForma||'—'],['Valor',pg.baixaValor!=null?f(pg.baixaValor):'—',1]],botao:'Desfazer baixa',perigo:true}):confirm('Desfazer a baixa manual de '+item+'?');
     if(!ok) return; Q[key]={...pg,pago:false,fonte:pg.asaas?'asaas':null}; if(pg.asaas) Q[key].pago=pg.asaas.st==='pago';
+    try{ const em=fFatEmissaoDoCliente(modId,item,key); if(em) delete em.pgManual; }catch(e){}   // volta a contar como pendência
   } else {
     const quem=(window.MGBAcesso&&MGBAcesso.usuario&&(MGBAcesso.usuario()||{}).nome)||'';
     let extra={};
@@ -7476,7 +7501,9 @@ async function recBaixaManual(modId,item,key,valorPrevisto){
       extra={baixaData:v.data,baixaForma:v.forma,baixaValor:n>0?n:null}; if(v.obs) extra.baixaObs=v.obs;
     } else if(!confirm('Dar baixa manual em '+item+'? Use só para recebimento fora do Asaas (Pix direto, dinheiro, permuta).')) return;
     Q[key]={...pg,pago:true,fonte:'manual',baixaEm:new Date().toISOString(),baixaPor:quem,...extra};
+    try{ fFatPgManualConferir(); }catch(e){}   // o aviso de "boleto vencido" (Faturamento e Início) respeita esta baixa
   }
+  _fatPrevCache=null;
   buildLancRec(); scheduleSave();
 }
 // Conferência automática com o Asaas: ao abrir o Hub, ao voltar pra aba e de 10 em 10 min (fluxos.js), no máx. 1×/hora
@@ -16737,7 +16764,7 @@ document.getElementById('mod-tabs').style.display='none';
 document.getElementById('nav-home').classList.add('on');
 curPage='home';
 buildSidebar(); buildModTabs(); buildHome();
-loadFromSheets().then(function(){ try{pesMigrarCompetencia();}catch(e){} try{renomearJK();}catch(e){console.error('renomearJK',e);} try{ajustarValorJK();}catch(e){console.error('ajustarValorJK',e);} try{leadFilaProcessar(true);}catch(e){console.error('leadFilaProcessar',e);} try{massaSemear();}catch(e){console.error('massaSemear',e);} try{ajustarPrazosContratos();}catch(e){console.error('ajustarPrazosContratos',e);} try{contratosSemFim();}catch(e){console.error('contratosSemFim',e);} try{limparTreino();}catch(e){console.error('limparTreino',e);} try{removerNeoVille();}catch(e){console.error('removerNeoVille',e);} try{notasAvulsasBackfill();}catch(e){console.error('notasAvulsasBackfill',e);} try{leoCorrigirBairros();}catch(e){} try{empresaMigrarFixas();}catch(e){console.error('empresaMigrarFixas',e);} try{elevMigrarCondos();}catch(e){console.error('elevMigrarCondos',e);} try{elevMigrarNovos();}catch(e){console.error('elevMigrarNovos',e);} try{elevMigrarHistoricoInvest();}catch(e){console.error('elevMigrarHistoricoInvest',e);} try{elevMigrarInvest38Telas();}catch(e){console.error('elevMigrarInvest38Telas',e);} try{elevAjustarPorTela();}catch(e){console.error('elevAjustarPorTela',e);} try{elevReajustarOperador();}catch(e){console.error('elevReajustarOperador',e);} try{empresaCleitonRateio();}catch(e){console.error('empresaCleitonRateio',e);} try{custosPelaNota();}catch(e){console.error('custosPelaNota',e);} try{mbInstalacaoPaga();}catch(e){console.error('mbInstalacaoPaga',e);} try{vaaptyLicencas();}catch(e){console.error('vaaptyLicencas',e);}try{karenDesdeNovembro();}catch(e){console.error("karenDesdeNovembro",e);} setTimeout(function(){ try{fFatPlanilhaSync();}catch(e){} },4000); buildSidebar(); buildModTabs(); goPage(curPage); setTimeout(function(){ try{avisoAbrir(false);}catch(e){} },1200); setTimeout(function(){ fFatRotinaAuto(); },6000); /* puxarStatusEmpresaDoPlanoDeCaixa() desligada: ler resposta cross-origin do Apps Script exige fetch() em modo cors, que o Google bloqueia por falta de cabeçalho Access-Control-Allow-Origin — sem solução só no navegador. */ }).catch(function(){});
+loadFromSheets().then(function(){ try{pesMigrarCompetencia();}catch(e){} try{renomearJK();}catch(e){console.error('renomearJK',e);} try{ajustarValorJK();}catch(e){console.error('ajustarValorJK',e);} try{leadFilaProcessar(true);}catch(e){console.error('leadFilaProcessar',e);} try{massaSemear();}catch(e){console.error('massaSemear',e);} try{ if(_cargaSheetsOk&&fFatPgManualConferir()) scheduleSave(); }catch(e){console.error('fFatPgManualConferir',e);} try{ajustarPrazosContratos();}catch(e){console.error('ajustarPrazosContratos',e);} try{contratosSemFim();}catch(e){console.error('contratosSemFim',e);} try{limparTreino();}catch(e){console.error('limparTreino',e);} try{removerNeoVille();}catch(e){console.error('removerNeoVille',e);} try{notasAvulsasBackfill();}catch(e){console.error('notasAvulsasBackfill',e);} try{leoCorrigirBairros();}catch(e){} try{empresaMigrarFixas();}catch(e){console.error('empresaMigrarFixas',e);} try{elevMigrarCondos();}catch(e){console.error('elevMigrarCondos',e);} try{elevMigrarNovos();}catch(e){console.error('elevMigrarNovos',e);} try{elevMigrarHistoricoInvest();}catch(e){console.error('elevMigrarHistoricoInvest',e);} try{elevMigrarInvest38Telas();}catch(e){console.error('elevMigrarInvest38Telas',e);} try{elevAjustarPorTela();}catch(e){console.error('elevAjustarPorTela',e);} try{elevReajustarOperador();}catch(e){console.error('elevReajustarOperador',e);} try{empresaCleitonRateio();}catch(e){console.error('empresaCleitonRateio',e);} try{custosPelaNota();}catch(e){console.error('custosPelaNota',e);} try{mbInstalacaoPaga();}catch(e){console.error('mbInstalacaoPaga',e);} try{vaaptyLicencas();}catch(e){console.error('vaaptyLicencas',e);}try{karenDesdeNovembro();}catch(e){console.error("karenDesdeNovembro",e);} setTimeout(function(){ try{fFatPlanilhaSync();}catch(e){} },4000); buildSidebar(); buildModTabs(); goPage(curPage); setTimeout(function(){ try{avisoAbrir(false);}catch(e){} },1200); setTimeout(function(){ fFatRotinaAuto(); },6000); /* puxarStatusEmpresaDoPlanoDeCaixa() desligada: ler resposta cross-origin do Apps Script exige fetch() em modo cors, que o Google bloqueia por falta de cabeçalho Access-Control-Allow-Origin — sem solução só no navegador. */ }).catch(function(){});
 </script>
 
 <!-- Bottom nav mobile (usa o CSS .mobile-bottom-nav já existente) -->
