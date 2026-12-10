@@ -5789,7 +5789,7 @@ pRender();
       <div id="f-leo-config" class="ferr-card" style="display:none;margin-bottom:14px;background:#FFF8E8;border-color:#F0C36D"></div>
       <div class="ferr-card">
         <div class="ferr-t">🧴 Léo Cosméticos — <span id="f-leo-n1">31</span> unidades</div>
-        <div class="ferr-d">Fluxo próprio: <b>sem boleto</b> (cliente paga PIX fora do sistema) — só a nota fiscal. As notas (uma por loja) são emitidas e depois mandadas <b>num único e-mail</b> pro financeiro do Léo, em vez de um e-mail por loja. Dados ficam só aqui no hub (não na planilha).</div>
+        <div class="ferr-d">Fluxo próprio: <b>sem boleto</b> (cliente paga PIX fora do sistema) — só a nota fiscal. As notas (uma por loja) são emitidas e depois mandadas pro financeiro do Léo <b>em poucos e-mails, 5 notas por e-mail, com 2 minutos de intervalo</b> (tudo de uma vez trava: a Asaas bloqueia o download em rajada). Deixe a aba aberta até terminar. Dados ficam só aqui no hub (não na planilha).</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px;margin-top:10px;align-items:flex-end">
           <div><label class="ferr-lbl">Ambiente</label><select id="f-leo-amb" class="ferr-in"><option value="producao">🔴 Produção</option></select></div>
           <div><label class="ferr-lbl">Competência</label><input id="f-leo-comp" class="ferr-in" placeholder="ex.: Setembro/2026"></div>
@@ -5800,7 +5800,7 @@ pRender();
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
           <button class="ferr-btn" onclick="fLeoEmitirTodas()" id="f-leo-btn-emitir">1 · Emitir as <span id="f-leo-n2">31</span> notas</button>
           <button class="ferr-btn" style="background:transparent;color:var(--purple);border:1px solid var(--purple)" onclick="fLeoConferirTodas()">2 · Conferir se a prefeitura autorizou</button>
-          <button class="ferr-btn" style="background:#0D9488" onclick="fLeoEnviarEmail()" id="f-leo-btn-email">3 · Enviar as notas num e-mail só</button>
+          <button class="ferr-btn" style="background:#0D9488" onclick="fLeoEnviarEmail()" id="f-leo-btn-email">3 · Enviar as notas por e-mail (5 por vez)</button>
           <span id="f-leo-resumo" class="ferr-info"></span>
         </div>
         <div style="display:flex;gap:10px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border,#E4DFF0);flex-wrap:wrap;align-items:center">
