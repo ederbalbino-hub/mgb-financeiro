@@ -6830,6 +6830,8 @@ function fLeoInit(){
   const aliqEl=document.getElementById('f-leo-aliq');
   if(aliqEl && !aliqEl.value && notaConfig.aliquotaMes!=null) aliqEl.value=fRecNum(notaConfig.aliquotaMes);
   fLeoLista(); try{ fLeoBaixaRender(); }catch(e){}
+  // ao abrir a aba, confere sozinho com o Asaas (quem não clicou em emitir também vê o andamento certo)
+  if(leoUnidades.some(u=>u.status!=='emitida'&&u.status!=='enviada')){ try{ fLeoReconciliar(false); }catch(e){} }
 }
 // Baixa do recebimento do Léo (PIX fora do sistema): marca a receita "Leo Cosméticos" do mês como recebida (mesmo registro da "baixa manual" da Visão Receita).
 function fLeoItem(){ for(const m of MODULES){ const it=m.items.find(x=>/^leo cosm/i.test(x)); if(it) return {modId:m.id,item:it}; } return null; }
@@ -6988,20 +6990,61 @@ async function fLeoAguardarAutorizacao(id, tentativas){
   }catch(e){}
   setTimeout(()=>fLeoAguardarAutorizacao(id,tentativas+1), 6000);
 }
-function fLeoConferirTodas(){
-  const abertas=leoUnidades.filter(u=>u.invoiceId&&u.status!=='emitida'&&u.status!=='enviada'&&u.status!=='erro');
-  const st=document.getElementById('f-leo-status');
-  if(!abertas.length){ st.innerHTML='<div class="ferr-info">Nenhuma nota aguardando autorização.</div>'; return; }
-  st.innerHTML='<div class="ferr-info">Conferindo '+abertas.length+' nota(s) no Asaas…</div>';
-  abertas.forEach(u=>fLeoAguardarAutorizacao(u.id,0));
+// 10/12/2026: a lista ficava em "20 emitindo / 12 pendente" com as 32 notas já autorizadas no Asaas — o status só
+// andava na aba de quem clicou, e loja sem invoiceId salvo nunca era conferida. Agora a verdade vem do Asaas, pela
+// referência da nota (loja + mês): acha a nota mesmo que o hub não tenha gravado o id. Nunca rebaixa emitida/enviada.
+function fLeoAplicarRefs(refs, comp){
+  let n=0;
+  leoUnidades.forEach(u=>{
+    if(u.status==='enviada') return;
+    const inv=((refs||{})['leo-'+u.id+'-'+comp]||{}).invoice;
+    if(!inv||!inv.id||inv.status==='CANCELED') return;
+    const novo=inv.status==='AUTHORIZED'?'emitida':inv.status==='ERROR'?'erro':'emitindo';
+    if(u.status==='emitida'&&u.invoiceId&&novo!=='emitida') return;
+    const pdf=inv.pdfUrl||u.pdfUrl||null;
+    if(u.status===novo&&u.invoiceId===inv.id&&(u.pdfUrl||null)===pdf) return;
+    u.status=novo; u.invoiceId=inv.id; u.pdfUrl=pdf;
+    if(novo==='erro') u.erro=u.erro||'Erro na emissão — veja no Asaas'; else u.erro=null;
+    n++;
+  });
+  return n;
 }
+let _leoReconc=null;
+function fLeoReconciliar(manual){
+  if(_leoReconc) return _leoReconc;
+  const st=document.getElementById('f-leo-status');
+  const ambiente=(document.getElementById('f-leo-amb')||{}).value||'producao';
+  const comp=(document.getElementById('f-leo-comp')||{}).value||'';
+  if(!comp||!leoUnidades.length) return Promise.resolve(0);
+  if(manual&&st) st.innerHTML='<div class="ferr-info">Conferindo as '+leoUnidades.length+' notas no Asaas…</div>';
+  _leoReconc=(async()=>{
+    try{
+      const r=await fetch(NOTA_API_URL+'?action=sincronizar&ambiente='+ambiente); const j=await r.json();
+      if(!r.ok) throw new Error(j.error||('Asaas respondeu '+r.status));
+      const n=fLeoAplicarRefs(j.refs, comp);
+      if(n){ try{ scheduleSave(); }catch(e){} }
+      fLeoLista();
+      if(manual&&st){
+        const ok=leoUnidades.filter(u=>u.status==='emitida'||u.status==='enviada').length, esp=leoUnidades.filter(u=>u.status==='emitindo').length;
+        st.innerHTML='<div class="ferr-info" style="color:var(--green)">✓ Conferido no Asaas: '+ok+' de '+leoUnidades.length+' autorizada(s)'+(esp?' · '+esp+' ainda na prefeitura (clique de novo em alguns minutos)':'')+'.</div>';
+      }
+      return n;
+    }catch(e){
+      if(manual&&st) st.innerHTML='<div class="ferr-info" style="color:var(--red)">⚠ Não consegui conferir no Asaas: '+e.message+'</div>';
+      return 0;
+    }finally{ _leoReconc=null; }
+  })();
+  return _leoReconc;
+}
+function fLeoConferirTodas(){ return fLeoReconciliar(true); }
 async function fLeoEmitirTodas(){
   if(notaConfig.aliquotaMes==null){ alert('Informe a alíquota ISS do mês antes de emitir.'); return; }
   const ambiente=document.getElementById('f-leo-amb').value||'producao';
   if(ambiente==='producao' && !confirm('Isso vai emitir até '+leoUnidades.length+' NOTAS FISCAIS REAIS em produção (sem boleto). Confirma?')) return;
   const btn=document.getElementById('f-leo-btn-emitir'); const st=document.getElementById('f-leo-status');
   btn.disabled=true; btn.style.opacity='.6';
-  const pendentes=leoUnidades.filter(u=>u.status!=='emitida');
+  await fLeoReconciliar(false); // o que já existe no Asaas não é emitido de novo
+  const pendentes=leoUnidades.filter(u=>u.status!=='emitida'&&u.status!=='enviada'&&!(u.status==='emitindo'&&u.invoiceId));
   let ok=0, falhas=0;
   for(let i=0;i<pendentes.length;i++){
     st.innerHTML='<div class="ferr-info">Emitindo '+(i+1)+'/'+pendentes.length+'… ('+pendentes[i].nome+')</div>';

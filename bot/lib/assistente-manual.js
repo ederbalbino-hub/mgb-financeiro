@@ -39,6 +39,7 @@ Serve para emitir nota fiscal e boleto do mês, em lote, via Asaas.
 
 ## Contabilidade > Léo Cosméticos
 - Notas fiscais das lojas do Léo. 🔄 "Conferir status" atualiza as notas que estão "emitindo".
+- Andamento das notas do Léo (desde 10/12/2026): ao abrir a aba Léo o hub confere sozinho com o Asaas e mostra o número certo de emitidas (ex.: 32/32), mesmo para quem não foi a pessoa que clicou em emitir. O botão \"2 · Conferir se a prefeitura autorizou\" faz a mesma conferência na hora, para todas as lojas, e mostra quantas já foram autorizadas e quantas ainda estão na prefeitura. Se a lista aparecer com lojas \"pendente\" depois de alguém já ter emitido, NÃO emita de novo: clique no botão 2. O botão 1 também confere antes e só emite o que ainda não existe no Asaas.
 - O e-mail consolidado com os PDFs sai em lotes de 5 notas, com 120 s de intervalo (a aba precisa ficar aberta). Só marca "enviada" o que foi anexado e lista as falhas com o motivo.
 - No reenvio o hub pergunta quais unidades reenviar (campo vazio e "TODAS" para tudo).
 
