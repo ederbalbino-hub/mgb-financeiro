@@ -30,6 +30,10 @@
  *   - quando todos ASSINAM, o PDF certificado vai para a mesma pasta.
  *   Sem `pasta`, continua em MGB contratos/Assinados/<ano>.
  *   Nome institucional nos e-mails: MGB Comunicação e Marketing Ltda.
+ *
+ * 12/12/2026: aviso no Slack quando todos assinam (ver "Aviso no Slack" mais abaixo).
+ *   O endereço do webhook do Slack fica em Script Properties → SLACK_WEBHOOK_URL,
+ *   nunca no código (o repositório é público). Sem ele, nada é enviado.
  */
 const MGB_RAZAO = 'MGB Comunicação e Marketing Ltda.';
 
@@ -308,8 +312,65 @@ function reenviarAssinado_(docId, meta) {
   try { MailApp.sendEmail(EDER_EMAIL, 'MGB Assinafy — ' + meta.nomeDoc + ' assinado por todos ✅', 'O contrato foi assinado por todos e enviado automaticamente para: ' + emails.join(', ') +
     (urlDrive ? '\n\nGuardado no Drive: ' + urlDrive : '\n\n⚠️ Não consegui guardar no Drive (rode autorizarDrive no editor do Apps Script).')); } catch (er) {}
 
+  // Aviso no Slack (ex.: #operacao, para o Cleiton seguir com a programação). Nunca derruba o reenvio.
+  try { avisarSlack_(textoContratoAssinado_(meta)); } catch (er) { Logger.log('Slack: ' + er); }
+
   PropertiesService.getScriptProperties().deleteProperty('doc_' + docId);
   return { ok: true };
+}
+
+// ── Aviso no Slack (12/2026) ─────────────────────────────────────────────────────
+// Configurar em Project Settings → Script Properties:
+//   SLACK_WEBHOOK_URL  endereço do webhook de entrada do app "MGB Hub" no Slack
+//                      (https://hooks.slack.com/services/...). Funciona como senha:
+//                      só aqui, nunca no código nem no index.html.
+//   SLACK_MENCIONAR    (opcional) ID de membro do Slack de quem deve ser marcado,
+//                      ex.: U012AB3CD (perfil da pessoa → ⋮ → Copiar ID do membro).
+//                      Vários IDs separados por vírgula.
+// O canal é o do próprio webhook (cada webhook do Slack posta num canal só).
+// A mensagem leva só o nome do contrato e o link do hub: nada de CNPJ, valores ou dados bancários.
+const HUB_URL = 'https://ederbalbino-hub.github.io/mgb-financeiro/';
+
+/** Texto do aviso de contrato assinado (formato mrkdwn do Slack). */
+function textoContratoAssinado_(meta) {
+  const nome = escSlack_((meta && meta.nomeDoc) || 'contrato');
+  const marcar = String(props_().getProperty('SLACK_MENCIONAR') || '')
+    .split(',').map(function (x) { return x.trim(); })
+    .filter(function (x) { return /^[UW][A-Z0-9]+$/.test(x); })
+    .map(function (x) { return '<@' + x + '>'; }).join(' ');
+  return ':white_check_mark: *Contrato assinado por todos:* ' + nome + '\n' +
+    (marcar ? marcar + ' já pode seguir com a programação. ' : 'Já pode seguir com a programação. ') +
+    '<' + HUB_URL + '|Abrir o hub>';
+}
+
+/** Escapa &, < e > (o Slack trata < > como link/menção). */
+function escSlack_(t) {
+  return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Posta um texto no canal do webhook. Devolve true se o Slack aceitou. */
+function avisarSlack_(texto) {
+  const url = String(props_().getProperty('SLACK_WEBHOOK_URL') || '').trim();
+  if (!url) { Logger.log('Slack: SLACK_WEBHOOK_URL não configurado — aviso não enviado'); return false; }
+  if (url.indexOf('https://hooks.slack.com/') !== 0) { Logger.log('Slack: SLACK_WEBHOOK_URL não parece um webhook do Slack — aviso não enviado'); return false; }
+  const r = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json; charset=utf-8',
+    payload: JSON.stringify({ text: texto }),
+    muteHttpExceptions: true
+  });
+  const ok = r.getResponseCode() === 200;
+  if (!ok) Logger.log('Slack respondeu ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+  return ok;
+}
+
+/**
+ * Rode UMA VEZ pelo botão ▶ Executar depois de configurar SLACK_WEBHOOK_URL:
+ * manda uma mensagem de teste para o canal e autoriza o acesso externo, se faltar.
+ */
+function testarSlack() {
+  const ok = avisarSlack_(':wave: Teste do aviso de contratos assinados do Hub MGB. Se você está vendo isto, está tudo certo.');
+  Logger.log(ok ? 'Slack: mensagem de teste enviada.' : 'Slack: não enviou (veja a linha acima).');
 }
 
 /**
