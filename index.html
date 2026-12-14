@@ -7135,7 +7135,7 @@ const FAT_MANUAL_MODULOS = ['Tarobá','Rede Massa','Bureau de Mídia']; // valor
 const FAT_DESC_TAROBA = 'PLANEJAMENTO COMISSÃO DE VENDAS'; // texto das notas reais da Tarobá (NFS-e 446/447 de 06/10/2026)
 // Módulos mês a mês no Faturamento: nome do módulo na planilha → id no hub, e o texto da nota de cada um.
 const FAT_MOD_MENSAL = { 'Tarobá':'taroba', 'Rede Massa':'massa' };
-const FAT_DESC_MENSAL = { taroba:FAT_DESC_TAROBA, massa:'COMISSÃO DE AGÊNCIA DE PUBLICIDADE' };
+const FAT_DESC_MENSAL = { taroba:FAT_DESC_TAROBA, massa:'COMISSÃO DE AGÊNCIA DE PUBLICIDADE. Observação: pagamento por PIX — chave CNPJ 23770170000150 (Sicredi).' }; // 14/12: nota sai automática e sem boleto, o PIX vai na própria nota
 function fFatModMensal(modulo){ return FAT_MOD_MENSAL[modulo]||''; }
 let fatLinhas = [];
 function fFatInit(){
@@ -7646,7 +7646,7 @@ async function _fFatCarregar(){
           else if(v>0){
             const info=(((typeof clientesInfo!=='undefined'?clientesInfo:{})[mid])||{})[item]||{};
             fatLinhas.push({ linha:null, id:'hub-'+mid+'-'+fNormNome(item), modulo:rotulo, cliente:info.razao||item,
-              cnpj:info.cnpj||'', email:info.email||'', logradouro:info.logradouro||'', numero:info.numero||'', complemento:info.complemento||'',
+              cnpj:info.cnpj||'', email:info.finEmail||info.email||'', logradouro:info.logradouro||'', numero:info.numero||'', complemento:info.complemento||'',
               bairro:info.bairro||'', cidade:info.cidade||'', uf:info.uf||'', cep:info.cep||'',
               valor:v, valorDoModulo:true, descricao:FAT_DESC_MENSAL[mid], ctribnac:notaConfig.fatCtribnac||'', cnbs:notaConfig.fatCnbs||'',
               boleto:false, modo:'nota', issRetido:false, selecionado:false, status:'pendente', erro:null, invoiceId:null, boletoUrl:null,
