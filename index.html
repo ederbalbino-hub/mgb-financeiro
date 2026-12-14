@@ -14401,6 +14401,8 @@ function leadFilaProcessar(boot){
 window.addEventListener('storage',function(e){ if(e.key==='mgb_lead_fila') leadFilaProcessar(); });
 window.addEventListener('focus',function(){ leadFilaProcessar(); });
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) leadFilaProcessar(); });
+// Um ou vários e-mails separados por vírgula ou ponto e vírgula (14/12: Rede Massa recebe a nota em 3 endereços).
+function leadEmailsOk(t){ const l=String(t||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean); return l.length>0 && l.every(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)); }
 function saveLeadModal(){
   const nome=g('lead-nome').value.trim();
   if(!nome){ g('lead-nome').focus(); return; }
@@ -14411,11 +14413,11 @@ function saveLeadModal(){
   const funcao=g('lead-funcao').value.trim();
   const cnpj=g('lead-cnpj').value.trim();
   const email=((g('lead-email')||{}).value||'').trim();
-  if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ g('lead-email').focus(); leadToast('⚠ O e-mail parece incompleto'); return; }
+  if(email && !leadEmailsOk(email)){ g('lead-email').focus(); leadToast('⚠ O e-mail parece incompleto (vários e-mails: separe por vírgula)'); return; }
   const finNome=((g('lead-fin-nome')||{}).value||'').trim();
   const finTel=((g('lead-fin-tel')||{}).value||'').trim();
   const finEmail=((g('lead-fin-email')||{}).value||'').trim();
-  if(finEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(finEmail)){ g('lead-fin-email').focus(); leadToast('⚠ O e-mail do financeiro parece incompleto'); return; }
+  if(finEmail && !leadEmailsOk(finEmail)){ g('lead-fin-email').focus(); leadToast('⚠ O e-mail do financeiro parece incompleto (vários e-mails: separe por vírgula)'); return; }
   if(finTel && finTel.replace(/\D/g,'').length<10){ g('lead-fin-tel').focus(); leadToast('⚠ O WhatsApp do financeiro precisa ter DDD e número'); return; }
   const aniversario=((g('lead-aniv')||{}).value||'').trim();
   if(aniversario && !leadAnivValida(aniversario)){ g('lead-aniv').focus(); leadToast('⚠ Aniversário no formato dd/mm (ex: 25/03)'); return; }

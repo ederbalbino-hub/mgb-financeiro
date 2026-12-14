@@ -8,7 +8,7 @@ const { extrair } = require("./apoio/index-funcoes.cjs");
 
 const c = { String, Set };
 vm.createContext(c);
-vm.runInContext(["leadContatosLimpar", "leadContatosErro", "leadContatoEsc", "leadContatosAnivOrfaos"].map(extrair).join("\n"), c);
+vm.runInContext(["leadContatosLimpar", "leadContatosErro", "leadContatoEsc", "leadContatosAnivOrfaos", "leadEmailsOk"].map(extrair).join("\n"), c);
 const plano = (x) => JSON.parse(JSON.stringify(x));
 
 test("limpa espaços e descarta linha vazia", () => {
@@ -45,4 +45,11 @@ test("aniversário na Agenda: mantém o id do evento e acha os que sobraram", ()
   // linha esvaziada, só com o id escondido: some da lista e o evento vira órfão
   assert.deepEqual(plano(c.leadContatosAnivOrfaos(antes, c.leadContatosLimpar([{ nome: "", anivEventId: "e1" }]))), ["e1", "e2"]);
   assert.deepEqual(plano(c.leadContatosAnivOrfaos([], [])), []);
+});
+
+test("e-mail do lead aceita vários endereços separados por vírgula", () => {
+  assert.equal(c.leadEmailsOk("a@x.com.br"), true);
+  assert.equal(c.leadEmailsOk("a@x.com.br, b@y.com.br; c@z.com"), true);
+  assert.equal(c.leadEmailsOk("a@x.com.br, b@"), false);
+  assert.equal(c.leadEmailsOk(" , "), false);
 });
