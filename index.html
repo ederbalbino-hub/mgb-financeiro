@@ -12206,7 +12206,18 @@ function tvGestaoSync(){
   if(ms) ms.value=String(mes); if(as) as.value=String(ano);
   buildAnunciantes(); buildDespComp(); buildElevInvest();
 }
+// Mês em que a despesa mensal/parcelada termina ('AAAA-MM'), ou '' se não dá pra saber. 14/12: a licença antiga de
+// R$ 70 (encerrada em set/26) aparecia igual à nova de R$ 39,56 e parecia cobrança em dobro.
+function tvLinhaFim(r){
+  if((r.t!=='Recorrente'&&r.t!=='Parcelado')||!r.dataInicio) return '';
+  const [a,m]=r.dataInicio.split('-').map(Number); if(!a||!m) return '';
+  const k=a*12+m-1+(r.t==='Parcelado'?(r.nparc||1):(r.mesesRec||12))-1;
+  return Math.floor(k/12)+'-'+String(k%12+1).padStart(2,'0');
+}
+function tvLinhaEncerrada(r, hoje){ const fim=tvLinhaFim(r); return !!fim && fim<(hoje||mesLocal()); }
 function tvLinhaLabel(r){
+  if(r.t==='Recorrente'&&tvLinhaEncerrada(r)) return 'Mensal · de '+fmtMes(r.dataInicio)+' a '+fmtMes(tvLinhaFim(r))+' · ENCERRADA, não conta mais';
+  if(r.t==='Parcelado'&&tvLinhaEncerrada(r)) return 'Parcelado · '+(r.nparc||1)+'x de '+fmtMes(r.dataInicio)+' a '+fmtMes(tvLinhaFim(r))+' · QUITADO';
   if(r.t==='Recorrente') return 'Mensal · '+(r.mesesRec||12)+' meses desde '+(r.dataInicio?fmtMes(r.dataInicio):'—');
   if(r.t==='Parcelado') return 'Parcelado · '+(r.nparc||1)+'x desde '+(r.dataInicio?fmtMes(r.dataInicio):'—');
   return 'À vista · '+(r.venc?fmtMes(r.venc):'sem data');
@@ -12261,9 +12272,9 @@ function tvCondosRender(){
         '<button type="button" onclick="tvCondoSalvarTelas()" style="'+btn+'background:#fff;color:#16294F;border:1px solid #C0A062">Salvar telas</button>'+
       '</div>'+
       '<div style="font:700 13px \'DM Sans\',sans-serif;color:#16294F;margin:6px 0 8px">Despesas deste condomínio</div>'+
-      (rows.length?'<div style="background:#fff;border:1px solid #E3D8BF;border-radius:10px">'+rows.map((r,i)=>'<div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:9px 12px;'+(i?'border-top:1px solid #F0EADC':'')+'">'+
+      (rows.length?'<div style="background:#fff;border:1px solid #E3D8BF;border-radius:10px">'+rows.map((r,i)=>'<div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:9px 12px;'+(i?'border-top:1px solid #F0EADC':'')+(tvLinhaEncerrada(r)?';opacity:.55':'')+'">'+
         '<div><div style="font-weight:700;color:#16294F;font-size:13px">'+tvEsc(r.d||'—')+(r.f?' <span style="font-weight:400;color:#6b6380">· '+tvEsc(r.f)+'</span>':'')+'</div><div style="font-size:11px;color:#6b6380">'+tvLinhaLabel(r)+(r.q>1?' · '+r.q+' × '+f(r.u):'')+'</div></div>'+
-        '<div style="display:flex;gap:10px;align-items:center"><b style="color:#B42318">'+(r.t==='Parcelado'?(r.nparc||1)+'x de '+v((r.q||0)*(r.u||0)/(r.nparc||1))+' <span style="font-weight:500;color:#667085;font-size:12px">(total '+v((r.q||0)*(r.u||0))+')</span>':v((r.q||0)*(r.u||0))+(r.t==='Recorrente'?'/mês':''))+'</b><button type="button" onclick="tvCondoDespRemover('+i+')" aria-label="Remover despesa" style="'+btn+'padding:6px 10px;background:#fff;color:#B42318;border:1px solid #F1C8C2">Remover</button></div></div>').join('')+'</div>'
+        '<div style="display:flex;gap:10px;align-items:center"><b style="color:'+(tvLinhaEncerrada(r)?'#667085;text-decoration:line-through':'#B42318')+'">'+(r.t==='Parcelado'?(r.nparc||1)+'x de '+v((r.q||0)*(r.u||0)/(r.nparc||1))+' <span style="font-weight:500;color:#667085;font-size:12px">(total '+v((r.q||0)*(r.u||0))+')</span>':v((r.q||0)*(r.u||0))+(r.t==='Recorrente'?'/mês':''))+'</b><button type="button" onclick="tvCondoDespRemover('+i+')" aria-label="Remover despesa" style="'+btn+'padding:6px 10px;background:#fff;color:#B42318;border:1px solid #F1C8C2">Remover</button></div></div>').join('')+'</div>'
         :'<div style="font-size:12px;color:#6b6380">Nenhuma despesa lançada ainda.</div>')+
       '<div style="font:700 13px \'DM Sans\',sans-serif;color:#16294F;margin:16px 0 8px">＋ Lançar despesa neste condomínio</div>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'+
