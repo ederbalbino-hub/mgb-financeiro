@@ -4824,6 +4824,9 @@ pRender();
             <div class="anunc-form-field" style="width:110px"><label class="anunc-form-lbl" title="Vai pro Google Agenda todo ano — ações de marketing (síndicos, donos…)">🎂 Aniversário</label><input class="anunc-form-inp" id="lead-aniv" placeholder="dd/mm" maxlength="5" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/[^\d/]/g,'').replace(/^(\d{2})(\d)/,'$1/$2')" style="width:100%"></div>
           </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">E-mail do cliente (recebe o contrato; nota e boleto só se não houver financeiro)</label><input class="anunc-form-inp" id="lead-email" type="email" placeholder="contato@cliente.com.br" autocomplete="off" style="width:100%"></div>
+          <!-- Outros contatos do mesmo cliente (14/12, pedido do Eder): representante → gerente regional → marketing -->
+          <div id="lead-contatos"></div>
+          <button type="button" onclick="leadContatoAdd()" style="align-self:flex-start;padding:8px 14px;border-radius:10px;border:1px dashed var(--purple);background:transparent;color:var(--purple);font:700 12.5px 'DM Sans',sans-serif;cursor:pointer;min-height:40px">＋ Adicionar outro contato</button>
           <!-- Contato do financeiro (04/12, pedido do Eder): fechou, o dono passa a cobrança pro financeiro dele — esse é o contato da Karen -->
           <div style="border:1px solid rgba(78,56,178,.25);border-radius:10px;padding:8px 10px;background:rgba(78,56,178,.05)">
             <div style="font-size:11.5px;font-weight:700;color:#4E38B2;margin-bottom:6px">💰 Financeiro do cliente — contato da Karen (cobrança)</div>
@@ -13575,7 +13578,7 @@ function leadsFiltrados(){
     if(fim && (!l.criado || l.criado>fim)) return false;
     if(busca){
       const m=leadModPor(l.produto);
-      const palheiro=leadNorm([l.nome,l.responsavel,l.funcao,l.tel,l.email,l.finNome,l.finTel,l.finEmail,l.obs,l.origem,m&&m.label].filter(Boolean).join(' '));
+      const palheiro=leadNorm([l.nome,l.responsavel,l.funcao,l.tel,l.email,l.finNome,l.finTel,l.finEmail,l.obs,l.origem,m&&m.label].concat((l.contatos||[]).map(c=>[c.nome,c.funcao,c.tel,c.email].join(' '))).filter(Boolean).join(' '));
       for(const termo of busca.split(/\s+/)) if(!palheiro.includes(termo)) return false;
     }
     return true;
@@ -13656,6 +13659,7 @@ function leadCardHtml(l){
     ${m?`<span class="lead-card-tag" style="background:${m.color}22;color:${m.color}">${m.icon} ${m.label.split('—')[0].trim()}</span>`:''}
     <div class="lead-card-nome">${l.nome}</div>
     ${l.responsavel?`<div style="font-size:10.5px;color:var(--muted);margin-top:-1px">👤 ${l.responsavel}${l.funcao?' · '+l.funcao:''}</div>`:''}
+    ${(l.contatos||[]).length?`<div style="font-size:10.5px;color:var(--muted);margin-top:-1px" title="${(l.contatos||[]).map(c=>leadContatoEsc((c.nome||'sem nome')+(c.funcao?' ('+c.funcao+')':''))).join(' · ')}">👥 +${l.contatos.length} contato${l.contatos.length>1?'s':''}</div>`:''}
     ${l.origem?`<div style="font-size:9.5px;color:var(--hint);margin-top:-2px;margin-bottom:2px">via ${l.origem}</div>`:''}
     ${l.valor?`<div style="font-size:11px;color:var(--green);font-weight:700">${f(l.valor)}/mês${l.formaPg==='permuta'?' <span style="font-size:9px;color:var(--amber);font-weight:700" title="Pagamento em permuta">🔄 PERMUTA</span>':''}</div>`:(l.formaPg==='permuta'?`<div style="font-size:9px;color:var(--amber);font-weight:700" title="Pagamento em permuta">🔄 PERMUTA</div>`:'')}
     ${(()=>{ const inf=(((typeof clientesInfo!=='undefined'?clientesInfo:{})[l.produto]||{})[l.itemCriado])||null; if(!inf) return ''; if(inf.assinadoEm) return '<div style="font-size:10.5px;color:var(--green);font-weight:700;margin-top:2px">✅ contrato assinado '+new Date(inf.assinadoEm).toLocaleDateString('pt-BR')+'</div>'; if(inf.assinafyDocId) return '<div style="font-size:10.5px;color:var(--muted);margin-top:2px">✍️ aguardando assinatura</div>'; return ''; })()}
@@ -13951,6 +13955,81 @@ async function leadAnivDeleteEvent(l){
   scheduleSave();
 }
 
+// ── Outros contatos do lead (14/12/2026): o cliente vai passando o Eder de pessoa em pessoa (representante → gerente
+// regional → marketing). O 1º contato continua nos campos de sempre; os demais ficam em l.contatos, com os mesmos campos. ──
+function leadContatoEsc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function leadContatosLimpar(lista){
+  return (lista||[]).map(c=>({ nome:String(c.nome||'').trim(), funcao:String(c.funcao||'').trim(), tel:String(c.tel||'').trim(), email:String(c.email||'').trim(), aniversario:String(c.aniversario||'').trim(), anivEventId:String(c.anivEventId||'').trim()||null }))
+    .filter(c=>c.nome||c.funcao||c.tel||c.email||c.aniversario);
+}
+function leadContatosErro(lista){
+  for(let i=0;i<lista.length;i++){ const c=lista[i], quem=c.nome||('contato '+(i+2));
+    if(c.tel && c.tel.replace(/\D/g,'').length<10) return {i,campo:'tel',msg:'O WhatsApp de '+quem+' precisa ter DDD e número'};
+    if(c.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email)) return {i,campo:'email',msg:'O e-mail de '+quem+' parece incompleto'};
+    if(c.aniversario && !/^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])$/.test(c.aniversario)) return {i,campo:'aniversario',msg:'Aniversário de '+quem+' no formato dd/mm (ex: 25/03)'};
+  }
+  return null;
+}
+// Aniversário dos contatos extras também vai pro Google Agenda (um evento por contato, guardado em c.anivEventId).
+function leadContatosAnivOrfaos(antigos, novos){
+  const ficam=new Set((novos||[]).map(c=>c.anivEventId).filter(Boolean));
+  return [...new Set((antigos||[]).map(c=>c.anivEventId).filter(Boolean))].filter(id=>!ficam.has(id));
+}
+async function leadAnivDeleteId(eventId){
+  if(!CALENDAR_APPS_SCRIPT_URL || !eventId) return;
+  try{ await fetch(CALENDAR_APPS_SCRIPT_URL+'?'+new URLSearchParams({action:'delete',eventId}).toString(),{method:'GET',mode:'cors'}); }
+  catch(e){ console.error('Erro ao apagar aniversário da Agenda:',e); }
+}
+async function leadContatosAnivSync(l, antigos){
+  if(!CALENDAR_APPS_SCRIPT_URL) return;
+  for(const id of leadContatosAnivOrfaos(antigos, l.contatos)) await leadAnivDeleteId(id);
+  for(const c of (l.contatos||[])){
+    try{
+      if(c.aniversario&&leadAnivValida(c.aniversario)){
+        const title='🎂 Aniversário: '+(c.nome||l.nome)+(c.nome?' ('+l.nome+')':'');
+        const desc=['Aniversário de contato do cliente — lembrete pra ação de marketing (mensagem, mimo…).',
+          c.funcao?'Função: '+c.funcao:'', c.tel?'WhatsApp: '+c.tel:''].filter(Boolean).join('\n');
+        const qs=new URLSearchParams({action:'upsert',title,desc,date:leadAnivProxima(c.aniversario),time:'09:00',eventId:c.anivEventId||''});
+        const data=await (await fetch(CALENDAR_APPS_SCRIPT_URL+'?'+qs.toString(),{method:'GET',mode:'cors'})).json();
+        if(data.ok&&data.eventId&&c.anivEventId!==data.eventId){ c.anivEventId=data.eventId; scheduleSave(); }
+      } else if(c.anivEventId){ await leadAnivDeleteId(c.anivEventId); c.anivEventId=null; scheduleSave(); }
+    }catch(e){ console.error('Erro ao sincronizar aniversário do contato com a Agenda:',e); }
+  }
+}
+function leadContatosLer(){
+  const box=g('lead-contatos'); if(!box) return [];
+  const out=[];
+  box.querySelectorAll('[data-i][data-c]').forEach(el=>{ const i=+el.dataset.i; (out[i]=out[i]||{})[el.dataset.c]=el.value; });
+  return out.filter(Boolean);
+}
+function leadContatosRender(lista){
+  const box=g('lead-contatos'); if(!box) return;
+  const inp=(i,c,v,ph,extra)=>'<input class="anunc-form-inp" data-i="'+i+'" data-c="'+c+'" value="'+leadContatoEsc(v||'')+'" placeholder="'+ph+'" autocomplete="off" style="width:100%" '+(extra||'')+'>';
+  box.innerHTML=(lista||[]).map((c,i)=>{
+    const tel=String(c.tel||'').replace(/\D/g,'');
+    return '<div style="border:1px solid var(--border2);border-radius:10px;padding:8px 10px;margin-bottom:8px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><div style="font-size:11.5px;font-weight:700;color:var(--purple)">👤 Contato '+(i+2)+(tel.length>=10?' <a href="https://wa.me/55'+tel+'" target="_blank" title="Abrir WhatsApp" style="text-decoration:none;margin-left:4px">💬</a>':'')+'</div>'+
+      '<button type="button" onclick="leadContatoDel('+i+')" aria-label="Remover contato '+(i+2)+'" style="border:1px solid var(--border2);background:transparent;color:var(--red);border-radius:8px;padding:6px 10px;font-size:11.5px;cursor:pointer">Remover</button></div>'+
+      '<input type="hidden" data-i="'+i+'" data-c="anivEventId" value="'+leadContatoEsc(c.anivEventId||'')+'">'+
+      '<div class="anunc-form-field"><label class="anunc-form-lbl">WhatsApp (DDD + número)</label>'+inp(i,'tel',c.tel,'43999998888','type="tel" inputmode="numeric"')+'</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+
+        '<div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Responsável (contato)</label>'+inp(i,'nome',c.nome,'Ex: João Silva')+'</div>'+
+        '<div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Função/Cargo</label>'+inp(i,'funcao',c.funcao,'Ex: Gerente regional, Marketing...')+'</div>'+
+        '<div class="anunc-form-field" style="width:110px"><label class="anunc-form-lbl" title="Vai pro Google Agenda todo ano">🎂 Aniversário</label>'+inp(i,'aniversario',c.aniversario,'dd/mm','maxlength="5" inputmode="numeric" oninput="this.value=this.value.replace(/[^\\d/]/g,\'\').replace(/^(\\d{2})(\\d)/,\'$1/$2\')"')+'</div>'+
+      '</div>'+
+      '<div class="anunc-form-field" style="margin-top:8px"><label class="anunc-form-lbl">E-mail</label>'+inp(i,'email',c.email,'contato@cliente.com.br','type="email"')+'</div>'+
+    '</div>';
+  }).join('');
+}
+function leadContatoAdd(){
+  const l=leadContatosLer(); l.push({nome:'',funcao:'',tel:'',email:'',aniversario:''}); leadContatosRender(l);
+  const el=document.querySelector('#lead-contatos [data-i="'+(l.length-1)+'"][data-c="nome"]'); if(el) el.focus();
+}
+function leadContatoDel(i){
+  const l=leadContatosLer(), c=l[i]||{};
+  if((c.nome||c.tel||c.email) && !confirm('Remover o contato '+(c.nome||(i+2))+'?')) return;
+  l.splice(i,1); leadContatosRender(l);
+}
 function openLeadModal(mode,id){
   initLeadsFiltros(); // garante que o select de origem já está populado
   curLeadId = mode==='edit' ? id : null;
@@ -13963,6 +14042,7 @@ function openLeadModal(mode,id){
   g('lead-funcao').value = l ? (l.funcao||'') : '';
   if(g('lead-email')) g('lead-email').value = l ? (l.email||'') : '';
   if(g('lead-aniv')) g('lead-aniv').value = l ? (l.aniversario||'') : '';
+  leadContatosRender(l ? (l.contatos||[]) : []);
   if(g('lead-fin-nome')) g('lead-fin-nome').value = l ? (l.finNome||'') : '';
   if(g('lead-fin-tel')) g('lead-fin-tel').value = l ? (l.finTel||'') : '';
   if(g('lead-fin-email')) g('lead-fin-email').value = l ? (l.finEmail||'') : '';
@@ -14058,7 +14138,7 @@ function leadContratoResumo(){
 // Esc fecha o formulário do lead. Com alteração não salva, o 1º Esc avisa e o 2º descarta.
 let _leadSnap='', _leadEscAviso=0;
 function leadFormSnap(){
-  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel]));
+  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel,JSON.stringify(leadContatosLer())]));
 }
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
@@ -14339,6 +14419,8 @@ function saveLeadModal(){
   if(finTel && finTel.replace(/\D/g,'').length<10){ g('lead-fin-tel').focus(); leadToast('⚠ O WhatsApp do financeiro precisa ter DDD e número'); return; }
   const aniversario=((g('lead-aniv')||{}).value||'').trim();
   if(aniversario && !leadAnivValida(aniversario)){ g('lead-aniv').focus(); leadToast('⚠ Aniversário no formato dd/mm (ex: 25/03)'); return; }
+  const contatos=leadContatosLimpar(leadContatosLer());
+  { const ruim=leadContatosErro(contatos); if(ruim){ leadToast('⚠ '+ruim.msg); const el=document.querySelector('#lead-contatos [data-i="'+ruim.i+'"][data-c="'+ruim.campo+'"]'); if(el) el.focus(); return; } }
   const origem=g('lead-origem').value||'';
   const valor=parseFloat(g('lead-valor').value)||0;
   const formaPg=g('lead-formapg').value||'faturamento';
@@ -14364,6 +14446,7 @@ function saveLeadModal(){
   }
   let l;
   const estagio=_leadEstagioSel||'novo';
+  const contatosAntes=curLeadId!=null?(((leads.find(x=>x.id===curLeadId)||{}).contatos)||[]).slice():[];
   if(curLeadId!=null){
     l=leads.find(x=>x.id===curLeadId);
     if(l){
@@ -14378,9 +14461,9 @@ function saveLeadModal(){
       if(lembrete!==(l.lembrete||'')) leadLog(l, lembrete
         ? '📅 Retorno marcado pra '+lembrete.slice(0,10).split('-').reverse().join('/')+(lembrete.indexOf('T')>0?' às '+lembrete.slice(11,16):'')
         : '📅 Retorno removido');
-      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.aniversario=aniversario; l.finNome=finNome; l.finTel=finTel; l.finEmail=finEmail; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; leadContratoGuardar(l,estagio,ctLido); if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); leadFinSyncInfo(l); }
+      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.aniversario=aniversario; l.contatos=contatos; l.finNome=finNome; l.finTel=finTel; l.finEmail=finEmail; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; leadContratoGuardar(l,estagio,ctLido); if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); leadFinSyncInfo(l); }
   } else {
-    l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, aniversario, finNome, finTel, finEmail, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};
+    l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, aniversario, contatos, finNome, finTel, finEmail, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};
     if(condo) l.condo=condo;
     leadContratoGuardar(l,estagio,ctLido);
     leads.push(l);
@@ -14393,7 +14476,7 @@ function saveLeadModal(){
   }
   buildLeads();
   scheduleSave();
-  if(l){ leadSyncCalendar(l).then(buildLeads); leadAnivSyncCalendar(l); } // em segundo plano — não trava o salvar
+  if(l){ leadSyncCalendar(l).then(buildLeads); leadAnivSyncCalendar(l); leadContatosAnivSync(l, contatosAntes); } // em segundo plano — não trava o salvar
 }
 function leadContratoGuardar(l,estagio,lido){
   if(estagio!=='fechado'||leadSemContrato(l.produto)||!lido||!lido.ok) return;
@@ -14408,6 +14491,7 @@ function deleteLead(){
   if(!confirm(`Excluir o lead "${l.nome}"? Isso não afeta unidades já criadas nos módulos.`)) return;
   if(l.calEventId) leadDeleteCalendarEvent(l);
   if(l.anivEventId) leadAnivDeleteEvent(l);
+  (l.contatos||[]).forEach(c=>{ if(c.anivEventId) leadAnivDeleteId(c.anivEventId); });
   leads=leads.filter(x=>x.id!==curLeadId);
   closeLeadModal();
   buildLeads();
@@ -14418,7 +14502,7 @@ window.mgbLeadsExcluir=function(ids){
   const set={}; (ids||[]).forEach(id=>set[String(id)]=1);
   const saem=leads.filter(l=>l&&set[String(l.id)]);
   if(!saem.length) return 0;
-  saem.forEach(l=>{ if(l.calEventId) try{ leadDeleteCalendarEvent(l); }catch(e){} if(l.anivEventId) try{ leadAnivDeleteEvent(l); }catch(e){} });
+  saem.forEach(l=>{ if(l.calEventId) try{ leadDeleteCalendarEvent(l); }catch(e){} if(l.anivEventId) try{ leadAnivDeleteEvent(l); }catch(e){} (l.contatos||[]).forEach(c=>{ if(c.anivEventId) try{ leadAnivDeleteId(c.anivEventId); }catch(e){} }); });
   leads=leads.filter(l=>!(l&&set[String(l.id)]));
   buildLeads();
   scheduleSave();
@@ -17010,7 +17094,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="faturamento.js?v=20261207c"></script>
 <script src="financeiro.js?v=20261209"></script>
 <script src="funil.js?v=20261208"></script>
-<script src="busca.js?v=20261209"></script>
+<script src="busca.js?v=20261214"></script>
 <script src="clientes.js?v=20261209"></script>
 <script src="inteligencia.js?v=20261208b"></script>
 <script src="menu.js?v=20261206"></script>

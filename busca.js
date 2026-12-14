@@ -38,7 +38,7 @@
       return {
         grupo: 'Leads (funil)', nome: l.nome || '', ico: '🎯',
         det: [PROD[l.produto] || l.produto, EST[l.estagio] || l.estagio, l.valor ? 'R$ ' + brl(l.valor) + '/mês' : '', l.responsavel || ''].filter(Boolean).join(' · '),
-        extra: [l.responsavel, l.tel, l.email, l.finNome, l.finTel, l.finEmail, l.obs].filter(Boolean).join(' '),
+        extra: [l.responsavel, l.tel, l.email, l.finNome, l.finTel, l.finEmail, l.obs].concat((l.contatos || []).map(function (c) { return [c.nome, c.funcao, c.tel, c.email].join(' '); })).filter(Boolean).join(' '),
         ir: function () { try { global.goPage('leads'); } catch (e) {} try { global.openLeadModal('edit', l.id); } catch (e) {} }
       };
     });
