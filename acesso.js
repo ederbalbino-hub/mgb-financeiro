@@ -24,7 +24,7 @@
 
   var TODAS = ['home', 'overview', 'custos', 'pessoal', 'contabilidade', 'operacional:contratos',
     'relatorios', 'ferramentas', 'gerador', 'midiakit', 'apresmgb', 'sindicos', 'leads', 'propvaapty', 'planotaroba', 'radioops', 'planocaixa',
-    'operacional:telavertical', 'clientes', 'inteligencia'];
+    'operacional:telavertical', 'clientes', 'inteligencia', 'redes'];
 
   // extras: partes da tela que não são uma página
   //   valores   métricas e rodapé de Receita/Despesa/Lucro
@@ -45,7 +45,7 @@
       rotulo: 'Meu dia',
       // 11/10: Cobrança Mensal (aba Tela Vertical = relatório ao sócio) e Contratos voltam ao Meu dia.
       paginas: ['home', 'leads', 'midiakit', 'apresmgb', 'sindicos', 'propvaapty', 'planotaroba', 'overview', 'custos',
-        'contabilidade', 'operacional:contratos', 'operacional:telavertical', 'relatorios', 'radioops', 'planocaixa', 'pessoal', 'clientes', 'inteligencia'],
+        'contabilidade', 'operacional:contratos', 'operacional:telavertical', 'relatorios', 'radioops', 'planocaixa', 'pessoal', 'clientes', 'inteligencia', 'redes'],
       extras: ['valores', 'pessoal', 'ropsResumo', 'ropsPainel', 'ropsAlerta', 'renovacao', 'novo']
     },
     // Revisão do Eder (10/10): Rádio Ops só o resumo do mês; Ferramentas só o Backup;
