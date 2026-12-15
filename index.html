@@ -4890,9 +4890,19 @@ pRender();
           </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">De onde veio esse lead?</label><select class="anunc-form-inp" id="lead-origem" style="width:100%"></select></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%"></div>
+            <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" id="lead-valor-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%"></div>
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Pagamento</label><select class="anunc-form-inp" id="lead-formapg" style="width:100%" title="Permuta: o cliente paga em produto/serviço — cadastre o saldo em Cobrança Mensal › Tela Vertical › Permutas"><option value="faturamento">💰 Faturamento</option><option value="permuta">🔄 Permuta</option></select></div>
             <div class="anunc-form-field" id="lead-lembrete-wrap" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo retorno (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
+          </div>
+          <!-- Nota avulsa (15/12, Eder): venda única direto do lead — sem contrato, sem despesa; cai no Faturamento do mês -->
+          <label id="lead-avulsa-lbl" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:8px 10px;border:1.5px dashed var(--border);border-radius:10px"><input type="checkbox" id="lead-avulsa" onchange="leadContratoMostrar()" style="width:16px;height:16px;flex:none"> <span>🧾 <b>Nota avulsa</b> — venda única: não gera contrato nem despesa</span></label>
+          <div id="lead-avulsa-box" style="display:none;border:1.5px solid #B45309;border-radius:10px;padding:10px 12px;background:rgba(180,83,9,.05)">
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px">🧾 Nota avulsa</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div class="anunc-form-field" style="flex:2;min-width:200px"><label class="anunc-form-lbl">O que vai escrito na nota *</label><input class="anunc-form-inp" id="lead-av-desc" placeholder="Ex.: locução de campanha, produção de spot…" autocomplete="off" style="width:100%"></div>
+              <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Mês da nota *</label><input class="anunc-form-inp" id="lead-av-mes" type="month" style="width:100%;color-scheme:light"></div>
+            </div>
+            <div id="lead-av-hint" style="font-size:11.5px;color:var(--hint);margin-top:6px" aria-live="polite"></div>
           </div>
           <!-- Contrato fechado (08/12, Eder): no estágio Fechado some o "Próximo retorno" e entram início, meses e 1º pagamento -->
           <div id="lead-contrato-box" style="display:none;border:1.5px solid #15803D;border-radius:10px;padding:10px 12px;background:rgba(21,128,61,.05)">
@@ -4916,9 +4926,10 @@ pRender();
         </div>
         <div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;border-top:1px solid var(--border);padding-top:12px">
           <button id="lead-del-btn" class="anunc-btn del" onclick="deleteLead()" style="display:none">🗑 Excluir</button>
-          <div style="display:flex;gap:8px;margin-left:auto">
+          <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end">
             <button class="anunc-btn" onclick="closeLeadModal()">Cancelar</button>
             <button onclick="saveLeadModal()" style="font-size:12px;padding:8px 18px;border-radius:8px;background:var(--green);color:#fff;border:none;cursor:pointer;font-weight:700">✓ Salvar</button>
+            <button id="lead-av-fat" onclick="saveLeadModal(true)" style="display:none;font-size:12px;padding:8px 18px;border-radius:8px;background:#B45309;color:#fff;border:none;cursor:pointer;font-weight:700" title="Salva a venda e abre o Faturamento no mês da nota, para conferir o valor e emitir">🧾 Salvar e ir para o Faturamento</button>
           </div>
         </div>
       </div>
@@ -7238,10 +7249,10 @@ function fFatContratosHub(rowsPlanilha){
       ctribnac:cod.ctribnac, cnbs:cod.cnbs, boleto:'sim', hubMod:'elev', hubItem:an.nome, apelido:an.nome, tel:info.tel||lead.tel||'' });
   });
   if(typeof MGBLancar!=='undefined') (receitasAvulsas||[]).filter(x=>x&&x.valor>0&&x.mes&&!FAT_RX_TREINO.test(x.cliente||'')).forEach(x=>{
-    const ci=x.clienteInfo||{}, cod=codigoDe('TV Interna');
-    out.push({ id:'hub-avulsa-'+x.id, modulo:'Avulsa', cliente:ci.razao||x.cliente, cnpj:ci.cnpj||'', email:ci.finEmail||ci.email||'',
-      logradouro:'', numero:'', complemento:'', bairro:'', cidade:'', uf:'', cep:'', valor:x.valor, inicio:x.mes, meses:1,
-      descricao:x.desc+' — '+x.cliente, ctribnac:cod.ctribnac, cnbs:cod.cnbs, boleto:'sim', hubMod:'_avulsa', hubItem:MGBLancar.itemReceita(x), apelido:x.cliente });
+    const ci=x.clienteInfo||{}, cod=codigoDe('TV Interna'), en=((clientesInfo||{})._avulsa||{})[MGBLancar.itemReceita(x)]||{};   // endereço e financeiro vindos do CRM (nota avulsa do lead)
+    out.push({ id:'hub-avulsa-'+x.id, modulo:'Avulsa', cliente:ci.razao||x.cliente, cnpj:ci.cnpj||'', email:en.finEmail||ci.finEmail||ci.email||'',
+      logradouro:en.logradouro||'', numero:en.numero||'', complemento:en.complemento||'', bairro:en.bairro||'', cidade:en.cidade||'', uf:en.uf||'', cep:en.cep||'', valor:x.valor, inicio:x.mes, meses:1,
+      descricao:x.desc+' — '+x.cliente, ctribnac:cod.ctribnac, cnbs:cod.cnbs, boleto:'sim', hubMod:'_avulsa', hubItem:MGBLancar.itemReceita(x), apelido:x.cliente, doLead:x.servicoTxt==='Venda avulsa' });   // venda avulsa do CRM nunca é confundida com a linha de contrato do mesmo cliente
   });
   return out;
 }
@@ -7251,7 +7262,7 @@ function fFatClientesDoHub(rowsPlanilha){
   const comp=(document.getElementById('f-fat-comp')||{}).value||mesLocal();
   return fFatContratosHub(rowsPlanilha).filter(c=>fFatNoContrato(c,comp)).filter(c=>{
     if(rowsPlanilha.some(r=>r.id===c.id)) return false;
-    if(c.hubMod==='_avulsa') return !rowsPlanilha.some(r=>fSimNome(r.cliente,c.apelido)>=0.85&&Math.abs((+r.valor||0)-c.valor)<0.01);
+    if(c.hubMod==='_avulsa') return c.doLead || !rowsPlanilha.some(r=>fSimNome(r.cliente,c.apelido)>=0.85&&Math.abs((+r.valor||0)-c.valor)<0.01);
     return !rowsPlanilha.some(r=>fSimNome(r.cliente,c.apelido)>=0.85||(c.cnpj&&String(r.cnpj).replace(/\D/g,'')===String(c.cnpj).replace(/\D/g,'')&&fSimNome(r.cliente,c.apelido)>=0.6));
   }).map(c=>({ linha:null, ...c, issRetido:false, boleto:c.boleto!=='nao', modo:c.modoPadrao||'ambos', selecionado:false, status:'pendente', erro:null, invoiceId:null, boletoUrl:null, doHub:true }))
   .reduce((acc,c)=>{ // "X (renovação)" cobra junto com "X": uma linha só, valores somados (se os dois estão ativos no mês)
@@ -13704,7 +13715,7 @@ function leadChangeStage(id,novoEstagio){
   if(antigo===novoEstagio) return;
   if(l.produto==='condo' && novoEstagio==='fechado' && !(l.condo&&l.condo.telas)){ leadToast('⚠ Abra o lead e preencha os dados do condomínio (telas, moradores…) antes de fechar'); buildLeads(); return; }
   if(l.produto!=='condo' && novoEstagio==='fechado' && !leadFiscalCompleto(l)){ leadToast('⚠ Abra o lead e complete os 🧾 Dados para a nota fiscal (o 🔍 busca pelo CNPJ) antes de fechar — sem endereço a NFS-e não sai'); buildLeads(); return; }
-  if(!leadSemContrato(l.produto) && !leadCtCondo(l.produto) && novoEstagio==='fechado' && !(l.contrato&&leadContratoLer(l.contrato.inicio,l.contrato.meses,l.contrato.paga).ok)){ leadToast('⚠ Abra o lead, marque Fechado e informe início, meses e 1º pagamento do contrato'); buildLeads(); return; }
+  if(!l.avulsa && !leadSemContrato(l.produto) && !leadCtCondo(l.produto) && novoEstagio==='fechado' && !(l.contrato&&leadContratoLer(l.contrato.inicio,l.contrato.meses,l.contrato.paga).ok)){ leadToast('⚠ Abra o lead, marque Fechado e informe início, meses e 1º pagamento do contrato'); buildLeads(); return; }
   l.estagio=novoEstagio;
   const agora=new Date(); if(!l.historico) l.historico=[];
   l.historico.push({data:agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), texto:'Estágio: '+leadStage(antigo).label+' → '+leadStage(novoEstagio).label});
@@ -13879,6 +13890,7 @@ function leadCondoSync(l){
 // (CNPJ/responsável/etc) em clientesInfo, pra alimentar o seletor "Cliente já fechado
 // no CRM?" dentro dos contratos — assim não duplica lançamento no financeiro.
 function leadFecharRegistrarCliente(l){
+  if(l.avulsa) return;   // nota avulsa: não vira cliente do módulo (sem contrato, sem despesa) — a venda é lançada no salvar
   if(l.produto==='condo'){ leadCondoFechar(l); return; }
   const m=leadModPor(l.produto);
   if(!m||m.extra){ leadToast(`✅ "${l.nome}" fechado! Cadastre pelo Novo cliente${m?' ('+m.label+')':''}.`); return; }
@@ -14065,6 +14077,7 @@ function openLeadModal(mode,id){
   g('lead-lembrete').value = l ? leadNormalizaLembreteInput(l.lembrete) : '';
   { const ct=(l&&l.contrato)||{}; g('lead-ct-inicio').value=ct.inicio||''; g('lead-ct-meses').value=ct.meses||''; g('lead-ct-paga').value=ct.paga||''; }
   g('lead-obs').value = l ? (l.obs||'') : '';
+  { const av=(l&&l.avulsa)||null; g('lead-avulsa').checked=!!av; g('lead-av-desc').value=av?(av.desc||''):''; g('lead-av-mes').value=av?(av.mes||''):mesLocal(); }
   leadFiscalPreencher(l ? l.fiscal : null);
   g('lead-del-btn').style.display = mode==='edit' ? '' : 'none';
   g('lead-historico-wrap').style.display = mode==='edit' ? '' : 'none';
@@ -14108,9 +14121,46 @@ function leadSemContrato(produto){ return ['radioops','taroba','massa'].indexOf(
 // está no ar sem contrato enviado e precisa da quantidade certa. Não paga nada, então não tem "1º pagamento", e nada
 // aqui é obrigatório para fechar (vazio = 36 meses a partir do início informado no Novo cliente).
 function leadCtCondo(produto){ return produto==='condo'; }
+// ── Nota avulsa no lead (15/12/2026, Eder) ──
+// Venda única marcada no próprio cadastro: ao salvar o lead fecha SEM contrato, sem unidade no módulo e sem despesa;
+// a venda vira receita avulsa do mês (mgbVendaAvulsa) e aparece no Faturamento para conferir o valor e emitir.
+// Puro (testável): valida o que foi digitado. Devolve {ok, dados:{desc,mes,valor}, falta[]}.
+function leadAvulsaLer(desc,mes,valor){
+  const d={desc:String(desc||'').trim(), mes:String(mes||'').trim(), valor:Math.round((Number(valor)||0)*100)/100}, falta=[];
+  if(!(d.valor>0)) falta.push('o valor da nota');
+  if(!d.desc) falta.push('o que vai escrito na nota');
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(d.mes)) falta.push('o mês da nota');
+  return {ok:!falta.length, dados:d, falta};
+}
+// Situação do lead aberto: 'lancada' = a nota avulsa dele já foi lançada (l.avulsa.item gravado; não lança de novo);
+// 'bloqueada' = já é cliente com contrato, ou já está Fechado esperando o cadastro do contrato (não cabe avulsa por
+// aqui: para esse cliente, crie um lead novo marcando a caixa); '' = pode marcar.
+function leadAvulsaSituacao(l){
+  if(!l) return '';
+  if(l.avulsa) return l.avulsa.item?'lancada':'';
+  return ((l.itemCriado&&l.itemCriado!=='None')||l.estagio==='fechado')?'bloqueada':'';
+}
+function leadAvulsaOn(){
+  const c=g('lead-avulsa'); if(!c||!c.checked) return false;
+  const l=curLeadId!=null?leads.find(x=>x.id===curLeadId):null;
+  return _leadProdutoSel!=='condo' && leadAvulsaSituacao(l)!=='bloqueada';
+}
+function leadAvulsaPintar(){
+  const l=curLeadId!=null?leads.find(x=>x.id===curLeadId):null, sit=leadAvulsaSituacao(l), on=leadAvulsaOn();
+  const lbl=g('lead-avulsa-lbl'); if(lbl) lbl.style.display=(_leadProdutoSel==='condo'||sit==='bloqueada')?'none':'flex';
+  const c=g('lead-avulsa'); if(c) c.disabled=sit==='lancada';
+  const box=g('lead-avulsa-box'); if(box) box.style.display=on?'':'none';
+  ['lead-av-desc','lead-av-mes'].forEach(i=>{ const e=g(i); if(e) e.disabled=sit==='lancada'; });
+  const bt=g('lead-av-fat'); if(bt) bt.style.display=(on&&sit!=='lancada')?'':'none';
+  const vl=g('lead-valor-lbl'); if(vl) vl.textContent=on?'Valor da nota (R$)':'Valor mensal estimado (R$)';
+  const h=g('lead-av-hint'); if(h) h.textContent=sit==='lancada'
+    ? 'Esta nota avulsa já foi lançada. Para mudar o valor ou emitir, abra o Faturamento no mês da nota.'
+    : 'Ao salvar: o lead fecha, a venda entra como receita avulsa do mês e aparece no Faturamento para conferir o valor e emitir. Não gera contrato nem despesa.';
+}
 function leadContratoMostrar(){
-  const fechado=_leadEstagioSel==='fechado', condo=(typeof _leadProdutoSel!=='undefined'&&leadSemContrato(_leadProdutoSel));
-  const w=g('lead-lembrete-wrap'); if(w) w.style.display=fechado?'none':'';
+  const av=leadAvulsaOn(); try{ leadAvulsaPintar(); }catch(e){}
+  const fechado=_leadEstagioSel==='fechado', condo=av||(typeof _leadProdutoSel!=='undefined'&&leadSemContrato(_leadProdutoSel));
+  const w=g('lead-lembrete-wrap'); if(w) w.style.display=(fechado||av)?'none':'';
   const b=g('lead-contrato-box'); if(b) b.style.display=(fechado&&!condo)?'':'none';
   const ehCondo=fechado&&leadCtCondo(_leadProdutoSel);
   const pw=g('lead-ct-paga-w'); if(pw) pw.style.display=ehCondo?'none':'';
@@ -14151,7 +14201,7 @@ function leadContratoResumo(){
 // Esc fecha o formulário do lead. Com alteração não salva, o 1º Esc avisa e o 2º descarta.
 let _leadSnap='', _leadEscAviso=0;
 function leadFormSnap(){
-  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel,JSON.stringify(leadContatosLer())]));
+  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs','lead-av-desc','lead-av-mes'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel,JSON.stringify(leadContatosLer()),(g('lead-avulsa')||{}).checked?'av':'']));
 }
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
@@ -14342,7 +14392,7 @@ function leadNomeEscolhido(){
 // Mesmo cliente em produtos diferentes pode; no mesmo produto, não.
 function leadJaCadastradoNoProduto(nome,produto){
   const k=fNormNome(nome); if(!k||!produto) return null;
-  const outro=(leads||[]).find(l=>l&&l.id!==curLeadId&&l.produto===produto&&l.estagio!=='perdido'&&fNormNome(l.nome)===k);
+  const outro=(leads||[]).find(l=>l&&l.id!==curLeadId&&!l.avulsa&&l.produto===produto&&l.estagio!=='perdido'&&fNormNome(l.nome)===k);   // lead de nota avulsa não conta: o cliente pode ter contrato E venda pontual
   if(outro) return 'lead no CRM';
   const m=MODULES.find(x=>x.id===(produto==='condo'?'elev':produto));
   const atual=curLeadId!=null?(leads.find(x=>x.id===curLeadId)||{}):{};
@@ -14416,11 +14466,12 @@ window.addEventListener('focus',function(){ leadFilaProcessar(); });
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) leadFilaProcessar(); });
 // Um ou vários e-mails separados por vírgula ou ponto e vírgula (14/12: Rede Massa recebe a nota em 3 endereços).
 function leadEmailsOk(t){ const l=String(t||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean); return l.length>0 && l.every(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)); }
-function saveLeadModal(){
+function saveLeadModal(irFat){
   const nome=g('lead-nome').value.trim();
   if(!nome){ g('lead-nome').focus(); return; }
   if(!_leadProdutoSel){ leadToast('⚠ Escolha o produto de interesse'); return; }
-  { const ja=leadJaCadastradoNoProduto(nome,_leadProdutoSel); if(ja){ leadToast('⚠ "'+nome+'" já está cadastrado para este produto ('+ja+'). Para outro produto, tudo bem — escolha o produto certo.'); return; } }
+  // Nota avulsa pode ser para quem já é cliente do produto (venda pontual por fora do contrato): não barra.
+  if(!leadAvulsaOn()){ const ja=leadJaCadastradoNoProduto(nome,_leadProdutoSel); if(ja){ leadToast('⚠ "'+nome+'" já está cadastrado para este produto ('+ja+'). Para outro produto, tudo bem — escolha o produto certo.'); return; } }
   const tel=g('lead-tel').value.trim();
   const responsavel=g('lead-responsavel').value.trim();
   const funcao=g('lead-funcao').value.trim();
@@ -14439,6 +14490,11 @@ function saveLeadModal(){
   const origem=g('lead-origem').value||'';
   const valor=parseFloat(g('lead-valor').value)||0;
   const formaPg=g('lead-formapg').value||'faturamento';
+  // Nota avulsa NOVA (ainda não lançada): fecha o lead sem contrato e lança a venda do mês.
+  const _avNova=leadAvulsaOn() && leadAvulsaSituacao(curLeadId!=null?leads.find(x=>x.id===curLeadId):null)!=='lancada';
+  const _avLido=_avNova?leadAvulsaLer(g('lead-av-desc').value,g('lead-av-mes').value,valor):null;
+  if(_avNova && !_avLido.ok){ leadToast('⚠ Nota avulsa: informe '+_avLido.falta.join(', ')); g(!(valor>0)?'lead-valor':!_avLido.dados.desc?'lead-av-desc':'lead-av-mes').focus(); return; }
+  if(_avNova && String(g('lead-cnpj').value||'').replace(/\D/g,'').length<11){ leadToast('⚠ Nota avulsa: informe o CNPJ ou CPF do cliente'); g('lead-cnpj').focus(); return; }
   const _jaFechado=curLeadId!=null&&((leads.find(x=>x.id===curLeadId)||{}).estagio==='fechado');
   // Fechado não tem campo de retorno: ao FECHAR o retorno é limpo; em lead que já estava fechado, mantém o que houver
   // (o "registrar contato" do funil ainda pode marcar um retorno de pós-venda) em vez de apagar escondido.
@@ -14449,18 +14505,19 @@ function saveLeadModal(){
   if(condo && _leadEstagioSel==='fechado' && !condo.telas){ leadToast('⚠ Informe o nº de telas do condomínio para fechar'); g('lc-telas').focus(); return; }
   const fiscal=leadFiscalLer();
   // Fechar exige o endereço da nota (03/11, caso Eletran): sem ele a NFS-e não sai e o cliente trava no Faturamento.
+  if(_avNova && !(fiscal.logradouro&&fiscal.numero&&fiscal.bairro&&fiscal.cidade&&fiscal.uf&&fiscal.cep)){ const d=g('lead-fiscal-box'); if(d) d.open=true; leadToast('⚠ Nota avulsa: complete os 🧾 Dados para a nota fiscal — o botão 🔍 preenche tudo pelo CNPJ'); return; }
   if(_leadEstagioSel==='fechado' && _leadProdutoSel!=='condo' && !(fiscal.logradouro&&fiscal.numero&&fiscal.bairro&&fiscal.cidade&&fiscal.uf&&fiscal.cep)){
     const estAtual=curLeadId!=null?((leads.find(x=>x.id===curLeadId)||{}).estagio):'novo';
     if(estAtual!=='fechado'){ const d=g('lead-fiscal-box'); if(d) d.open=true; leadToast('⚠ Complete os 🧾 Dados para a nota fiscal antes de fechar — o botão 🔍 preenche tudo pelo CNPJ'); return; }
   }
   // Fechar exige início, meses e 1º pagamento (08/12). Lead que JÁ estava fechado sem esses dados continua salvando.
-  if(_leadEstagioSel==='fechado' && !leadSemContrato(_leadProdutoSel) && !leadCtCondo(_leadProdutoSel) && !ctLido.ok){
+  if(_leadEstagioSel==='fechado' && !leadAvulsaOn() && !leadSemContrato(_leadProdutoSel) && !leadCtCondo(_leadProdutoSel) && !ctLido.ok){
     const estAtual2=curLeadId!=null?((leads.find(x=>x.id===curLeadId)||{}).estagio):'novo';
     const algum=LEAD_CT_IDS.some(i=>(g(i).value||'').trim());
     if(estAtual2!=='fechado'||algum){ leadContratoMostrar(); leadToast('⚠ Contrato fechado: informe '+ctLido.falta.join(', ')); g('lead-ct-inicio').focus(); return; }
   }
   let l;
-  const estagio=_leadEstagioSel||'novo';
+  const estagio=_avNova?'fechado':(_leadEstagioSel||'novo');   // nota avulsa fecha o lead (só depois de todas as validações)
   const contatosAntes=curLeadId!=null?(((leads.find(x=>x.id===curLeadId)||{}).contatos)||[]).slice():[];
   if(curLeadId!=null){
     l=leads.find(x=>x.id===curLeadId);
@@ -14476,17 +14533,23 @@ function saveLeadModal(){
       if(lembrete!==(l.lembrete||'')) leadLog(l, lembrete
         ? '📅 Retorno marcado pra '+lembrete.slice(0,10).split('-').reverse().join('/')+(lembrete.indexOf('T')>0?' às '+lembrete.slice(11,16):'')
         : '📅 Retorno removido');
-      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.aniversario=aniversario; l.contatos=contatos; l.finNome=finNome; l.finTel=finTel; l.finEmail=finEmail; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; leadContratoGuardar(l,estagio,ctLido); if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); leadFinSyncInfo(l); }
+      l.nome=nome; l.tel=tel; l.responsavel=responsavel; l.funcao=funcao; l.cnpj=cnpj; l.email=email; l.aniversario=aniversario; l.contatos=contatos; l.finNome=finNome; l.finTel=finTel; l.finEmail=finEmail; l.produto=_leadProdutoSel; l.origem=origem; l.valor=valor; l.formaPg=formaPg; l.lembrete=lembrete; l.obs=obs; l.fiscal=fiscal; if(_avNova) l.avulsa=Object.assign({},_avLido.dados); else leadContratoGuardar(l,estagio,ctLido); if(condo){ l.condo=condo; leadCondoSync(l); } leadFiscalSyncInfo(l); leadFinSyncInfo(l); }
   } else {
     l={id:leadNextId++, nome, tel, responsavel, funcao, cnpj, email, aniversario, contatos, finNome, finTel, finEmail, fiscal, produto:_leadProdutoSel, origem, valor, formaPg, lembrete, obs, estagio:'novo', historico:[], itemCriado:null, calEventId:null, criado:leadHoje()};
     if(condo) l.condo=condo;
-    leadContratoGuardar(l,estagio,ctLido);
+    if(_avNova) l.avulsa=Object.assign({},_avLido.dados); else leadContratoGuardar(l,estagio,ctLido);
     leads.push(l);
   }
   closeLeadModal();
   // mudou o estágio no formulário: mesmo caminho do arrastar no kanban (fechado registra o cliente, fechado/perdido limpa o lembrete)
   if(l && l.estagio!==estagio){ leadChangeStage(l.id,estagio); leadToast('✓ '+l.nome+' → '+leadStage(estagio).label); }
-  if(l && l.formaPg==='permuta' && l.estagio==='fechado' && typeof permutas!=='undefined' && !permutas.some(p=>p.cliente===(l.itemCriado||l.nome))){
+  // Nota avulsa: lança a venda do mês (receita avulsa + tomador pronto) e conclui o lead; nada de contrato nem despesa.
+  if(l && _avNova && l.estagio==='fechado' && l.avulsa && !l.avulsa.item){
+    let item=null; try{ item=mgbVendaAvulsa(l.id,{valor:_avLido.dados.valor,desc:_avLido.dados.desc,mes:_avLido.dados.mes}); }catch(e){ console.error(e); }
+    if(item){ l.avulsa.item=item; l.itemCriado=item; leadToast('🧾 Nota avulsa de '+f(_avLido.dados.valor)+' lançada: confira e emita no Faturamento ('+_avLido.dados.mes.split('-').reverse().join('/')+')'); if(irFat){ try{ fatAbrirFaturamento(_avLido.dados.mes); }catch(e){} } }
+    else leadToast('⚠ Não consegui lançar a nota avulsa de '+l.nome+' — abra o lead e tente de novo');
+  }
+  if(l && !l.avulsa && l.formaPg==='permuta' && l.estagio==='fechado' && typeof permutas!=='undefined' && !permutas.some(p=>p.cliente===(l.itemCriado||l.nome))){
     leadToast('🔄 Cliente de PERMUTA — cadastre o saldo em Cobrança Mensal › Tela Vertical › Permutas');
   }
   buildLeads();
