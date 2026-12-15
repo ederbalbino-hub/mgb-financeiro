@@ -198,7 +198,7 @@
         '<li>Criar a conta da MGB no Metricool num plano com acesso à API (Advanced ou Custom), com o e-mail comercial@.</li>' +
         '<li>No Metricool, conectar o Instagram e a página do Facebook da MGB.</li>' +
         '<li>Em Configurações da conta › API, copiar o token. O userId e o blogId aparecem no endereço do navegador ao abrir a marca.</li>' +
-        '<li>Passar os três ao Diego, que guarda no servidor do hub (nunca no navegador). Pronto: números, calendário e agendamento aparecem aqui.</li></ol></section>' +
+        '<li>Colar os três na Vercel (projeto mgb-financeiro → Settings → Environment Variables) e fazer o Redeploy. Nunca mandar por mensagem. Pronto: números, calendário e agendamento aparecem aqui.</li></ol></section>' +
       aviso('<b>Só o Eder vê</b> Redes sociais. A Karen não tem acesso a esta área.', 'neutro');
   }
 
