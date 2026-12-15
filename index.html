@@ -4861,6 +4861,7 @@ pRender();
             </div>
           </details>
           <div class="anunc-form-field"><label class="anunc-form-lbl">Produto de interesse</label><div id="lead-produto-chips" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>
+          <label id="lead-avulsa-lbl" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:8px 10px;border:1.5px dashed var(--border);border-radius:10px"><input type="checkbox" id="lead-avulsa" onchange="leadContratoMostrar()" style="width:16px;height:16px;flex:none"> <span>🧾 <b>Nota avulsa</b> — venda única: não gera contrato nem despesa</span></label>
           <div id="lead-condo-box" style="display:none;border:1.5px dashed #0E7490;border-radius:10px;padding:10px;margin-bottom:10px;background:rgba(14,116,144,.06)">
             <div style="font-size:11.5px;font-weight:700;color:#0E7490;margin-bottom:8px">🏢 Dados do condomínio — ao marcar <b>Fechado</b> ele vira unidade do módulo Elevadores, com o custo fixo do sistema e pronto para a Karen lançar despesas</div>
             <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -4895,7 +4896,6 @@ pRender();
             <div class="anunc-form-field" id="lead-lembrete-wrap" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo retorno (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
           </div>
           <!-- Nota avulsa (15/12, Eder): venda única direto do lead — sem contrato, sem despesa; cai no Faturamento do mês -->
-          <label id="lead-avulsa-lbl" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:8px 10px;border:1.5px dashed var(--border);border-radius:10px"><input type="checkbox" id="lead-avulsa" onchange="leadContratoMostrar()" style="width:16px;height:16px;flex:none"> <span>🧾 <b>Nota avulsa</b> — venda única: não gera contrato nem despesa</span></label>
           <div id="lead-avulsa-box" style="display:none;border:1.5px solid #B45309;border-radius:10px;padding:10px 12px;background:rgba(180,83,9,.05)">
             <div style="font-weight:700;font-size:13px;margin-bottom:8px">🧾 Nota avulsa</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -14138,7 +14138,7 @@ function leadAvulsaLer(desc,mes,valor){
 function leadAvulsaSituacao(l){
   if(!l) return '';
   if(l.avulsa) return l.avulsa.item?'lancada':'';
-  return ((l.itemCriado&&l.itemCriado!=='None')||l.estagio==='fechado')?'bloqueada':'';
+  return (l.itemCriado&&l.itemCriado!=='None')?'bloqueada':'';   // Fechado ainda sem cadastro pode virar nota avulsa no lugar do contrato (15/12, caso do Eder)
 }
 function leadAvulsaOn(){
   const c=g('lead-avulsa'); if(!c||!c.checked) return false;

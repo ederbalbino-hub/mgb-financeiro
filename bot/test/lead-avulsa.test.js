@@ -31,6 +31,6 @@ test("situação: já lançada não lança de novo; cliente com contrato não ac
   assert.equal(c.leadAvulsaSituacao({ avulsa: { desc: "x" }, estagio: "fechado", itemCriado: "A" }), "");
   assert.equal(c.leadAvulsaSituacao({ avulsa: { desc: "x", item: "Venda avulsa · A #3" }, itemCriado: "Venda avulsa · A #3" }), "lancada");
   assert.equal(c.leadAvulsaSituacao({ itemCriado: "Loja A" }), "bloqueada");
-  assert.equal(c.leadAvulsaSituacao({ estagio: "fechado", itemCriado: null }), "bloqueada");
+  assert.equal(c.leadAvulsaSituacao({ estagio: "fechado", itemCriado: null }), ""); // fechado sem cadastro: pode trocar o contrato por nota avulsa
   assert.equal(c.leadAvulsaSituacao({ estagio: "proposta", itemCriado: "None" }), "");
 });
