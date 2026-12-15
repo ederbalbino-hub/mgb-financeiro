@@ -677,7 +677,7 @@
     var s = mesSel('ov-emp-mes-sel', 'ov-emp-ano-sel'), ano = s.ano, mes = s.mes;
     var recOf = tenta('receitaOficialMes', ano, mes) || { valor: 0, fonte: 'prevista' };
     var rec = recOf.valor || 0, fechado = recOf.fonte === 'notas';
-    var aliq = tenta('impostoAliq') || 0, imposto = rec * aliq;
+    var aliq = tenta('impostoAliq') || 0, impMes = tenta('impostoDoMes', ano, mes, rec), imposto = (typeof impMes === 'number') ? impMes : rec * aliq; // Rede Massa paga 6% (15/12)
     var despMes = tenta('coletaDespesasMes', ano, mes) || [];
     var despTot = despMes.reduce(function (a, d) { return a + d.vlrMes; }, 0);
     var empD = despMes.filter(function (d) { return d.m && d.m.id === '_empresa'; });

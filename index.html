@@ -7325,7 +7325,7 @@ function avisosVirada(ano,mes){
   ord(out.rec); ord(out.desp);
   out.recA=R(finGetRecPrevista(pa,pm)); out.recB=R(finGetRecPrevista(ano,mes));
   out.despA=R(despesaTotalMes(pa,pm)); out.despB=R(despesaTotalMes(ano,mes));
-  out.impA=R(out.recA*impostoAliq()); out.impB=R(out.recB*impostoAliq());
+  out.impA=R(impostoDoMes(pa,pm,out.recA)); out.impB=R(impostoDoMes(ano,mes,out.recB));
   return out;
 }
 // tipo: 'rec' | 'desp' | 'emp' | 'geral'. Mostra "por que mudou em relação ao mês anterior" e "o que vem no próximo mês".
@@ -7875,7 +7875,7 @@ function fFatLimparSelecao(){ fatLinhas.forEach(r=>r.selecionado=false); fFatLis
 // Boleto = valor da nota MENOS o ISS retido pelo cliente (só quem retém: Londrina). O Simples (DAS) é da MGB e não entra aqui.
 // SÓ BOLETO (sem nota) não tem ISS: o boleto sai pelo valor cheio.
 function fFatBoleto(r){
-  const v=Number(r.valor)||0, a=Number(notaConfig.aliquotaMes)||0;
+  const v=Number(r.valor)||0, a=fFatAliqIss(r);
   return (r.issRetido&&a>0&&r.modo!=='boleto') ? Math.round((v-Math.round(v*a)/100)*100)/100 : v;
 }
 function fFatValor(id,v){ const r=fatLinhas.find(x=>x.id===id); if(r){
@@ -8028,7 +8028,7 @@ function fFatLista(){
         '<td class="fat-nm" style="padding:4px 6px;border-top:1px solid var(--border2)"><a href="#" class="fat-ed" onclick="event.preventDefault();event.stopPropagation();fFatEditar(\''+r.id+'\')" title="Corrigir e-mail, WhatsApp e CNPJ/CPF deste cliente (vale para as próximas emissões)">✏️</a>'+(r.cliente||'')+(r.doHub?' <span title="Cliente novo do hub (Novo cliente). Não está na planilha de faturamento: os dados vêm do cadastro." style="font-size:9px;color:#6C55DB;font-weight:700">✨ novo no hub</span>':'')+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:right;white-space:nowrap">'+((manual||r.soHub)?'<input value="'+(r.valor?String(r.valor).replace('.',','):'')+'" placeholder="valor" onchange="fFatValor(\''+r.id+'\',this.value)" style="width:92px;text-align:right;font-size:11px;padding:3px 5px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text)">':f(r.valor||0))+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2)">'+('<select onchange="fFatModo(\''+r.id+'\',this.value)" style="font-size:11px;padding:3px 5px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text)"><option value="ambos"'+((r.modo||'ambos')==='ambos'?' selected':'')+'>Nota + boleto</option><option value="nota"'+(r.modo==='nota'?' selected':'')+'>Só nota</option><option value="boleto"'+(r.modo==='boleto'?' selected':'')+'>Só boleto</option></select>')+'</td>'+
-        '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:right;white-space:nowrap">'+((r.modo==='nota')?'—':f(fFatBoleto(r))+(r.issRetido&&r.modo!=='boleto'&&Number(notaConfig.aliquotaMes)>0?' <span title="valor da nota menos o ISS retido" style="font-size:9px;color:var(--muted)">líq.</span>':''))+'</td>'+
+        '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:right;white-space:nowrap">'+((r.modo==='nota')?'—':f(fFatBoleto(r))+(r.issRetido&&r.modo!=='boleto'&&fFatAliqIss(r)>0?' <span title="valor da nota menos o ISS retido" style="font-size:9px;color:var(--muted)">líq.</span>':''))+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:center">'+((r.modo==='nota')?'—':'<input type="number" min="1" max="28" value="'+fFatVencDia(r)+'" onchange="fFatSetVencDia(\''+r.id+'\',this.value)" title="Dia do vencimento do boleto deste cliente (1–28)" style="width:44px;text-align:center;font-size:11px;padding:3px 4px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text)">')+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2);text-align:center">'+(r.issRetido?'sim':'não')+(((notaConfig.fatIss||{})[r.id])?' <span title="escolhido à mão no ✏️ Editar">✋</span>':'')+'</td>'+
         '<td style="padding:4px 6px;border-top:1px solid var(--border2)">'+(r.ultimoMesFaturado?String(r.ultimoMesFaturado).slice(0,7):'—')+(jaFaturado?' <span style="color:#B45309">⚠ já faturado este mês</span>':'')+'</td>'+
@@ -8366,8 +8366,8 @@ async function fFatEmitirUma(row){
   }
   const payload={
     tomador:{ nome:nomeOficial||row.cliente, nomeOficial:nomeOficial||undefined, cnpj:row.cnpj, email:row.email, endereco:{ cep:row.cep, logradouro:row.logradouro, numero:row.numero, complemento:row.complemento, bairro:row.bairro } },
-    servico:{ codigo:String(row.ctribnac||''), descricao:(fFatModMensal(row.modulo)?row.descricao:(row.descricao||'Prestação de serviços de mídia')+' — competência '+comp) },
-    valores:{ total:row.valor, cobranca:fFatBoleto(row), aliquotaIss:notaConfig.aliquotaMes||undefined, retemIss:!!row.issRetido },
+    servico:{ codigo:String(row.ctribnac||''), tribNacional:(FISCAL_MOD[row.hubMod]||{}).tribNacional, nbs:(FISCAL_MOD[row.hubMod]||{}).nbs, descricao:(fFatModMensal(row.modulo)?row.descricao:(row.descricao||'Prestação de serviços de mídia')+' — competência '+comp) },
+    valores:{ total:row.valor, cobranca:fFatBoleto(row), aliquotaIss:fFatAliqIss(row)||undefined, retemIss:!!row.issRetido },
     vencimento:fFatVenc(row).iso,
     referencia:row.id+'-'+comp, // mesmo cliente + mês nunca gera 2 boletos/2 notas, nem recarregando a página
   };
@@ -9443,6 +9443,19 @@ function autoFillFinReceita(year, month){
 function impostoIss(){ return Number(notaConfig.aliquotaMes)||0; }
 function impostoSimples(){ const s=notaConfig.simplesMes; return (s==null||s==='')?7.40:(Number(s)||0); }
 function impostoAliq(){ return impostoSimples()/100; }
+// 15/12/2026 (contador): a comissão de agência da Rede Massa tem alíquota própria — ISS 2,01% na nota e Simples 6%.
+// Os outros módulos seguem a alíquota geral do mês (aba Nota Fiscal).
+const FISCAL_MOD = { massa:{ iss:2.01, simples:6, tribNacional:'170601', nbs:'114061100' } }; // 17.06.01 propaganda e publicidade (CNAE 7311-4/00) · NBS serviços de campanhas publicitárias
+// ISS que vai na nota desta linha do Faturamento: o do módulo, se ele tiver alíquota própria; senão o geral do mês.
+function fFatAliqIss(r){ const x=FISCAL_MOD[(r&&(r.hubMod||fFatModMensal(r.modulo)))||'']; return (x&&x.iss)||Number(notaConfig.aliquotaMes)||0; }
+// Simples do mês: a receita dos módulos com alíquota própria paga a deles; o resto paga a geral.
+function impostoDoMes(ano,mes,receita){
+  receita=Number(receita)||0; let imp=receita*impostoAliq(), resto=receita;
+  Object.keys(FISCAL_MOD).forEach(mid=>{ const sx=FISCAL_MOD[mid].simples; if(sx==null) return;
+    let v=0; try{ v=Number(recModMes(mid,ano,mes))||0; }catch(e){}
+    v=Math.min(Math.max(v,0),resto); resto-=v; imp+=v*(sx/100-impostoAliq()); });
+  return imp;
+}
 function impostoRotulo(){ const fm=x=>x.toFixed(2).replace('.',','); return 'Simples '+fm(impostoSimples())+'%'+(impostoIss()?' (ISS '+fm(impostoIss())+' já incluso)':''); }
 // empresaDespesas = [{id, nome, valor, inicio:'YYYY-MM', ativo:true}]
 let empresaDespesas = [
@@ -10609,7 +10622,7 @@ function coletaDespesasMes(selAno,selMes){
       item:'Empresa',
       idx:'_imposto',
       r:{d:`Imposto ${impostoRotulo()} sobre receita`,f:'Receita Federal'},
-      vlrMes:recMesTotal*impostoAliq(),
+      vlrMes:impostoDoMes(selAno,selMes,recMesTotal),
       tipoLbl:'Imposto',
       mes:selMes,ano:selAno
     });
@@ -10858,7 +10871,7 @@ function buildVisaoEmpresa(){
 
   const recOf=receitaOficialMes(selAno,selMes);
   const receitaMes=recOf.valor;
-  const imposto=receitaMes*impostoAliq();
+  const imposto=impostoDoMes(selAno,selMes,receitaMes);
   const despAtivas=empresaDespesas.filter(ed=>ed.ativo&&ed.valor);
   const totalDespEmpresa=despAtivas.reduce((a,ed)=>{
     if(ed.inicio){
@@ -17094,7 +17107,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="acesso.js?v=20261204"></script>
 <script src="inicio.js?v=20261209"></script>
 <script src="faturamento.js?v=20261207c"></script>
-<script src="financeiro.js?v=20261209"></script>
+<script src="financeiro.js?v=20261215"></script>
 <script src="funil.js?v=20261208"></script>
 <script src="busca.js?v=20261214"></script>
 <script src="clientes.js?v=20261209"></script>

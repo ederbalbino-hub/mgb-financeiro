@@ -19,7 +19,7 @@ function extrair(nome) {
 }
 function linha(nome) { const m = new RegExp('^function ' + nome + '\\s*\\(', 'm').exec(SRC); return SRC.slice(0, m.index).split('\n').length; }
 
-const FUNCS = ['mesLocal', 'diaLocal', 'ymKey', 'impostoIss', 'impostoSimples', 'impostoAliq', 'impostoRotulo', 'pesValorNoMes', 'pesPulou', 'pessoalRecMes', 'pessoalDespMes',
+const FUNCS = ['mesLocal', 'diaLocal', 'ymKey', 'impostoIss', 'impostoSimples', 'impostoAliq', 'impostoRotulo', 'impostoDoMes', 'fFatAliqIss', 'fFatModMensal', 'pesValorNoMes', 'pesPulou', 'pessoalRecMes', 'pessoalDespMes',
   'anuncRecByTelaMes', 'recOfMes', 'recModMes', 'finYear', 'finGetRecPrevista', 'receitaOficialMes', 'finGetRec', 'despPagKey',
   'coletaDespesasMes', 'despesaTotalMes', 'despesaTotalMesMod', 'finGetDesp', 'elevInvestTotais', 'elevInvestidoDoItem', 'elevMesResumo', 'fFatBoleto', 'fFatKey', 'fFatGuardar', 'fFatNoContrato',
   'relAnualDados', 'despCompIsAtivo', 'contratosLista', 'leadContratoLer', 'leadContratoUltimoMes', 'numExtensoAte120', 'modMensal', 'recMensalMap', 'recMensalGet', 'recMensalSet', 'recTarobaGetMes', 'recTarobaSetMes', 'tarobaRecMap', 'tarobaLimparMapa', 'recPagKey', 'recDefault', 'coletaClientesMes', 'recValorNoMes', 'recAjustarValor'];
@@ -31,6 +31,7 @@ function novoCtx(estado) {
   const ctx = Object.assign({
     console, Math, Number, String, Object, Array, JSON, Date, isFinite, parseInt, parseFloat, Set,
     MGBFinancas, MGBLancar, MESES, window: {}, ELEV_SOCIO_NO_RESULTADO: true, MOD_MENSAIS: ['taroba', 'massa'],
+    FISCAL_MOD: { massa: { iss: 2.01, simples: 6 } }, FAT_MOD_MENSAL: { 'Tarobá': 'taroba', 'Rede Massa': 'massa' },
     MODULES: [
       { id: 'mb', label: 'MB — Móveis Brasília', items: ['Benjamin', 'Calçadão'] },
       { id: 'elev', label: 'Tela Vertical', items: ['Lagoa Dourada', 'Uptown', 'Spot'] },
