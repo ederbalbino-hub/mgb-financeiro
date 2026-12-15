@@ -587,7 +587,7 @@
       ['anunciante', 'Anunciante · Tela Vertical', 'Escolhe os condomínios, gera o contrato Tela Vertical e envia pelo Assinafy.'],
       ['vaapty', 'Unidade Vaapty', 'Franqueado com box em comodato. Contrato Vaapty pelo Assinafy.'],
       ['radio', 'Rádio interna', 'Uma unidade (loja) por vez, com o contrato padrão. Licença ListenX de R$ 64,87 ao mês.'],
-      ['mercadao', 'Anunciante · Rádio Mercadão', 'Loja no Mercadão Prochet. Cotas nos Blocos, cobrança mensal e contrato.'],
+      ['mercadao', 'Anunciante · Rádio Mercadão', 'Loja no Mercadão Prochet. Cotas nos Blocos e cobrança mensal no Faturamento, sem contrato.'],
       ['tv', 'TV interna', 'TV corporativa em empresa ou loja, uma unidade por vez, com contrato padrão.'],
       ['avulsa', 'Venda avulsa · Nota única', 'Venda pontual, sem contrato: lança a receita do mês, conclui o cliente e ele aparece na Nota Fiscal pra emitir a NFS-e.'],
       ['taroba', 'Comissão Tarobá', 'Rádio ou TV Tarobá, Londrina ou Cascavel. Lança o valor do mês.'],
@@ -1220,7 +1220,7 @@
       campoNv('cnpj', 'CNPJ ou CPF', L.cnpj, 'text', '', crm) +
       campoNv('end', 'Endereço', '', 'text', ' placeholder="Box, rua, número, cidade"') +
       campoNv('resp', 'Responsável', L.responsavel, 'text', '', crm) +
-      campoNv('email', 'E-mail (recebe o contrato)', L.email, 'email', ' placeholder="loja@exemplo.com"', crm) +
+      campoNv('email', 'E-mail (recebe o boleto)', L.email, 'email', ' placeholder="loja@exemplo.com"', crm) +
       campoNv('wpp', 'WhatsApp (recebe o spot para aprovar)', L.tel, 'text', '', crm) + '</div>' + avisoCNPJ() + '</section>' +
       '<section class="card"><div class="sec">2 · Cotas e pagamento</div><div class="campos">' +
       campoNv('cotas', 'Cotas *', '1', 'number', ' min="1" max="' + Math.max(occ.vagas, 1) + '"') +
@@ -1235,13 +1235,13 @@
       '<div class="conta" style="border-top:1px solid #ece7f5;padding-top:10px"><span>Fica para a MGB</span><b id="nv-mgb">—</b></div>' +
       '<p class="sub" id="nv-ins">15 inserções por dia.</p></section>' +
       '<section class="card"><div class="sec">Ao criar, o hub faz</div>' +
-      '<div class="passo" id="nv-p1"><i>1</i><span>Guarda o cadastro da loja (dados, cotas, valor e pagamento) e o contrato na Pasta.</span></div>' +
-      '<div class="passo" id="nv-p2"><i>2</i><span>Gera o contrato Mercadão e envia pelo Assinafy.</span></div>' +
+      '<div class="passo" id="nv-p1"><i>1</i><span>Guarda o cadastro da loja (dados, cotas, valor e pagamento). Loja do Mercadão não tem contrato.</span></div>' +
+      '<div class="passo" id="nv-p2"><i>2</i><span>Põe a loja no Faturamento (Rádio Interna, só boleto) a partir do mês de início.</span></div>' +
       '<div class="passo" id="nv-p3"><i>3</i><span>' + (lead ? 'Marca o lead do CRM como cadastrado.' : 'Sem lead do CRM: nada a marcar.') + '</span></div>' +
-      '<div class="passo" id="nv-p4"><i>4</i><span>Prepara o aviso ao Cleiton: reservar as cotas nos Blocos e produzir o spot depois da assinatura.</span></div>' +
+      '<div class="passo" id="nv-p4"><i>4</i><span>Prepara o aviso ao Cleiton: reservar as cotas nos Blocos e produzir o spot.</span></div>' +
       '<div class="passo" id="nv-p5"><i>5</i><span>Com a loja nos Blocos, ela entra sozinha na Cobrança Mensal do Mercadão.</span></div>' +
       '<div class="erros" id="nv-erros" role="alert"></div>' +
-      '<button type="button" class="b p" id="nv-criar"' + (occ.vagas ? '' : ' disabled') + '>' + (occ.vagas ? 'Criar anunciante e enviar contrato' : 'Blocos lotados: fale com o Cleiton') + '</button>' +
+      '<button type="button" class="b p" id="nv-criar"' + (occ.vagas ? '' : ' disabled') + '>' + (occ.vagas ? 'Criar anunciante e ir para o Faturamento' : 'Blocos lotados: fale com o Cleiton') + '</button>' +
       '</section></aside></div>', true);
 
     function atualizarConta() {
@@ -1277,8 +1277,6 @@
     btn.disabled = true; btn.textContent = 'Criando…';
     var cotas = parseInt(d.cotas, 10), meses = parseInt(d.meses, 10);
     var k = contaMercadao(cotas, d.valorCota, rep);
-    var num = 'MGB-MCD-' + Date.now().toString().slice(-6);
-    var fimBr = dataMais(d.inicio, meses);
 
     // 1. cadastro da loja + Pasta de contratos
     try {
@@ -1286,16 +1284,8 @@
       clientesInfo.mercadao[d.nome] = {                                 // eslint-disable-line no-undef
         cnpj: d.cnpj, razao: d.razao || d.nome, fantasia: d.nome, responsavel: d.responsavel, tel: d.wpp, email: d.email, endereco: d.end,
         cotas: cotas, valorCota: numero(d.valorCota), valorMensal: k.total, inicio: d.inicio.slice(0, 7), meses: meses,
-        pagamento: d.pagamento, contrato: num
+        pagamento: d.pagamento
       };
-      try {
-        global.mgbSalvarContrato('mercadao', {
-          tipo_contrato: 'Mercadao Radio', num_contrato: num, data_emissao: new Date().toLocaleDateString('pt-BR'), status: 'Ativo',
-          cnpj_cpf: d.cnpj, razao_social: d.razao || d.nome, nome_fantasia: d.nome, responsavel: d.responsavel, telefone: d.wpp, email: d.email,
-          plano: cotas + (cotas === 1 ? ' cota' : ' cotas') + ' · ' + (d.pagamento === 'adiantado' ? 'adiantado' : 'mensal'), meses: meses,
-          data_inicio: d.inicio, data_fim: fimBr, valor_total: k.total * meses
-        });
-      } catch (e) {}
       // Valor por cota diferente do padrão da Cobrança: deixa o valor da loja já ajustado lá.
       var vPad = padraoCobranca('rel-cota', MERCADAO.valorCota);
       if (numero(d.valorCota) !== vPad) {
@@ -1315,29 +1305,31 @@
     try { scheduleSave(); } catch (e) {}                               // eslint-disable-line no-undef
     try { global.buildHome(); } catch (e) {}
 
-    // 2. contrato + Assinafy
-    var corpo = contratoMercadao(d, {
-      extenso: typeof global.fRecExtenso === 'function' ? global.fRecExtenso : null,
-      hoje: new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }), logo: LOGO, numero: num
+    // 2. Faturamento (15/12/2026, Eder): loja do Mercadão (cota de R$ 100) NÃO tem contrato nem Assinafy. Ela vira
+    // cliente da Rádio Interna marcado para o lote (fatLote), como as lojas da caixa "Cadastrar lojas": só boleto.
+    // Pagamento adiantado = uma cobrança única no mês de início, com o total dos meses.
+    var compIni = d.inicio.slice(0, 7), adiant = d.pagamento === 'adiantado';
+    var envio = new Promise(function (ok) {
+      try {
+        var un = global.mgbCriarUnidadeModulo('radio', d.nome, { valor: adiant ? k.total * meses : k.total, inicio: compIni, meses: adiant ? 1 : meses,
+          cliente: { cnpj: d.cnpj, razao: d.razao || d.nome, fantasia: d.nome, responsavel: d.responsavel, tel: d.wpp, email: d.email, endereco: d.end, fatLote: true, modoFat: 'boleto' } });
+        if (!un) throw new Error('módulo Rádio Interna não encontrado');
+        ok({ ok: true, msg: 'Loja no <b>Faturamento</b> de ' + compIni.split('-').reverse().join('/') + ': ' + (adiant ? 'cobrança única de <b>' + brl(k.total * meses) + '</b>' : brl(k.total) + ' por mês, ' + meses + (meses === 1 ? ' mês' : ' meses')) + ', só boleto. Sem contrato.' });
+      } catch (e) { ok({ ok: false, msg: 'Cadastro guardado, mas não consegui pôr a loja no Faturamento: ' + esc(e.message) + '. Use a caixa "Cadastrar lojas" do Faturamento.' }); }
     });
-    var ver = linkVerContrato(corpo);
-    var envio = ehTreino(d.nome)
-      ? Promise.resolve({ ok: true, msg: 'TREINO: contrato gerado e <b>não enviado</b> à Assinafy, para não gastar crédito.' + ver })
-      : d.email
-      ? enviarAssinafy('mercadao', d.nome, 'Contrato Rádio Mercadão - ' + d.nome, corpo, d.responsavel || d.nome, d.email,
-          'Segue o contrato de anúncio na rádio interna do Mercadão da Prochet para assinatura eletrônica.')
-          .then(function () { return { ok: true, msg: 'Contrato enviado à loja (' + esc(d.email) + ') e a você pelo Assinafy.' + ver }; })
-          .catch(function (e) { return { ok: false, msg: 'Contrato gerado, mas o envio ao Assinafy falhou: ' + esc(e.message) + '.' + ver }; })
-      : Promise.resolve({ ok: false, msg: 'Contrato gerado, mas sem e-mail da loja: nada foi enviado.' + ver });
 
     envio.then(function (r) { marcar(2, r.ok ? 'ok' : 'erro', r.msg); }).finally(function () {
       // 4. aviso ao Cleiton (ele reserva nos Blocos depois da assinatura)
       var txt = 'Novo anunciante na Rádio Mercadão: ' + d.nome + ' · ' + cotas + (cotas === 1 ? ' cota' : ' cotas') +
         (d.wpp ? ' · WhatsApp ' + d.wpp : '') + '. Início ' + d.inicio.split('-').reverse().join('/') +
-        '. Contrato enviado para assinatura: assim que assinar, reservar nos Blocos com o nome "' + d.nome + '" e produzir o spot (o material vem pela Karen).';
+        '. Reservar nos Blocos com o nome "' + d.nome + '" e produzir o spot (o material vem pela Karen).';
       marcar(4, 'ok', 'Aviso pronto: <a href="https://wa.me/?text=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener">enviar ao Cleiton no WhatsApp</a>.');
       marcar(5, 'ok', 'Quando o Cleiton puser <b>' + esc(d.nome) + '</b> nos Blocos, a loja aparece na Cobrança Mensal do Mercadão (' + brl(numero(d.valorCota)) + ' por cota).');
-      btn.textContent = 'Anunciante criado';
+      btn.style.display = 'none';
+      var irFat = doc.createElement('button');
+      irFat.type = 'button'; irFat.className = 'b p'; irFat.textContent = '🧾 Ir para o Faturamento';
+      irFat.addEventListener('click', function () { fechar(); try { global.fatAbrirFaturamento(compIni); } catch (e) {} });
+      btn.parentNode.appendChild(irFat);
       var fim = doc.createElement('button');
       fim.type = 'button'; fim.className = 'b'; fim.textContent = 'Lançar outro';
       fim.addEventListener('click', function () { abrir(); });
