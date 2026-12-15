@@ -41,6 +41,8 @@
       if (filtro === 'emitir') return !emitido(r);
       if (filtro === 'nota') return r.status === 'aguardando-nota' || r.status === 'boleto-emitido';
       if (filtro === 'vencido') return r.statusPagamento === 'vencido' || !!(i.anterior && i.anterior.st === 'vencido');   // "Cobrar atrasados" (27/11)
+      if (filtro === 'pago') return !!i.pago;                         // 15/12: quem já pagou (com ou sem nota)
+      if (filtro === 'receber') return !i.pago && Number(r.valor) > 0; // quem ainda falta pagar
       if (filtro === 'problema') return r.status === 'erro' || r.statusPagamento === 'vencido' || (i.anterior && i.anterior.st === 'vencido') || faltaValor(r, i.manual);
       return true;
     });
@@ -54,6 +56,21 @@
       if (r.statusPagamento === 'pago') e.recebidos++;
     });
     return e;
+  }
+
+  // Caixa do mês (15/12/2026, Eder): quanto já entrou, quanto falta e o total — de TODAS as linhas com valor,
+  // emitidas ou não, com ou sem nota. pago(r) = pago no Asaas ou baixa manual; valorDe(r) = o que o cliente paga
+  // de fato (boleto, já sem o ISS que ele retém).
+  function caixa(linhas, pago, valorDe) {
+    var o = { total: 0, recebido: 0, falta: 0, n: 0, pagos: [], faltam: [] };
+    linhas.forEach(function (r) {
+      var v = Math.round((Number(valorDe ? valorDe(r) : r.valor) || 0) * 100) / 100;
+      if (!(v > 0)) return;
+      o.n++; o.total += v;
+      if (pago && pago(r)) { o.recebido += v; o.pagos.push(r); } else { o.falta += v; o.faltam.push(r); }
+    });
+    ['total', 'recebido', 'falta'].forEach(function (k) { o[k] = Math.round(o[k] * 100) / 100; });
+    return o;
   }
 
   // Recebimento das cobranças emitidas (boleto). Baixa manual conta como pago.
@@ -106,12 +123,12 @@
     }).sort(function (a, b) { return (a.tom === b.tom ? 0 : a.tom === 'erro' ? -1 : 1) || a.cliente.localeCompare(b.cliente, 'pt-BR'); });
   }
 
-  var regras = { recebimento: recebimento, travou: travou, situacao: situacao, filtrar: filtrar, etapas: etapas, emitido: emitido, faltaValor: faltaValor, somaMes: somaMes, mesAnterior: mesAnterior };
+  var regras = { caixa: caixa, recebimento: recebimento, travou: travou, situacao: situacao, filtrar: filtrar, etapas: etapas, emitido: emitido, faltaValor: faltaValor, somaMes: somaMes, mesAnterior: mesAnterior };
   if (typeof module !== 'undefined' && module.exports) module.exports = regras;
   if (!doc) return;
 
   // ── Estado da tela ───────────────────────────────────────────────────────
-  var filtro = 'emitir', busca = '', aberto = null, vista = null, conferencia = null, buscouConf = false;
+  var filtro = 'emitir', busca = '', aberto = null, vista = null, conferencia = null, buscouConf = false, caixaAberta = null;
   function celular() { return !!(global.matchMedia && global.matchMedia('(max-width: 700px)').matches); }
   function baixaFeita(r) { try { return !!global.fFatBaixaManualFeita(r); } catch (e) { return false; } }
   function vistaAtual(L) {
@@ -137,7 +154,8 @@
     return { st: u.st, mes: mm ? MESES[+mm[1] - 1] : '' };
   }
   function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
-  function info(r) { return { manual: ehManual(r) || !!r.soHub, anterior: anterior(r) }; }
+  function pagoLinha(r) { if (r.statusPagamento === 'pago') return true; try { return !!global.fFatPagoManual(r); } catch (e) { return false; } }
+  function info(r) { return { manual: ehManual(r) || !!r.soHub, anterior: anterior(r), pago: pagoLinha(r) }; }
   function boleto(r) {
     if (emitido(r)) { var h = (ler('fatEmissoes', {}) || {})[r.id + '|' + comp()]; if (h && Number(h.boleto) > 0) return Number(h.boleto); }
     try { return global.fFatBoleto(r); } catch (e) { return Number(r.valor) || 0; }
@@ -166,6 +184,7 @@
       '<section class="fat2-ajustes" aria-label="Ajustes do mês"><div id="fat2-ajustes-campos"></div>' +
         '<p>Vale para todas as notas do mês. Vencimento diferente muda no painel do cliente.<br><span id="fat2-venc"></span></p></section>' +
       '<ol class="fat2-etapas" id="fat2-etapas" aria-label="Etapas do mês"></ol>' +
+      '<div id="fat2-caixa"></div>' +
       '<div id="fat2-aviso"></div>' +
       '<div id="fat2-acomp"></div>' +
       '<div class="fat2-filtros"><div id="fat2-abas" role="tablist" aria-label="Filtrar clientes"></div>' +
@@ -253,11 +272,40 @@
     var fi = doc.getElementById('fat2-abas');
     if (fi) {
       var n = function (f) { return filtrar(L, f, info).length; };
-      var abas = [['todos', 'Todos', L.length], ['emitir', 'A emitir', n('emitir')], ['nota', 'Aguardando nota', n('nota')], ['problema', 'Com problema', n('problema')], ['vencido', 'Vencidos', n('vencido')]];
+      var abas = [['todos', 'Todos', L.length], ['emitir', 'A emitir', n('emitir')], ['nota', 'Aguardando nota', n('nota')], ['problema', 'Com problema', n('problema')], ['vencido', 'Vencidos', n('vencido')], ['pago', 'Pagos', n('pago')], ['receber', 'Falta receber', n('receber')]];
       fi.innerHTML = abas.map(function (a) {
         return '<button type="button" role="tab" aria-selected="' + (filtro === a[0]) + '" class="fat2-aba' + (filtro === a[0] ? ' fat2-on' : '') + '" data-fat2="filtro:' + a[0] + '">' + a[1] + ' · ' + a[2] + '</button>';
       }).join('');
     }
+  }
+
+  // ── Caixa do mês: recebido, falta receber e total (aparece nas duas vistas) ──
+  function desenharCaixa(L) {
+    var box = doc.getElementById('fat2-caixa');
+    if (!box) return;
+    var k = caixa(L, pagoLinha, boleto);
+    if (!k.n) { box.innerHTML = ''; return; }
+    var pct = k.total > 0 ? Math.round(k.recebido / k.total * 100) : 0;
+    var lista = caixaAberta === 'pagos' ? k.pagos : caixaAberta === 'faltam' ? k.faltam : null;
+    var quad = function (rot, valor, sub, cor, chave, n) {
+      return '<div class="fat2-cx-q"><span class="fat2-sub">' + rot + '</span><b style="color:' + cor + '">R$ ' + brl(valor) + '</b><span class="fat2-sub">' + sub + '</span>' +
+        (chave ? '<button type="button" class="fat2-btn2" aria-expanded="' + (caixaAberta === chave) + '" data-fat2="caixa:' + chave + '">' + (caixaAberta === chave ? 'Fechar a lista' : 'Ver ' + (chave === 'pagos' ? 'quem pagou' : 'quem falta') + ' · ' + n) + '</button>' : '') + '</div>';
+    };
+    box.innerHTML = '<section class="fat2-bloco fat2-cx" aria-label="Recebimento do mês">' +
+      '<div class="fat2-bloco-cab"><h3>Recebimento de ' + esc(nomeMes(comp()) || 'este mês') + '</h3><span class="fat2-sub">' + pct + '% recebido · conta todos os clientes do mês, com ou sem nota</span></div>' +
+      '<div class="fat2-progresso" role="img" aria-label="' + pct + '% recebido"><span style="flex:' + Math.max(k.recebido, 0.0001) + ';background:#15803D"></span><span style="flex:' + Math.max(k.falta, 0.0001) + ';background:#E0A458"></span></div>' +
+      '<div class="fat2-cx-g">' +
+        quad('Recebido até agora', k.recebido, k.pagos.length + (k.pagos.length === 1 ? ' cliente pagou' : ' clientes pagaram'), '#15803D', 'pagos', k.pagos.length) +
+        quad('Falta receber', k.falta, k.faltam.length + (k.faltam.length === 1 ? ' cliente' : ' clientes'), '#B45309', 'faltam', k.faltam.length) +
+        quad('Total do mês', k.total, k.n + (k.n === 1 ? ' cliente' : ' clientes'), '#241A38', '', 0) +
+      '</div>' +
+      (lista ? '<ul class="fat2-cx-l">' + (lista.length ? lista.slice().sort(function (a, b) { return String(a.apelido || a.cliente || '').localeCompare(String(b.apelido || b.cliente || ''), 'pt-BR', { sensitivity: 'base' }); }).map(function (r) {
+          var st = caixaAberta === 'pagos' ? [baixaFeita(r) ? 'Pago (baixa manual)' : 'Pago', 'ok']
+            : r.statusPagamento === 'vencido' ? ['Vencido', 'erro'] : !emitido(r) ? ['Ainda não emitido', 'acao'] : r.modo === 'nota' ? ['Nota emitida · aguardando depósito', 'atencao'] : ['Boleto no prazo', 'atencao'];
+          return '<li><button type="button" data-fat2="abrir:' + esc(r.id) + '"><span><b>' + esc(r.apelido || r.cliente) + '</b><span class="fat2-sub">' + esc(r.modulo || '') + '</span></span>' +
+            chip(st[0], st[1]) + '<span class="fat2-mono">' + brl(boleto(r)) + '</span></button></li>';
+        }).join('') : '<li class="fat2-sub" style="padding:12px 0">Ninguém nesta lista.</li>') + '</ul>' : '') +
+      '</section>';
   }
 
   // ── Lista ────────────────────────────────────────────────────────────────
@@ -267,6 +315,7 @@
     montarTopo();
     desenharTopo();
     var L = linhas();
+    desenharCaixa(L);
     desenharAcompanhar(L);
     if (!L.length) { el.innerHTML = '<div class="fat2-vazio">Clique em <b>Carregar planilha</b> para ver os clientes do mês.</div>'; desenharBarra(); return; }
     var q = busca.trim().toLowerCase();
@@ -529,6 +578,7 @@
       else if (acao === 'carregar') global.fFatCarregar();
       else if (acao === 'asaas') global.fFatSincronizarAsaas(true);
       else if (partes[0] === 'filtro') { filtro = id; desenharLista(); }
+      else if (partes[0] === 'caixa') { caixaAberta = caixaAberta === id ? null : id; desenharLista(); }
       else if (partes[0] === 'vista') { vista = id; desenharLista(); }
       else if (acao === 'desmarcar') global.fFatLimparSelecao();
       else if (acao === 'emitir') { vista = null; global.fFatEmitirSelecionados(); }
@@ -579,6 +629,9 @@
       '.fat2-trava-txt{flex:1 1 340px;display:flex;flex-direction:column;gap:3px;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}' +
       '.fat2-trava-txt b{font-size:16px}.fat2-trava-txt span{font-size:14px;color:#5D5868}.fat2-trava-acoes{display:flex;flex-wrap:wrap;gap:8px}' +
       '.fat2-conf{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.fat2-conf>div{flex:1 1 420px;display:flex;flex-direction:column;gap:4px}.fat2-conf h3{font-size:17px}.fat2-conf .fat2-chip{font-size:14px;padding:8px 14px}' +
+      '#fat2-caixa{margin:0 0 14px}.fat2-cx-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.fat2-cx-q{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.fat2-cx-q b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.fat2-cx-q button{margin-top:6px}' +
+      '.fat2-cx-l{list-style:none;margin:14px 0 0;padding:0;max-height:340px;overflow:auto}.fat2-cx-l button{width:100%;display:flex;align-items:center;gap:12px;padding:10px 0;border:0;border-top:1px solid #EFEBF7;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.fat2-cx-l button>span:first-child{flex:1;display:flex;flex-direction:column}' +
+      '@media(max-width:700px){.fat2-cx-g{grid-template-columns:1fr}}' +
       '.fat2-emdia{padding:0 22px}.fat2-emdia summary{min-height:52px;display:flex;align-items:center;font-size:15px;font-weight:700;cursor:pointer}' +
       '.fat2-emdia ul{list-style:none;margin:0 0 12px;padding:0}.fat2-emdia button{width:100%;display:flex;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px solid #EFEBF7;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}' +
       '.fat2-emdia button>span:first-child{flex:1;display:flex;flex-direction:column}' +

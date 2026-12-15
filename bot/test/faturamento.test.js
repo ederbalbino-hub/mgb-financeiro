@@ -72,3 +72,17 @@ test("o que travou: vencidos e notas sem número, agrupados por cliente; pendent
   assert.equal(t[3].tom, "atencao");
   assert.equal(t[3].linhas.length, 2);
 });
+
+test("caixa do mês: recebido, falta e total de todas as linhas com valor (com ou sem nota)", () => {
+  const pago = (r) => r.statusPagamento === "pago" || r.id === "e"; // "e" = baixa manual
+  const k = F.caixa(L, pago, (r) => (r.id === "d" ? 926.16 : r.valor)); // "d" retém ISS: entra o líquido
+  assert.equal(k.n, 5);                       // "b" não tem valor e fica de fora
+  assert.equal(k.recebido, 1126.16);          // d (926,16) + e (200)
+  assert.equal(k.falta, 1000);                // a 600 + c 300 + f 100
+  assert.equal(k.total, 2126.16);
+  assert.equal(k.pagos.map((r) => r.id).join(""), "de");
+  assert.equal(k.faltam.map((r) => r.id).join(""), "acf");
+  const inf = (r) => ({ manual: false, anterior: null, pago: pago(r) });
+  assert.equal(F.filtrar(L, "pago", inf).map((r) => r.id).join(""), "de");
+  assert.equal(F.filtrar(L, "receber", inf).map((r) => r.id).join(""), "acf");
+});
