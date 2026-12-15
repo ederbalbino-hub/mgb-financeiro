@@ -8173,7 +8173,8 @@ function fFatEditar(id){
   m=document.createElement('div'); m.id='f-fat-edit-modal';
   m.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
   const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-  m.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#222);border-radius:14px;padding:18px;width:min(460px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4)">'+
+  m.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#222);border-radius:14px;padding:18px;width:min(460px,92vw);max-height:92vh;max-height:92dvh;overflow-y:auto;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.4)">'+   // 15/12: cabe na tela (rola por dentro) — em tela baixa os botões Salvar/Cancelar ficavam cortados
+    
     '<div style="font:800 16px Syne,sans-serif;margin-bottom:2px">✏️ '+esc(r.apelido||r.cliente)+'</div>'+
     '<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px">A correção vale para as próximas notas, boletos e e-mails deste cliente. A planilha não é alterada.</div>'+
     '<label class="ferr-lbl">E-mail (mais de um: separe por vírgula)</label><input id="fe-email" class="ferr-in" value="'+esc(E.email||r.email)+'" style="width:100%">'+
