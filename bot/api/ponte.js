@@ -14,8 +14,9 @@ import assinafy from "../lib/pontes/assinafy.js";
 import conferencia from "../lib/pontes/conferencia.js";
 import csp from "../lib/pontes/csp.js";
 import avisos from "../lib/pontes/avisos.js";
+import redes from "../lib/pontes/redes.js";
 
-const PONTES = { faturamento, "plano-caixa": planoCaixa, assinafy, conferencia, csp, avisos };
+const PONTES = { faturamento, "plano-caixa": planoCaixa, assinafy, conferencia, csp, avisos, redes };
 
 export default async function handler(req, res) {
   const alvo = String(req.query?.alvo || "");

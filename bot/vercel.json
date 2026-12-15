@@ -22,7 +22,7 @@
       "maxDuration": 30
     },
     "api/ponte.js": {
-      "maxDuration": 60
+      "maxDuration": 120
     }
   },
   "rewrites": [
@@ -49,6 +49,10 @@
     {
       "source": "/api/avisos",
       "destination": "/api/ponte?alvo=avisos"
+    },
+    {
+      "source": "/api/redes",
+      "destination": "/api/ponte?alvo=redes"
     }
   ],
   "crons": [
