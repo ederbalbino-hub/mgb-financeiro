@@ -9445,7 +9445,7 @@ function impostoSimples(){ const s=notaConfig.simplesMes; return (s==null||s==='
 function impostoAliq(){ return impostoSimples()/100; }
 // 15/12/2026 (contador): a comissão de agência da Rede Massa tem alíquota própria — ISS 2,01% na nota e Simples 6%.
 // Os outros módulos seguem a alíquota geral do mês (aba Nota Fiscal).
-const FISCAL_MOD = { massa:{ iss:2.01, simples:6, tribNacional:'170601', nbs:'114061100' } }; // 17.06.01 propaganda e publicidade (CNAE 7311-4/00) · NBS serviços de campanhas publicitárias
+const FISCAL_MOD = { massa:{ iss:2.01, simples:6, tribNacional:'170601', nbs:'1.1406.11.00' } }; // 17.06.01 propaganda e publicidade (CNAE 7311-4/00) · NBS serviços de campanhas publicitárias
 // ISS que vai na nota desta linha do Faturamento: o do módulo, se ele tiver alíquota própria; senão o geral do mês.
 function fFatAliqIss(r){ const x=FISCAL_MOD[(r&&(r.hubMod||fFatModMensal(r.modulo)))||'']; return (x&&x.iss)||Number(notaConfig.aliquotaMes)||0; }
 // Simples do mês: a receita dos módulos com alíquota própria paga a deles; o resto paga a geral.

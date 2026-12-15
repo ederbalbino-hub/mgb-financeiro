@@ -224,7 +224,7 @@ export default async function handler(req, res, { env = process.env, fetchFn = f
           // 15/12/2026 (contador): serviço próprio por nota — Código de Tributação Nacional e NBS vão dentro de taxes
           // (ex.: Rede Massa = 17.06.01 propaganda e publicidade / NBS 114061100). Sem eles, vale o serviço padrão da conta.
           if (invoiceBody.taxes && servico.tribNacional) invoiceBody.taxes.federalServiceTaxCode = String(servico.tribNacional).replace(/\D/g, "");
-          if (invoiceBody.taxes && servico.nbs) invoiceBody.taxes.nbsCode = String(servico.nbs).replace(/\D/g, "");
+          if (invoiceBody.taxes && servico.nbs) invoiceBody.taxes.nbsCode = String(servico.nbs).trim(); // formato do Asaas: com pontos, "1.1406.11.00" (só números dá "Código NBS inválido")
           if (payment) invoiceBody.payment = payment.id;
           else invoiceBody.customer = customerId; // sem cobrança: nota vinculada direto ao cliente
           if (ref) invoiceBody.externalReference = ref;
