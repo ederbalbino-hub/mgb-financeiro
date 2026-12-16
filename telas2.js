@@ -229,7 +229,7 @@
     '#tvp-root [style*="min-width:150px"]{border-radius:18px!important;padding:16px 18px!important}' +
     // Cobrança mensal: abas e cabeçalho
     '#page-relatorios .rel-tab{min-height:44px}' +
-    '#page-relatorios [style*="background:linear-gradient"]:not(button){background:#fff!important;border:1px solid #E4DFF0!important;color:#241A38!important}' +
+    '#page-relatorios [style*="background:linear-gradient"]:not(button):not(#rel-output *):not(#relv-output *):not(#rele-output *){background:#fff!important;border:1px solid #E4DFF0!important;color:#241A38!important}' +
     // celular
     // barra de baixo do celular: ícones de linha no lugar dos emojis
     '.mbn-icon .t2-ico{width:22px;height:22px;margin:0;vertical-align:0;display:block}' +

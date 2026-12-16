@@ -16979,13 +16979,37 @@ function releGerar(){
         <div style="font-size:26px;font-weight:800;font-family:'DM Mono',monospace">R$ ${d.lucro.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>
       </div>
     </div>
+    <div style="padding:0 32px 20px">${releSociosHTML('Parte no lucro de '+mesNome,d.lucro)}</div>
     ${permutasRelatorioHTML(ano,mes)}
-    <div style="background:#06281c;color:#c9f5df;padding:14px 32px;font-size:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-      <span><strong>MGB Mídia · Comunicação e Marketing Ltda.</strong> · CNPJ: 23.770.170/0001-50 · Londrina/PR · Emitido em ${hoje}</span>
-      <span style="color:#189A66;font-weight:600">comercial@agenciamgb.com.br · (43) 99696-0078</span>
-    </div>`;
+    ${releRodapeHTML(hoje)}`;
   g('rele-preview').style.display='block';
   window.scrollTo(0,0);
+}
+// Rodapé e bloco dos sócios dos relatórios da Tela Vertical (16/12/2026, Eder): assinatura da Tela Vertical,
+// "uma empresa gerida pela MGB", e quanto cada sócio já investiu, no mensal e no anual.
+function releRodapeHTML(hoje){
+  return `<div style="background:#16294F;color:#D8E0EF;padding:14px 32px;font-size:11px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <span><strong style="color:#fff">Tela Vertical</strong> · CNPJ: 23.770.170/0001-50 · Londrina/PR · Emitido em ${hoje}</span>
+        <span style="color:#C0A062;font-weight:600">contato@telavertical.com.br · (43) 99696-0078</span>
+      </div>
+      <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);font-size:10px;color:rgba(216,224,239,.75)">Uma empresa gerida pela MGB Mídia · Comunicação e Marketing Ltda.</div>
+    </div>`;
+}
+function releSociosHTML(rotulo, lucro){
+  const F=v=>(v<0?'−':'')+'R$ '+Math.abs(v).toLocaleString('pt-BR',{minimumFractionDigits:2});
+  let t={eder:0,jadson:0,total:0}; try{ t=elevInvestTotais(); }catch(e){}
+  const metade=(Number(lucro)||0)/2;
+  const socio=(nome,inv)=>`<div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:14px 18px">
+      <div style="font-family:Syne,sans-serif;font-size:20px;font-weight:800;letter-spacing:.3px">${nome} <span style="font-family:'DM Sans',sans-serif;font-weight:400;color:rgba(255,255,255,.6);font-size:12px">· 50%</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px"><span style="font-size:11px;color:rgba(255,255,255,.7)">${rotulo}</span><span style="font-size:18px;font-weight:800;font-family:'DM Mono',monospace;color:${metade<0?'#FCA5A5':'#E3CD9B'}">${F(metade)}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12)"><span style="font-size:11px;color:rgba(255,255,255,.7)">Investido até agora</span><span style="font-size:14px;font-weight:700;font-family:'DM Mono',monospace;color:#fff">${F(inv||0)}</span></div>
+    </div>`;
+  return `<div style="background:linear-gradient(135deg,#16294F,#1E3A6E);border-radius:12px;padding:16px 22px;color:#fff">
+      <div style="font-family:Syne,sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#E3CD9B;margin-bottom:10px">Sócios · divisão de 50% e investimento de cada um</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${socio('Eder',t.eder)}${socio('Jadson',t.jadson)}</div>
+      <div style="margin-top:8px;font-size:10px;color:rgba(255,255,255,.6)">Investido até agora = o que cada sócio pagou do próprio bolso na Tela Vertical (instalação, despesas e meses no vermelho que cobriu), acumulado até ${new Date().toLocaleDateString('pt-BR')}.</div>
+    </div>`;
 }
 function releVoltar(){ g('rele-preview').style.display='none'; }
 function relePrint(){ relPrintEl('rele-output', g('rele-output').dataset.pdftitle || ('tela vertical_relatorio_'+(g('rele-mes').value||''))); }
@@ -17094,13 +17118,7 @@ function releAnualGerar(){
         <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:14px"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Despesa do ano</div><div style="font-size:22px;font-weight:800;color:#DC2626;margin-top:4px;font-family:'DM Mono',monospace">R$ ${F(d.totDesp)}</div></div>
         <div style="background:${d.lucro>=0?'#F0FDF4':'#FEF2F2'};border:1px solid ${d.lucro>=0?'#BBF7D0':'#FECACA'};border-radius:10px;padding:14px"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Lucro do ano</div><div style="font-size:22px;font-weight:800;color:${cor};margin-top:4px;font-family:'DM Mono',monospace">R$ ${F(d.lucro)}</div></div>
       </div>
-      <div style="margin-top:12px;background:linear-gradient(135deg,#16294F,#1E3A6E);border-radius:12px;padding:16px 22px;color:#fff">
-        <div style="font-family:Syne,sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#E3CD9B;margin-bottom:10px">🤝 Divisão do lucro — repasse de 50% para cada sócio</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;font-size:13px">Eder <span style="font-weight:400;color:rgba(255,255,255,.6);font-size:11px">· 50%</span></span><span style="font-size:18px;font-weight:800;font-family:'DM Mono',monospace;color:#E3CD9B">R$ ${F(metade)}</span></div>
-          <div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;font-size:13px">Jadson <span style="font-weight:400;color:rgba(255,255,255,.6);font-size:11px">· 50%</span></span><span style="font-size:18px;font-weight:800;font-family:'DM Mono',monospace;color:#E3CD9B">R$ ${F(metade)}</span></div>
-        </div>
-      </div>
+      <div style="margin-top:12px">${releSociosHTML('Parte no lucro de '+ano,d.lucro)}</div>
     </div>
     <div style="padding:16px 32px 4px">
       <div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:#16294F;letter-spacing:.3px;margin-bottom:4px">📊 RECEITA × DESPESA MÊS A MÊS · ${ano}</div>
@@ -17134,10 +17152,7 @@ function releAnualGerar(){
       <div style="margin-top:8px;font-size:10px;color:#6B7280">Lucro = receitas dos anunciantes − despesas do módulo Tela Vertical, mês a mês (mesmas contas do relatório mensal). O repasse de cada sócio é 50% do lucro.</div>
     </div>
     ${permutasRelatorioHTML(ano,null)}
-    <div style="background:#16294F;color:#D8E0EF;padding:14px 32px;font-size:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-      <span><strong>MGB Mídia · Comunicação e Marketing Ltda.</strong> · CNPJ: 23.770.170/0001-50 · Londrina/PR · Emitido em ${hoje}</span>
-      <span style="color:#C0A062;font-weight:600">comercial@agenciamgb.com.br · (43) 99696-0078</span>
-    </div>`;
+    ${releRodapeHTML(hoje)}`;
   g('rele-preview').style.display='block';
   window.scrollTo(0,0);
 }
@@ -17359,7 +17374,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="clientes.js?v=20261209"></script>
 <script src="inteligencia.js?v=20261208b"></script>
 <script src="menu.js?v=20261206"></script>
-<script src="telas2.js?v=20261127q2"></script>
+<script src="telas2.js?v=20261216"></script>
 <script src="painel.js?v=20261216"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261215"></script>
