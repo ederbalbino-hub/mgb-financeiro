@@ -131,7 +131,42 @@
     return L;
   }
 
-  var regras = { atrasosPorModulo: atrasosPorModulo, resumoLeads: resumoLeads, montarSaude: montarSaude, radarContratos: radarContratos, barrasSaude: barrasSaude };
+  // Raio-x "este mês × mês passado" (16/12/2026, Eder): o que aumentou e o que diminuiu, por módulo, em receita e
+  // em despesa. atual/anterior = retorno de montarSaude; empAtual/empAnt = despesas gerais da Empresa.
+  // Devolve {total:{receita,despesa,resultado} cada um {de,para,delta,pct}, porMod:{id:{receita,despesa,resultado}},
+  // subiu[], caiu[]} — itens {id,nome,tipo,de,para,delta,bom}; "bom" = receita que sobe ou despesa que cai.
+  function comparaMeses(atual, anterior, empAtual, empAnt) {
+    var c2 = function (v) { return Math.round((Number(v) || 0) * 100) / 100; };
+    var par = function (de, para) { de = c2(de); para = c2(para); var d = c2(para - de); return { de: de, para: para, delta: d, pct: de ? Math.round(d / Math.abs(de) * 1000) / 10 : null }; };
+    var mapa = {}, ordem = [];
+    var poe = function (lado, id, nome, rec, desp) {
+      if (!mapa[id]) { mapa[id] = { id: id, nome: nome, a: { r: 0, d: 0 }, b: { r: 0, d: 0 } }; ordem.push(id); }
+      mapa[id][lado].r += Number(rec) || 0; mapa[id][lado].d += Number(desp) || 0;
+    };
+    var carrega = function (lado, sd, emp) {
+      ((sd && sd.linhas) || []).forEach(function (l) { poe(lado, l.id, String(l.label || l.id).split('—')[0].trim(), l.receita, l.despesa); });
+      if (sd && sd.soltas && sd.soltas.receita) poe(lado, '_soltas', 'Avulsas e manuais', sd.soltas.receita, 0);
+      if (Number(emp) > 0) poe(lado, '_empresa', 'Empresa', 0, emp);
+    };
+    carrega('b', atual, empAtual); carrega('a', anterior, empAnt);
+    var subiu = [], caiu = [], porMod = {}, tot = { ar: 0, ad: 0, br: 0, bd: 0 };
+    ordem.forEach(function (id) {
+      var m = mapa[id];
+      tot.ar += m.a.r; tot.ad += m.a.d; tot.br += m.b.r; tot.bd += m.b.d;
+      var r = par(m.a.r, m.b.r), d = par(m.a.d, m.b.d);
+      porMod[id] = { receita: r, despesa: d, resultado: par(m.a.r - m.a.d, m.b.r - m.b.d) };
+      [['receita', r], ['despesa', d]].forEach(function (x) {
+        if (Math.abs(x[1].delta) < 0.01) return;
+        var it = { id: id, nome: m.nome, tipo: x[0], de: x[1].de, para: x[1].para, delta: x[1].delta, bom: x[0] === 'receita' ? x[1].delta > 0 : x[1].delta < 0 };
+        (x[1].delta > 0 ? subiu : caiu).push(it);
+      });
+    });
+    var ord = function (a, b) { return Math.abs(b.delta) - Math.abs(a.delta) || String(a.nome).localeCompare(String(b.nome)); };
+    subiu.sort(ord); caiu.sort(ord);
+    return { total: { receita: par(tot.ar, tot.br), despesa: par(tot.ad, tot.bd), resultado: par(tot.ar - tot.ad, tot.br - tot.bd) }, porMod: porMod, subiu: subiu, caiu: caiu };
+  }
+
+  var regras = { atrasosPorModulo: atrasosPorModulo, resumoLeads: resumoLeads, montarSaude: montarSaude, radarContratos: radarContratos, barrasSaude: barrasSaude, comparaMeses: comparaMeses };
   if (typeof module !== 'undefined' && module.exports) module.exports = regras;
   if (!doc) return;
 
@@ -171,10 +206,26 @@
       '.int2-gr{font-size:12.5px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}' +
       '@media (max-width:640px){.int2-gl{grid-template-columns:1fr auto;gap:6px 10px}.int2-gb{grid-column:1/-1;order:3}}' +
       '.int2-card h3{margin:0 0 4px;font-size:14.5px}.int2-sub{font-size:11.5px;color:var(--muted,#5a6474);margin:0 0 10px}' +
-      '.int2-tabwrap{overflow-x:auto}.int2-tab{width:100%;border-collapse:collapse;font-size:12.5px;min-width:860px}' +
+      '.int2-tabwrap{overflow-x:auto}.int2-tab{width:100%;border-collapse:collapse;font-size:13px;min-width:720px;font-variant-numeric:tabular-nums}' +
+      '.int2-tab td>.int2-meta{display:block;margin-top:2px}.int2-tab tbody tr:hover>td{background:rgba(78,56,178,.04)}' +
+      '.int2-d{display:inline-block;font-size:10.5px;font-weight:600;border-radius:999px;padding:1px 7px;white-space:nowrap}' +
+      '.int2-d.b{background:rgba(29,122,70,.12);color:var(--green,#1d7a46)}.int2-d.r{background:rgba(192,57,43,.11);color:var(--red,#C0392B)}.int2-d.n{background:rgba(90,100,116,.1);color:var(--muted,#5a6474)}' +
+      '.int2-cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 14px}' +
+      '.int2-cmpk{border:1px solid var(--card-line,#E4DFF0);border-radius:12px;padding:12px 14px;min-width:0}' +
+      '.int2-cmpk>span{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#5a6474)}' +
+      '.int2-cmpk>b{display:block;font-size:19px;margin:3px 0 4px;font-variant-numeric:tabular-nums}.int2-cmpk>small{display:block;font-size:11.5px;color:var(--muted,#5a6474);margin-top:5px}' +
+      '.int2-mov{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}' +
+      '.int2-movc{border:1px solid var(--card-line,#E4DFF0);border-radius:12px;padding:12px 14px;min-width:0}' +
+      '.int2-movc h4{margin:0 0 8px;font-size:12.5px}.int2-movc ul{list-style:none;margin:0;padding:0}' +
+      '.int2-movc li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--card-line2,#F0EDF8);font-size:12.5px}' +
+      '.int2-movc li:last-child{border-bottom:0}.int2-movc li>b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.int2-movc li>strong{font-variant-numeric:tabular-nums;white-space:nowrap}.int2-movc li>small{grid-column:1/-1;font-size:11px;color:var(--muted,#5a6474)}' +
+      '.int2-tipo{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#5a6474);margin-left:6px}' +
+      '.int2-como{margin-top:10px;font-size:11.5px;color:var(--muted,#5a6474)}.int2-como summary{cursor:pointer;font-weight:600}.int2-como p{margin:6px 0 0}' +
+      '@media (max-width:760px){.int2-cmp,.int2-mov{grid-template-columns:1fr}}' +
       '.int2-tab th{text-align:right;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#5a6474);padding:6px 8px;border-bottom:1px solid var(--card-line,#E4DFF0);white-space:nowrap}' +
       '.int2-tab th:first-child,.int2-tab td:first-child{text-align:left}' +
-      '.int2-tab td{padding:7px 8px;border-bottom:1px solid var(--card-line2,#F0EDF8);text-align:right;white-space:nowrap}' +
+      '.int2-tab td{padding:10px 8px;vertical-align:top;border-bottom:1px solid var(--card-line2,#F0EDF8);text-align:right;white-space:nowrap}' +
       '.int2-tab tr:last-child td{border-bottom:0}.int2-tab .int2-tot td{font-weight:700;border-top:2px solid var(--card-line,#E4DFF0)}' +
       '.int2-lk{all:unset;cursor:pointer;border-radius:6px}.int2-lk:hover{text-decoration:underline}.int2-lk:focus-visible,.int2-detl:focus-visible{outline:2px solid #6C55DB;outline-offset:2px}' +
       '.int2-tab .int2-det td{text-align:left;white-space:normal;background:rgba(192,57,43,.04);padding:10px 12px}' +
@@ -216,7 +267,7 @@
     home.parentNode.appendChild(pg);
   }
 
-  function dadosDoMes(ano, mes) {
+  function dadosDoMes(ano, mes, leve) {
     var MODS = ler('MODULES', []);
     var receita = {}, despesa = {};
     MODS.forEach(function (m) {
@@ -224,6 +275,7 @@
       despesa[m.id] = tenta('despesaTotalMesMod', m.id, ano, mes) || 0;
     });
     var linhasMes = tenta('coletaClientesMes', ano, mes) || [];
+    if (leve) return { receita: receita, despesa: despesa, despesaEmpresa: tenta('despesaTotalMesMod', '_empresa', ano, mes) || 0, linhasMes: linhasMes, atrasos: null, crm: {} };
     // Meses FECHADOS desde jun/2026 (mesmo corte do aviso ntfy no celular)
     var meses = [], refs = [];
     for (var a = 2026, m = 5; a < ano || (a === ano && m < mes); (m === 11 ? (a++, m = 0) : m++)) {
@@ -236,13 +288,6 @@
       atrasos: atrasosPorModulo(meses, null, refs),
       crm: resumoLeads(ler('leads', []))
     };
-  }
-
-  function thCrm(c) {
-    if (!c) return '<td class="int2-zero">—</td><td class="int2-zero">—</td>';
-    var ab = c.abertos ? c.abertos + ' <span class="int2-meta">(' + din(c.abertosValor) + ')</span>' : '<span class="int2-zero">0</span>';
-    var fx = c.fechados + '/' + c.criados;
-    return '<td>' + ab + '</td><td>' + (c.criados ? fx : '<span class="int2-zero">—</span>') + '</td>';
   }
 
   function desenhar() {
@@ -280,47 +325,87 @@
         }).join('') + '</div></div>'
       : '';
 
+    // Este mês × mês passado (16/12/2026, Eder): raio-x do que aumentou e do que diminuiu
+    var mesAnt = mes === 0 ? 11 : mes - 1, anoAnt = mes === 0 ? ano - 1 : ano;
+    var dAnt = dadosDoMes(anoAnt, mesAnt, true);
+    var cmp = comparaMeses(saude, montarSaude(MODS, dAnt), d.despesaEmpresa, dAnt.despesaEmpresa);
+    var sinal = function (v) { return !ver() ? 'R$ •••' : (v > 0 ? '+' : v < 0 ? '−' : '') + brl(Math.abs(v)); };
+    var pct = function (x) { return x.pct == null ? '' : ' · ' + (x.delta > 0 ? '+' : x.delta < 0 ? '−' : '') + String(Math.abs(x.pct)).replace('.', ',') + '%'; };
+    // chip da variação: bom (verde) quando a receita/resultado sobe ou a despesa cai
+    var chip = function (x, despesa) {
+      if (Math.abs(x.delta) < 0.01) return '<span class="int2-d n">igual a ' + MESES_N[mesAnt] + '</span>';
+      var bom = despesa ? x.delta < 0 : x.delta > 0;
+      return '<span class="int2-d ' + (bom ? 'b' : 'r') + '">' + (x.delta > 0 ? '▲ ' : '▼ ') + sinal(x.delta) + pct(x) + '</span>';
+    };
+    var cmpK = function (rot, x, despesa) {
+      return '<div class="int2-cmpk"><span>' + rot + '</span><b>' + din(x.para) + '</b>' + chip(x, despesa) + '<small>' + MESES_N[mesAnt] + ': ' + din(x.de) + '</small></div>';
+    };
+    var movLista = function (lista, vazio) {
+      if (!lista.length) return '<p class="int2-sub" style="margin:0">' + vazio + '</p>';
+      return '<ul>' + lista.map(function (it) {
+        return '<li><b>' + esc(it.nome) + '<span class="int2-tipo">' + it.tipo + '</span></b>' +
+          '<strong class="' + (it.bom ? 'int2-pos' : 'int2-neg') + '">' + sinal(it.delta) + '</strong>' +
+          '<small>' + din(it.de) + ' em ' + MESES_N[mesAnt] + ' → ' + din(it.para) + ' em ' + MESES_N[mes] + (it.tipo === 'despesa' ? (it.bom ? ' · gastou menos' : ' · gastou mais') : '') + '</small></li>';
+      }).join('') + '</ul>';
+    };
+    var comparativo =
+      '<div class="int2-card"><h3>' + MESES_N[mes].charAt(0).toUpperCase() + MESES_N[mes].slice(1) + ' × ' + MESES_N[mesAnt] + ' — o que mudou</h3>' +
+      '<p class="int2-sub">' + MESES_N[mes].charAt(0).toUpperCase() + MESES_N[mes].slice(1) + ' ainda está em andamento: a receita é a prevista para o mês inteiro. Verde é bom para o caixa (receita que sobe ou despesa que cai); vermelho é o contrário.</p>' +
+      '<div class="int2-cmp">' + cmpK('Receita', cmp.total.receita, false) + cmpK('Despesa', cmp.total.despesa, true) + cmpK('Resultado', cmp.total.resultado, false) + '</div>' +
+      '<div class="int2-mov">' +
+      '<div class="int2-movc"><h4>▲ O que aumentou <span class="int2-meta">(' + cmp.subiu.length + ')</span></h4>' + movLista(cmp.subiu, 'Nada aumentou em relação a ' + MESES_N[mesAnt] + '.') + '</div>' +
+      '<div class="int2-movc"><h4>▼ O que diminuiu <span class="int2-meta">(' + cmp.caiu.length + ')</span></h4>' + movLista(cmp.caiu, 'Nada diminuiu em relação a ' + MESES_N[mesAnt] + '.') + '</div>' +
+      '</div></div>';
+
+    var funil = function (c) {
+      if (!c) return '<td class="int2-zero">—</td>';
+      return '<td>' + (c.abertos ? c.abertos + ' em aberto<span class="int2-meta">' + din(c.abertosValor) + '</span>' : '<span class="int2-zero">0</span>') +
+        (c.criados ? '<span class="int2-meta">' + c.fechados + ' de ' + c.criados + ' fechados</span>' : '') + '</td>';
+    };
     var linhas = saude.linhas.map(function (l) {
       var elev = l.id === 'elev';
       var vazio = !l.receita && !l.despesa && !l.clientes && !l.atrasadas && !(l.crm && l.crm.criados);
+      var v = cmp.porMod[l.id];
       var det = (l.atrasoItens || []).length
-        ? '<tr class="int2-det" id="int2-det-' + esc(l.id) + '" hidden><td colspan="10"><div class="int2-detbox"><b>Cobranças atrasadas — ' + esc(String(l.label).split('—')[0].trim()) + '</b>' +
+        ? '<tr class="int2-det" id="int2-det-' + esc(l.id) + '" hidden><td colspan="7"><div class="int2-detbox"><b>Cobranças atrasadas — ' + esc(String(l.label).split('—')[0].trim()) + '</b>' +
           l.atrasoItens.map(function (x) {
             return '<button type="button" class="int2-detl" data-int="rec:' + x.ano + '-' + x.mes + '" title="Abrir a Visão Receita de ' + MESES_N[x.mes] + ' para cobrar ou dar baixa">' +
               '<span>' + esc(x.item) + '</span><span class="int2-meta">' + MESES_N[x.mes] + '/' + x.ano + '</span><span>' + din(x.valor) + '</span><span class="int2-ir">abrir ›</span></button>';
           }).join('') + '</div></td></tr>'
         : '';
-      return '<tr' + (vazio ? ' class="int2-zero"' : '') + '><td><button type="button" class="int2-lk" data-int="mod:' + esc(l.id) + '" title="Abrir o módulo">' + esc(l.icon ? l.icon + ' ' : '') + esc(String(l.label).split('—')[0].trim()) + '</button>' +
-        (l.parcial ? ' <span class="int2-meta" title="Os números do bureau vivem no Rádio Ops — aqui entra só o que está no hub">parcial</span>' : '') + '</td>' +
-        '<td>' + din(l.receita) + '</td><td>' + din(l.despesa) + '</td>' +
+      return '<tr' + (vazio ? ' class="int2-zero"' : '') + '><td><button type="button" class="int2-lk" data-int="mod:' + esc(l.id) + '" title="Abrir o módulo"><b>' + esc(l.icon ? l.icon + ' ' : '') + esc(String(l.label).split('—')[0].trim()) + '</b></button>' +
+        (l.parcial ? ' <span class="int2-meta" style="display:inline" title="Os números do bureau vivem no Rádio Ops — aqui entra só o que está no hub">parcial</span>' : '') + '</td>' +
+        '<td>' + din(l.receita) + (l.clientes ? '<span class="int2-meta">ticket ' + din(l.ticket) + '</span>' : '') + '</td>' +
+        '<td>' + din(l.despesa) + '</td>' +
         '<td class="' + (l.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + din(l.resultado) +
-        (elev && l.resultado ? '<div class="int2-meta" title="Divisão 50/50 com o Jadson, como no Relatório Anual">sua metade: ' + din(l.resultado / 2) + '</div>' : '') + '</td>' +
-        '<td>' + (l.clientes || '<span class="int2-zero">0</span>') + '</td>' +
-        '<td>' + (l.emAberto ? l.emAberto : '<span class="int2-zero">0</span>') + '</td>' +
-        '<td>' + (l.atrasadas ? '<button type="button" class="int2-lk" data-int="atr:' + esc(l.id) + '" title="Ver quais são"><span class="int2-alerta">' + l.atrasadas + '</span> <span class="int2-meta">(' + din(l.atrasoValor) + ') ▾</span></button>' : '<span class="int2-pos">✓</span>') + '</td>' +
-        '<td>' + (l.clientes ? din(l.ticket) : '<span class="int2-zero">—</span>') + '</td>' + thCrm(l.crm) + '</tr>' + det;
+        (v && !vazio ? '<div style="margin-top:3px">' + chip(v.resultado, false) + '</div>' : '') +
+        (elev && l.resultado ? '<span class="int2-meta" title="Divisão 50/50 com o Jadson, como no Relatório Anual">sua metade: ' + din(l.resultado / 2) + '</span>' : '') + '</td>' +
+        '<td>' + (l.clientes || '<span class="int2-zero">0</span>') + (l.emAberto ? '<span class="int2-meta">' + l.emAberto + ' em aberto</span>' : '') + '</td>' +
+        '<td>' + (l.atrasadas ? '<button type="button" class="int2-lk" data-int="atr:' + esc(l.id) + '" title="Ver quais são"><span class="int2-alerta">' + l.atrasadas + '</span> ▾<span class="int2-meta" style="display:block">' + din(l.atrasoValor) + '</span></button>' : '<span class="int2-pos">✓</span>') + '</td>' +
+        funil(l.crm) + '</tr>' + det;
     }).join('');
     var soltas = saude.soltas.clientes
-      ? '<tr><td>➕ Avulsas e manuais</td><td>' + din(saude.soltas.receita) + '</td><td class="int2-zero">—</td><td>' + din(saude.soltas.receita) + '</td>' +
-        '<td>' + saude.soltas.clientes + '</td><td>' + (saude.soltas.emAberto || '<span class="int2-zero">0</span>') + '</td><td class="int2-zero">—</td><td class="int2-zero">—</td><td class="int2-zero">—</td><td class="int2-zero">—</td></tr>'
+      ? '<tr><td><b>➕ Avulsas e manuais</b></td><td>' + din(saude.soltas.receita) + '</td><td class="int2-zero">—</td><td>' + din(saude.soltas.receita) + '</td>' +
+        '<td>' + saude.soltas.clientes + (saude.soltas.emAberto ? '<span class="int2-meta">' + saude.soltas.emAberto + ' em aberto</span>' : '') + '</td><td class="int2-zero">—</td><td class="int2-zero">—</td></tr>'
       : '';
     var extras = saude.extras.map(function (x) {
-      return '<tr><td>🛒 ' + esc(nomeProduto(x.id)) + ' <span class="int2-meta">só CRM</span></td><td class="int2-zero" colspan="7">—</td>' + thCrm(x.crm) + '</tr>';
+      return '<tr><td><b>🛒 ' + esc(nomeProduto(x.id)) + '</b> <span class="int2-meta" style="display:inline">só CRM</span></td><td class="int2-zero" colspan="5">—</td>' + funil(x.crm) + '</tr>';
     }).join('');
     var emp = d.despesaEmpresa
-      ? '<tr><td><button type="button" class="int2-lk" data-int="emp" title="Abrir Financeiro › Empresa e ver cada despesa">🏢 Empresa</button> <span class="int2-meta">despesas gerais</span></td><td class="int2-zero">—</td><td>' + din(d.despesaEmpresa) + '</td><td class="int2-neg">−' + din(d.despesaEmpresa) + '</td><td class="int2-zero" colspan="6">—</td></tr>'
+      ? '<tr><td><button type="button" class="int2-lk" data-int="emp" title="Abrir Financeiro › Empresa e ver cada despesa"><b>🏢 Empresa</b></button> <span class="int2-meta" style="display:inline">despesas gerais</span></td><td class="int2-zero">—</td><td>' + din(d.despesaEmpresa) + '</td><td class="int2-neg">−' + din(d.despesaEmpresa) + '</td><td class="int2-zero" colspan="3">—</td></tr>'
       : '';
     var tabela =
       '<div class="int2-card"><h3>Saúde por módulo — ' + MESES_N[mes] + '/' + ano + '</h3>' +
-      '<p class="int2-sub">Receita PREVISTA do mês (como a Visão Receita; num mês já fechado o Financeiro usa as notas emitidas e pode diferir) · atrasadas = cobranças de meses fechados sem baixa desde jun/2026, sem o bureau (a mesma conta do aviso no celular) · funil sem leads de condomínio; permuta não soma em R$.</p>' +
-      '<div class="int2-tabwrap"><table class="int2-tab"><thead><tr><th>Módulo</th><th>Receita</th><th>Despesa</th><th>Resultado</th><th>Clientes</th><th>Em aberto</th><th>Atrasadas</th><th>Ticket médio</th><th>Funil aberto</th><th>Fechados/leads</th></tr></thead><tbody>' +
+      '<p class="int2-sub">Clique no nome do módulo para abrir e no número de atrasadas para ver quais são. A etiqueta abaixo do resultado compara com ' + MESES_N[mesAnt] + '.</p>' +
+      '<div class="int2-tabwrap"><table class="int2-tab"><thead><tr><th>Módulo</th><th>Receita</th><th>Despesa</th><th>Resultado</th><th>Clientes</th><th>Atrasadas</th><th>Funil</th></tr></thead><tbody>' +
       linhas + soltas + extras + emp +
       '<tr class="int2-tot"><td>Total</td><td>' + din(saude.total.receita) + '</td><td>' + din(saude.total.despesa) + '</td>' +
       '<td class="' + (saude.total.resultado >= 0 ? 'int2-pos' : 'int2-neg') + '">' + din(saude.total.resultado) + '</td>' +
-      '<td>' + saude.total.clientes + '</td><td>' + saude.total.emAberto + '</td><td>' + (saude.total.atrasadas || '✓') + '</td><td colspan="3"></td></tr>' +
+      '<td>' + saude.total.clientes + '<span class="int2-meta">' + saude.total.emAberto + ' em aberto</span></td><td>' + (saude.total.atrasadas || '✓') + '</td><td></td></tr>' +
       '</tbody></table></div>' +
-      '<p class="int2-sub" style="margin:10px 0 0">Clique no nome do módulo para abrir, e no número de atrasadas para ver quais são. ' +
-      '<b>Empresa</b> não tem receita própria: são as despesas gerais (imposto, contador, equipe, pró-labore), pagas com o que os módulos faturam — por isso a linha fica negativa. O que sobra para a empresa no mês é o <b>Total</b>.</p></div>';
+      '<details class="int2-como"><summary>Como ler estes números</summary>' +
+      '<p>A receita é a PREVISTA do mês (como a Visão Receita); num mês já fechado o Financeiro usa as notas emitidas e pode diferir. Atrasadas são cobranças de meses fechados sem baixa desde jun/2026, sem o bureau (a mesma conta do aviso no celular). O funil não conta leads de condomínio, e permuta não soma em R$.</p>' +
+      '<p><b>Empresa</b> não tem receita própria: são as despesas gerais (imposto, contador, equipe, pró-labore), pagas com o que os módulos faturam — por isso a linha fica negativa. O que sobra para a empresa no mês é o <b>Total</b>.</p></details></div>';
 
     function rcol(titulo, lista, urgente, dicaVazio) {
       var itens = lista.length
@@ -346,7 +431,7 @@
     pg.innerHTML =
       '<header style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><div class="page-title">📊 Inteligência</div><div class="page-sub">Cada módulo cruzado com o financeiro, a cobrança e o funil — e os contratos que precisam da sua atenção.</div></div>' +
       '<button type="button" class="int2-olho" onclick="try{togglePrivate()}catch(e){};MGBInteligencia.desenhar()" title="Mostrar/ocultar os valores em R$">👁 ' + (ver() ? 'Ocultar valores' : 'Mostrar valores') + '</button></header>' +
-      kpis + grafico + tabela + radarHtml;
+      kpis + comparativo + grafico + tabela + radarHtml;
     if (!pg._int2Clique) {
       pg._int2Clique = true;
       pg.addEventListener('click', function (ev) {

@@ -123,3 +123,18 @@ test("atrasosPorModulo: leva a lista com cliente, mês e valor (detalhe clicáve
   assert.equal(r.porMod.radio.atrasadas, 2);
   assert.deepEqual(r.porMod.radio.itens, [{ item: "Loja A", valor: 100, ano: 2026, mes: 7 }, { item: "Loja A", valor: 100, ano: 2026, mes: 8 }]);
 });
+
+test("comparaMeses: separa o que aumentou do que diminuiu e fecha o total", () => {
+  const atual = { linhas: [{ id: "radio", label: "Rádio Interna — x", receita: 1200, despesa: 300 }, { id: "elev", label: "Tela Vertical", receita: 500, despesa: 450 }, { id: "tv", label: "TV", receita: 100, despesa: 0 }], soltas: { receita: 600 } };
+  const ant = { linhas: [{ id: "radio", label: "Rádio Interna — x", receita: 1000, despesa: 300 }, { id: "elev", label: "Tela Vertical", receita: 700, despesa: 400 }, { id: "tv", label: "TV", receita: 100, despesa: 0 }], soltas: { receita: 0 } };
+  const c = I.comparaMeses(atual, ant, 900, 1000);
+  assert.deepEqual(c.total.receita, { de: 1800, para: 2400, delta: 600, pct: 33.3 });
+  assert.equal(c.total.despesa.delta, -50);          // 700+1000 → 750+900
+  assert.equal(c.total.resultado.delta, 650);
+  assert.deepEqual(c.subiu.map((x) => [x.id, x.tipo, x.delta, x.bom]), [["_soltas", "receita", 600, true], ["radio", "receita", 200, true], ["elev", "despesa", 50, false]]);
+  assert.deepEqual(c.caiu.map((x) => [x.id, x.tipo, x.delta, x.bom]), [["elev", "receita", -200, false], ["_empresa", "despesa", -100, true]]);
+  assert.equal(c.porMod.tv.resultado.delta, 0);
+  assert.equal(c.porMod.radio.nome, undefined);
+  assert.equal(c.subiu[1].nome, "Rádio Interna");
+  assert.equal(I.comparaMeses(atual, { linhas: [] }, 0, 0).total.receita.pct, null); // sem mês anterior não inventa %
+});
