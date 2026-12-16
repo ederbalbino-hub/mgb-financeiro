@@ -646,7 +646,7 @@
     box.innerHTML = '<div class="pnl-rep-total"><div><span>Total a repassar · ' + MESES_N[H.mes] + '</span><b class="pnl-mono">R$ ' + brl(total) + '</b></div><small>Repasse todo dia 10</small></div>' +
       '<div class="pnl-sec-grupo"><div class="pnl-sec-grade pnl-sec-3">' + L.map(function (c) {
       var on = c.tab === ativa, ok = c.cfg.forma;
-      return '<div class="pnl-sec pnl-sec-ver' + (on ? ' pnl-sec-on' : '') + '"><span class="pnl-sec-ico">' + ico(c.ico) + '</span><span class="pnl-sec-txt"><b>' + esc(c.nome) + '</b><small>' + esc(c.sub) + '</small></span>' +
+      return '<div class="pnl-sec' + (on ? ' pnl-sec-on' : '') + '" role="button" tabindex="0" data-pnl-rel="' + c.tab + '" title="Abrir ' + esc(c.nome) + '"><span class="pnl-sec-ico">' + ico(c.ico) + '</span><span class="pnl-sec-txt"><b>' + esc(c.nome) + '</b><small>' + esc(c.sub) + '</small></span>' +
         '<span class="pnl-sec-fato pnl-mono' + (c.tom === 'erro' ? ' pnl-vermelho' : '') + '">' + esc(c.fato) + '</span>' +
         '<span class="pnl-sec-chip">' + (ok ? chip(FORMAS[c.cfg.forma] || c.cfg.forma, 'ok') : chip('dados a preencher', '')) + '</span></div>';
     }).join('') + '</div></div>';
@@ -664,7 +664,7 @@
     if (!t) return;
     if (t.hasAttribute('data-pnl-rel')) {
       var id = t.getAttribute('data-pnl-rel'), el = doc.querySelector('#page-relatorios .rel-tab[data-reltab="' + id + '"]');
-      editRep = null; if (typeof global.showRelTab === 'function') global.showRelTab(id, el); rolarAte(doc.getElementById('rel-sub-' + id)); return;
+      editRep = null; if (typeof global.showRelTab === 'function') global.showRelTab(id, el); cobranca(); return;
     }
     if (t.hasAttribute('data-pnl-copiar')) {
       var txt = t.getAttribute('data-pnl-copiar');

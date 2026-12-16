@@ -4619,7 +4619,9 @@ pRender();
         </div>
         <div id="rel-anunc-hdr" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:10px">
           <div class="sec-title" style="font-size:13px">🏪 Anunciantes (dos Blocos Rádio) · <span style="color:var(--hint);font-weight:400">valor editável · ex: pagou 6 meses adiantado</span></div>
-          <div id="rel-anunc-btns" style="display:flex;gap:8px">
+          <div id="rel-anunc-btns" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <button class="anunc-btn" onclick="relNovaLoja()" title="Cadastra a loja (dados, cotas e contato) e já põe no Faturamento">＋ Nova loja</button>
+            <button class="anunc-btn" onclick="relCopiarEmails()" title="Copia os e-mails dos anunciantes marcados">✉ Copiar e-mails</button>
             <button class="anunc-btn" onclick="relAddManual()" style="color:#D97706;border-color:rgba(217,119,6,.4)">＋ Lançar manual</button>
             <button class="anunc-btn" onclick="relRefresh()">🔄 Atualizar</button>
             <button class="anunc-btn" onclick="relMarcarTodos(true)">✓ Marcar todos</button>
@@ -4627,6 +4629,7 @@ pRender();
           </div>
         </div>
         <div id="rel-clientes" style="border:1px solid var(--border);border-radius:9px;padding:10px;background:var(--surface2);max-height:340px;overflow-y:auto"></div>
+        <div id="rel-emails-info" style="margin-top:8px;font-size:11.5px;color:var(--muted);min-height:14px;word-break:break-word"></div>
 
         <!-- Upload de relatórios de veiculação -->
         <div style="margin-top:16px;padding:12px 14px;border:1px dashed rgba(232,121,176,.3);border-radius:9px;background:rgba(232,121,176,.04)">
@@ -16109,6 +16112,46 @@ function relValorCliente(c){ relAjustesInit();
 function relSetOverride(nome,val){ relAjustesInit(); const k=(nome||'').toLowerCase();
   if(val===''||val==null){ delete relAjustes.ov[k]; } else { relAjustes.ov[k]=parseFloat(val)||0; }
   relSaveAjustes(); relRefresh(); }
+// ── Contato dos anunciantes do Mercadão (16/12/2026, Eder): fica salvo aqui para a Karen pegar os e-mails e enviar ──
+// Guardado em relAjustes.contatos[nome normalizado] = {email, tel, resp}. Sem contato salvo, usa o cadastro da loja
+// (Novo cliente / Faturamento) e o telefone dos Blocos; spots do mesmo telefone herdam o e-mail um do outro.
+function relContatoCadastro(nome){
+  const k=fNormNome(nome), ci=(typeof clientesInfo==='object'&&clientesInfo)||{};
+  for(const mod of ['mercadao','radio']){ const m=ci[mod]||{}; for(const n in m){ if(fNormNome(n)===k && m[n] && typeof m[n]==='object') return m[n]; } }
+  return null;
+}
+function relContato(c, lista){
+  relAjustesInit(); const cs=relAjustes.contatos||{}, s=cs[fNormNome(c.nome)]||{}, cad=relContatoCadastro(c.nome)||{};
+  const tel=s.tel||c.tel||cad.tel||''; let email=s.email||cad.finEmail||cad.email||'', resp=s.resp||cad.responsavel||'';
+  if(!email && tel && lista){ const t=String(tel).replace(/\D/g,'');
+    for(const o of lista){ if(o===c||!o.nome) continue; const so=cs[fNormNome(o.nome)]||{}, to=String(so.tel||o.tel||'').replace(/\D/g,''); if(t && to===t && so.email){ email=so.email; if(!resp) resp=so.resp||''; break; } } }
+  return {email:String(email||'').trim(), tel:String(tel||'').trim(), resp:String(resp||'').trim()};
+}
+function relSetContato(nome, campo, val){
+  relAjustesInit(); if(!relAjustes.contatos) relAjustes.contatos={};
+  const k=fNormNome(nome); if(!k) return;
+  const o=relAjustes.contatos[k]||(relAjustes.contatos[k]={});
+  o[campo]=String(val||'').trim();
+  relSaveAjustes();
+}
+let _relContatoAberto=null;
+function relContatoAbrir(i){ _relContatoAberto=(_relContatoAberto===i?null:i); relRefresh(); }
+function relEmailsMarcados(){
+  const lista=relLista(), vistos={}, out=[];
+  document.querySelectorAll('.rel-cli-cb').forEach(cb=>{ if(!cb.checked) return; const c=lista[parseInt(cb.dataset.i)]; if(!c) return;
+    relContato(c,lista).email.split(/[;,\s]+/).forEach(e=>{ e=e.trim(); const k=e.toLowerCase(); if(e && e.indexOf('@')>0 && !vistos[k]){ vistos[k]=1; out.push(e); } }); });
+  return out;
+}
+function relCopiarEmails(){
+  const es=relEmailsMarcados(), lista=relLista(); let sem=0;
+  document.querySelectorAll('.rel-cli-cb').forEach(cb=>{ if(!cb.checked) return; const c=lista[parseInt(cb.dataset.i)]; if(c && !relContato(c,lista).email) sem++; });
+  const info=g('rel-emails-info'); if(!info) return;
+  if(!es.length){ info.textContent='Nenhum anunciante marcado tem e-mail salvo. Clique em "contato" na linha da loja para preencher.'; return; }
+  const txt=es.join(', ');
+  const fim=()=>{ info.innerHTML='<b>'+es.length+'</b> e-mail'+(es.length===1?'':'s')+' copiado'+(es.length===1?'':'s')+(sem?' · <span style="color:#D97706">'+sem+' sem e-mail</span>':'')+': '+escHtml(txt); };
+  try{ navigator.clipboard.writeText(txt).then(fim, ()=>{ info.innerHTML='Não consegui copiar sozinho. Selecione e copie: '+escHtml(txt); }); }catch(e){ info.innerHTML='Selecione e copie: '+escHtml(txt); }
+}
+function relNovaLoja(){ try{ MGBNovo.escolher('mercadao'); }catch(e){ const info=g('rel-emails-info'); if(info) info.textContent='Abra pelo menu: Novo cliente → Anunciante · Rádio Mercadão.'; } }
 function relAddManual(){ relAjustesInit(); relAjustes.man.push({nome:'',valor:0,obs:''}); relSaveAjustes(); relRefresh(); }
 function relDelManual(idx){ relAjustesInit(); relAjustes.man.splice(idx,1); relSaveAjustes(); relRefresh(); }
 function relSetManual(idx,field,val){ relAjustesInit(); if(relAjustes.man[idx]){ relAjustes.man[idx][field]=(field==='valor'?(parseFloat(val)||0):val); relSaveAjustes(); relAtualizaResumo(); } }
@@ -16126,11 +16169,21 @@ function relRefresh(){
     const nomeCell=isMan
       ? `<input value="${(c.nome||'').replace(/"/g,'&quot;')}" placeholder="Nome (manual)" onchange="relSetManual(${c.manIdx},'nome',this.value)" style="font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text);width:100%;max-width:230px">`
       : `<div style="font-size:13px;font-weight:600;color:var(--text)">${c.nome}${ov?' <span style="font-size:9px;color:#D97706">(editado)</span>':''}</div>${c.tel?`<div style="font-size:10px;color:var(--hint);margin-top:2px">${c.tel}</div>`:''}`;
+    const ct=relContato(c,lista), aberto=_relContatoAberto===i, nomeAttr=escHtml(JSON.stringify(c.nome||''));
+    const inpCt='font-size:12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);min-width:0;flex:1 1 150px';
+    const contatoHtml=!c.nome?'':`<div style="font-size:11px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center">
+        ${ct.email?`<span>✉ ${escHtml(ct.email)}</span>`:'<span style="color:#D97706">sem e-mail</span>'}${ct.resp?`<span>${escHtml(ct.resp)}</span>`:''}
+        <button type="button" onclick="relContatoAbrir(${i})" style="background:none;border:none;padding:0;color:var(--purple);cursor:pointer;font-size:11px;font-weight:600;text-decoration:underline">${aberto?'fechar':'contato'}</button></div>
+      ${aberto?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+        <input type="email" placeholder="E-mail (financeiro da loja)" value="${escHtml(ct.email)}" onchange="relSetContato(${nomeAttr},'email',this.value)" style="${inpCt}">
+        <input type="tel" placeholder="WhatsApp" value="${escHtml(ct.tel)}" onchange="relSetContato(${nomeAttr},'tel',this.value)" style="${inpCt}">
+        <input placeholder="Responsável" value="${escHtml(ct.resp)}" onchange="relSetContato(${nomeAttr},'resp',this.value)" style="${inpCt}">
+        <button type="button" class="anunc-btn" onclick="relContatoAbrir(${i})">Salvar</button></div>`:''}`;
     const onChg=isMan?`relSetManual(${c.manIdx},'valor',this.value)`:`relSetOverride('${nomeEsc}',this.value)`;
     return `<div style="display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:7px">
       <input type="checkbox" class="rel-cli-cb" data-i="${i}" checked onchange="relAtualizaResumo()" style="cursor:pointer;width:16px;height:16px;accent-color:#E879B0">
       <div style="flex:1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;min-width:0">
-        <div style="flex:1 1 180px;min-width:0">${nomeCell}</div>
+        <div style="flex:1 1 180px;min-width:0">${nomeCell}${contatoHtml}</div>
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:11px;color:var(--muted);white-space:nowrap">${isMan?'<span style="color:#D97706">manual</span>':((c.cotas)+(c.cotas===1?' cota':' cotas'))}</span>
           <span style="font-size:12px;color:var(--muted)">R$</span>
@@ -17307,7 +17360,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="inteligencia.js?v=20261208b"></script>
 <script src="menu.js?v=20261206"></script>
 <script src="telas2.js?v=20261127q2"></script>
-<script src="painel.js?v=20261209"></script>
+<script src="painel.js?v=20261216"></script>
 <script src="historico.js?v=20261127"></script>
 <script src="fluxos.js?v=20261215"></script>
 <script src="assistente.js?v=20261208"></script>
