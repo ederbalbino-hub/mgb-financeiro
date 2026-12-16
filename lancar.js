@@ -354,22 +354,28 @@
   }
 
   // ── Nova despesa ───────────────────────────────────────────────────────
+  function naTelaVertical() { try { return !!global.eval("typeof curPage!=='undefined'&&curPage==='operacional'&&typeof curOpGroup!=='undefined'&&curOpGroup==='telavertical'"); } catch (e) { return false; } }
   var estado = {};
   function novaDespesa(manter) {
     injetarEstilos();
     var base = manter || {};
     estado = { destino: base.destino || '', item: base.item || '', categoria: '', data: base.data || hojeISO(), forma: 'avista', quemPagou: base.quemPagou || 'mgb', jaPaga: base.jaPaga !== false, pagto: '' };
-    var areas = [{ id: MGB_DIA, rot: '🏢 MGB · dia a dia' }].concat(modulos().filter(function (m) { return SEM_DESPESA.indexOf(m.id) < 0; }).map(function (m) { return { id: m.id, rot: (m.icon || '') + ' ' + rotMod(m) }; }));
+    // 15/12 (Eder): aberta de dentro da Tela Vertical, a despesa é sempre dela — não mostra a escolha de destino.
+    // Aberta do resto do hub (MGB), mostra todos os destinos MENOS a Tela Vertical (despesa dela se lança lá).
+    var soTV = base.destino === TV || (!base.destino && naTelaVertical());
+    if (soTV) estado.destino = TV;
+    var areas = [{ id: MGB_DIA, rot: '🏢 MGB · dia a dia' }].concat(modulos().filter(function (m) { return SEM_DESPESA.indexOf(m.id) < 0; }).map(function (m) { return { id: m.id, rot: (m.icon || '') + ' ' + rotMod(m) }; }))
+      .filter(function (a) { return soTV ? a.id === TV : a.id !== TV; });
     var sug = sugestoes(typeof db !== 'undefined' ? db : {}, typeof empresaAvulsas !== 'undefined' ? empresaAvulsas : []); // eslint-disable-line no-undef
     var grupos = {};
     CATEGORIAS.forEach(function (c) { (grupos[c.grupo] = grupos[c.grupo] || []).push(c); });
-    var el = moldura('Nova despesa',
+    var el = moldura(soTV ? 'Nova despesa · Tela Vertical' : 'Nova despesa',
       '<div class="duas"><main>' +
-      '<section class="card"><div class="sec">1 · Para quem é a despesa?</div>' +
-      '<div class="chips" id="lz-areas">' + areas.map(function (a) { return '<button type="button" class="chip" data-area="' + a.id + '" aria-pressed="false">' + esc(a.rot) + '</button>'; }).join('') + '</div>' +
+      '<section class="card"><div class="sec">' + (soTV ? '1 · Qual condomínio?' : '1 · Para quem é a despesa?') + '</div>' +
+      '<div class="chips" id="lz-areas"' + (soTV ? ' hidden' : '') + '>' + areas.map(function (a) { return '<button type="button" class="chip" data-area="' + a.id + '" aria-pressed="false">' + esc(a.rot) + '</button>'; }).join('') + '</div>' +
       '<label class="f" for="lz-item" id="lz-item-w" hidden>Unidade, condomínio ou cliente <span class="hint">· já cadastrados no hub</span><select id="lz-item"></select></label>' +
       '<div class="origem" id="lz-origem" hidden></div>' +
-      '<p class="sub" id="lz-area-dica">MGB · dia a dia é o que não é de um cliente: combustível do dia a dia, almoço, escritório. Viagem a serviço de um cliente vai no cliente.</p></section>' +
+      '<p class="sub" id="lz-area-dica"' + (soTV ? ' hidden' : '') + '>MGB · dia a dia é o que não é de um cliente: combustível do dia a dia, almoço, escritório. Viagem a serviço de um cliente vai no cliente.</p></section>' +
       '<section class="card"><div class="sec">2 · O que foi?</div>' +
       '<div id="lz-rapidas-w" hidden><div class="grupo">Mais usadas no dia a dia</div><div class="chips" id="lz-rapidas">' +
       [['gasolina', '⛽ Gasolina', 'combustivel', 'Gasolina'], ['cafe', '☕ Café / chá', 'alimentacao', 'Café / chá'], ['escritorio', '📎 Material de escritório', 'escritorio', 'Material de escritório'], ['limpeza', '🧽 Limpeza', 'servico', 'Limpeza'], ['outros', '✏️ Outros', 'outro', '']].map(function (q) {
@@ -391,7 +397,7 @@
       '</div><p class="sub" id="lz-forma-dica">À vista: o valor cai no mês da data.</p></section>' +
       '<section class="card"><div class="sec">4 · Pagamento</div>' +
       '<div class="chips" role="group" aria-label="Situação"><button type="button" class="chip" data-paga="1" aria-pressed="true">✔ Já paga</button><button type="button" class="chip" data-paga="0" aria-pressed="false">A pagar</button></div>' +
-      '<div class="chips" role="group" aria-label="Quem pagou" id="lz-quem"><button type="button" class="chip" data-quem="mgb" aria-pressed="true">Conta da MGB</button><button type="button" class="chip" data-quem="eder" aria-pressed="false" id="lz-quem-eder">Eder pagou (reembolso)</button><button type="button" class="chip" data-quem="jadson" aria-pressed="false" hidden>Jadson pagou (do bolso)</button></div>' +
+      '<div class="chips" role="group" aria-label="Quem pagou" id="lz-quem"><button type="button" class="chip" data-quem="mgb" aria-pressed="true" id="lz-quem-mgb">Conta da MGB</button><button type="button" class="chip" data-quem="eder" aria-pressed="false" id="lz-quem-eder">Eder pagou (reembolso)</button><button type="button" class="chip" data-quem="jadson" aria-pressed="false" hidden>Jadson pagou (do bolso)</button></div>' +
       '<div class="chips" role="group" aria-label="Tipo do gasto" id="lz-inv-w" hidden><button type="button" class="chip" id="lz-inv" aria-pressed="false">🏗 É investimento (equipamento, instalação)</button></div>' +
       '<div class="grupo">Pago com</div><div class="chips" role="group" aria-label="Pago com"><button type="button" class="chip" data-pagto="credito" aria-pressed="false">💳 Crédito</button><button type="button" class="chip" data-pagto="debito" aria-pressed="false">💳 Débito</button><button type="button" class="chip" data-pagto="pix" aria-pressed="false">⚡ PIX</button><button type="button" class="chip" data-pagto="permuta" aria-pressed="false">🔄 Permuta</button></div>' +
       '<p class="sub" id="lz-quem-dica">Eder pagou: a MGB transfere para o Eder e a transferência fica marcada como reembolso, não como pró-labore.</p></section>' +
@@ -419,8 +425,10 @@
       el.querySelector('#lz-rapidas-w').hidden = area !== MGB_DIA;
       // Tela Vertical: os sócios pagam do bolso (vai para a conta do sócio); nos outros, Eder = reembolso
       var tv = area === TV, bj = el.querySelector('[data-quem="jadson"]');
+      // 15/12 (Eder): na Tela Vertical o 1º botão é "Tela Vertical" — a despesa é dela, sai do lucro do mês antes de dividir entre os sócios
+      el.querySelector('#lz-quem-mgb').textContent = tv ? 'Tela Vertical' : 'Conta da MGB';
       bj.hidden = !tv; el.querySelector('#lz-quem-eder').textContent = tv ? 'Eder pagou (do bolso)' : 'Eder pagou (reembolso)';
-      el.querySelector('#lz-quem-dica').textContent = tv ? 'Pago do bolso de um sócio: é despesa da Tela Vertical no mês (uma vez só) e fica como aporte na conta de quem pagou.'
+      el.querySelector('#lz-quem-dica').textContent = tv ? 'Tela Vertical: a despesa sai do lucro da Tela Vertical no mês, e o que sobra é dividido entre os sócios. Sócio pagou do bolso? Marque o nome dele.'
         : 'Eder pagou: a MGB transfere para o Eder e a transferência fica marcada como reembolso, não como pró-labore.';
       if (!tv && estado.quemPagou === 'jadson') { estado.quemPagou = 'mgb'; marcar('data-quem', 'mgb'); }
       resumo();
@@ -473,8 +481,9 @@
       var invW = el.querySelector('#lz-inv-w'); if (invW) { invW.hidden = !pagaPeloSocio(d); el.querySelector('#lz-inv').setAttribute('aria-pressed', String(!!d.investimento)); }
       var dicaQ = el.querySelector('#lz-quem-dica');
       if (dicaQ && d.destino === TV) dicaQ.textContent = d.investimento ? 'Investimento: não entra como despesa do mês da Tela Vertical; fica só na conta de quem pagou (soma no total investido).'
+        : !pagaPeloSocio(d) ? 'Tela Vertical: a despesa sai do lucro da Tela Vertical no mês, e o que sobra é dividido entre os sócios. Sócio pagou do bolso? Marque o nome dele.'
         : 'Pago do bolso de um sócio: é despesa da Tela Vertical no mês (uma vez só) e fica como aporte na conta de quem pagou. Equipamento ou instalação? Marque "É investimento".';
-      var quemRot = pagaPeloSocio(d) ? (d.quemPagou === 'jadson' ? 'Jadson' : 'Eder') + (d.investimento ? ' pagou do bolso · INVESTIMENTO (fora da despesa do mês)' : ' pagou do bolso · aporte na conta dele') : d.quemPagou === 'eder' ? 'Eder pagou (reembolso)' : 'conta da MGB';
+      var quemRot = pagaPeloSocio(d) ? (d.quemPagou === 'jadson' ? 'Jadson' : 'Eder') + (d.investimento ? ' pagou do bolso · INVESTIMENTO (fora da despesa do mês)' : ' pagou do bolso · aporte na conta dele') : d.quemPagou === 'eder' ? 'Eder pagou (reembolso)' : d.destino === TV ? 'Tela Vertical' : 'conta da MGB';
       txt += '<br><span class="hint">' + (pagaPeloSocio(d) ? 'Já paga' : d.jaPaga ? 'Já paga' : 'A pagar') + ' · ' + quemRot + (pagtoRot ? ' · ' + pagtoRot : '') + '</span>';
       el.querySelector('#lz-resumo').innerHTML = txt;
     }

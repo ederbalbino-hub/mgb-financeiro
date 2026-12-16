@@ -337,6 +337,23 @@
     var L = repasseHistorico(h.map(function (x) { return { k: x.ano + '-' + String(x.mes + 1).padStart(2, '0'), resultado: x.resultado }; }), tvCobre(), COBRE_DESDE);
     return L.length ? L[L.length - 1].investidoCobrindo : { eder: 0, jadson: 0 };
   }
+  // Acertos de meses anteriores (15/12/2026): o repasse é sobre o recebido, então quando um atrasado paga depois, a
+  // sobra daquele mês sobe. Ao marcar um relatório como enviado, o hub guarda quanto cabia a cada sócio em cada mês
+  // (foto). A diferença entre a conta de hoje e a foto é o acerto a repassar no relatório seguinte.
+  function acertosPuro(meses, fotos, antesDe) {   // meses: [{k, eder, jadson}] de hoje; fotos: {k:{eder,jadson}}
+    var r2 = function (x) { return Math.round(x * 100) / 100; }, out = [];
+    (meses || []).forEach(function (m) {
+      var f = (fotos || {})[m.k]; if (!f || typeof f.jadson !== 'number' || (antesDe && m.k >= antesDe)) return;
+      var dj = r2((m.jadson || 0) - f.jadson), de = r2((m.eder || 0) - (f.eder || 0));
+      if (Math.abs(dj) >= 0.01 || Math.abs(de) >= 0.01) out.push({ k: m.k, eder: de, jadson: dj });
+    });
+    return out;
+  }
+  function repassesHoje() {
+    var h = []; try { h = global.elevExcedenteHistorico(); } catch (e) { return []; }
+    return repasseHistorico(h.map(function (x) { return { k: x.ano + '-' + String(x.mes + 1).padStart(2, '0'), resultado: x.resultado }; }), tvCobre(), COBRE_DESDE);
+  }
+  function acertosAte(ano, mes) { return acertosPuro(repassesHoje(), tvEnviados(), ano + '-' + String(mes + 1).padStart(2, '0')); }
   function tvEnviados(criar) { var r = ler('relAjustes'); if (!r || typeof r !== 'object') return {}; if (!criar) return r.tvEnviado || {}; r.tvEnviado = r.tvEnviado || {}; return r.tvEnviado; }
   function decorarPainelTV() {
     var root = document.getElementById('tvp-root'); if (!root || root.querySelector('.flx-socio')) return;
@@ -360,7 +377,13 @@
       var E = tvEnviados(true), u = global.MGBAcesso && global.MGBAcesso.usuario ? (global.MGBAcesso.usuario() || {}) : {};
       var acao = b.getAttribute('data-flx');
       if (acao.indexOf('cobre:') === 0) { tvCobre(true)[mesIso] = acao.slice(6); try { global.buildElevInvest(); } catch (e) {} }
-      else if (acao === 'enviado') E[mesIso] = { em: new Date().toLocaleDateString('pt-BR'), por: u.nome || '' };
+      else if (acao === 'enviado') {
+        // foto do repasse de cada mês até este: o relatório enviado já levou os acertos dos meses anteriores
+        var hojeRep = repassesHoje();
+        hojeRep.forEach(function (x) { if (x.k < mesIso && E[x.k]) { E[x.k].eder = x.eder; E[x.k].jadson = x.jadson; } });
+        var eu = hojeRep.filter(function (x) { return x.k === mesIso; })[0] || { eder: 0, jadson: 0 };
+        E[mesIso] = { em: new Date().toLocaleDateString('pt-BR'), por: u.nome || '', eder: eu.eder, jadson: eu.jadson };
+      }
       else delete E[mesIso];
       if (typeof global.scheduleSave === 'function') global.scheduleSave();
       global.tvPainelRender();
@@ -795,6 +818,6 @@
     andarPagamentosAoRemover('tvCondoDespRemover', function () { return { mod: 'elev', item: ler('tvCondoSel') }; });
   }
 
-  global.MGBFluxos = Object.assign({ ligar: ligar, abrirAditivo: abrirAditivo, formAnuncianteRapido: formAnuncianteRapido, abrirListaAssinaturas: abrirListaAssinaturas, editarLancamento: editarLancamento, apagarLancamento: apagarLancamento, abrirNotaAvulsa: abrirNotaAvulsa, abrirBaixaPix: abrirBaixaPix, repasseDoMes: repasseDoMes, coberturas: coberturas, cobertoPor: function (k) { return tvCobre()[k] || null; }, COBRE_DESDE: COBRE_DESDE }, regras);
+  global.MGBFluxos = Object.assign({ acertosAte: acertosAte, acertosPuro: acertosPuro, ligar: ligar, abrirAditivo: abrirAditivo, formAnuncianteRapido: formAnuncianteRapido, abrirListaAssinaturas: abrirListaAssinaturas, editarLancamento: editarLancamento, apagarLancamento: apagarLancamento, abrirNotaAvulsa: abrirNotaAvulsa, abrirBaixaPix: abrirBaixaPix, repasseDoMes: repasseDoMes, coberturas: coberturas, cobertoPor: function (k) { return tvCobre()[k] || null; }, COBRE_DESDE: COBRE_DESDE }, regras);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar); else ligar();
 })(typeof window !== 'undefined' ? window : globalThis);
