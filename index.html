@@ -13,7 +13,7 @@ window.coi={shouldRegister:()=>localStorage.getItem('mgb_coi')==='1',shouldDereg
 </script>
 <script src="coi-serviceworker.min.js"></script>
 <script src="vendor/supabase-js-2.49.4.min.js"></script>
-<script src="api-token.js?v=20261118b"></script>
+<script src="api-token.js?v=20261217"></script>
 <script src="log.js?v=20261127a"></script>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -15053,7 +15053,7 @@ async function saveToSheets(){
 // Carrega via Apps Script (GET) — até 3 tentativas; só marca _cargaSheetsOk se vier estado REAL
 async function loadFromSheets(){
   setSyncStatus('loading');
-  for(let t=1;t<=3&&!_cargaSheetsOk;t++){
+  for(let t=1;t<=5&&!_cargaSheetsOk;t++){
     try {
       const res = await fetch(ESTADO_API_URL + '?t=' + Date.now(), { method: 'GET', mode: 'cors' });
       if(!res.ok) throw new Error('HTTP '+res.status+' ao carregar o estado');
@@ -15076,7 +15076,7 @@ async function loadFromSheets(){
     } catch(e){
       console.error('Load error (tentativa '+t+'):', e);
     }
-    if(!_cargaSheetsOk && t<3) await new Promise(r=>setTimeout(r,2000));
+    if(!_cargaSheetsOk && t<5) await new Promise(r=>setTimeout(r,2000));
   }
   if(!_cargaSheetsOk) setSyncStatus('error', '⚠ Dados não carregados — não edite, recarregue');
   _cargaInicialCompleta = true; // libera o fluxo da tela; o SALVAMENTO continua trancado enquanto _cargaSheetsOk for falso

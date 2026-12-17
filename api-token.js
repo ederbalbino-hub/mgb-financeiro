@@ -9,7 +9,8 @@
  *   para o acesso.js pedir a senha nova.
  * - Token: o do Supabase (renovado sozinho); se não houver, o do login antigo (até ele ser desligado).
  * - Contratos rodam em iframes srcdoc com fetch próprio; lá as chamadas usam parent.fetch (este aqui).
- * - Resposta 401 com sessão aberta = sessão vencida ou usuário removido: volta para a tela de login.
+ * - Resposta 401: renova a sessão do Supabase e repete a chamada uma vez; se continuar 401 (sessão vencida de
+ *   verdade ou usuário removido), volta para a tela de login.
  */
 (function (global) {
   'use strict';
@@ -53,9 +54,23 @@
       if (t && !h.has('Authorization')) h.set('Authorization', 'Bearer ' + t);
       o.headers = h;
       if (o.mode === 'no-cors') o.mode = 'cors'; // no-cors descarta o cabeçalho Authorization
-      return fetchOriginal.call(global, entrada, o).then(function (r) {
+      var sair = function (r) {
         if (r.status === 401 && t && global.MGBAcesso && typeof global.MGBAcesso.sair === 'function') global.MGBAcesso.sair();
         return r;
+      };
+      return fetchOriginal.call(global, entrada, o).then(function (r) {
+        // 17/12/2026 (Eder: "o hub não está salvando"): aba aberta com o token vencido recebia 401 na carga inicial
+        // antes de o Supabase renovar a sessão; o hub marcava "Dados não carregados" e trancava o salvamento.
+        // Agora um 401 renova a sessão e repete a chamada UMA vez; só sai para o login se continuar 401.
+        var sb = global.MGBSupabase;
+        if (r.status !== 401 || !sb || typeof entrada !== 'string') return sair(r);
+        return sb.auth.refreshSession().then(function (x) {
+          var novo = x && x.data && x.data.session && x.data.session.access_token;
+          if (!novo || novo === t) return sair(r);
+          var o2 = Object.assign({}, o), h2 = new Headers(h);
+          h2.set('Authorization', 'Bearer ' + novo); o2.headers = h2;
+          return fetchOriginal.call(global, entrada, o2).then(sair);
+        }, function () { return sair(r); });
       });
     });
   };
