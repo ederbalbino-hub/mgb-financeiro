@@ -244,6 +244,11 @@ thead th{text-align:left;padding:6px 10px;font-size:8px;font-weight:700;color:va
 tbody tr{border-top:1px solid var(--border);transition:background .1s}
 tbody tr:hover{background:var(--surface2)}
 tbody td{padding:7px 10px;color:var(--text);vertical-align:middle;white-space:nowrap}
+/* Relatórios de repasse (tela e PDF): o tema pinta th de branco e td de escuro, o que apagava o cabeçalho e a linha TOTAL */
+body #page-relatorios .rel-doc th,body #rel-print-clone.rel-doc th{background:transparent!important;color:inherit!important}
+body #page-relatorios .rel-doc th[style*="color:#E3CD9B"],body #rel-print-clone.rel-doc th[style*="color:#E3CD9B"]{color:#E3CD9B!important}
+body #page-relatorios .rel-doc td,body #rel-print-clone.rel-doc td{color:inherit}
+@media print{svg.t2-ico{width:14px!important;height:14px!important;vertical-align:-2px;margin-right:6px;flex:none}}
 .tr{text-align:right}
 .bp{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:600}
 .bprod{background:var(--pd);color:var(--purple)}.bserv{background:var(--gd);color:var(--green)}.bparc{background:var(--ad);color:var(--amber)}.brec{background:var(--td);color:var(--teal)}
@@ -4671,7 +4676,7 @@ pRender();
         <button onclick="relVoltar()" style="background:var(--surface2);border:1px solid var(--border2);color:var(--muted);padding:8px 18px;border-radius:8px;cursor:pointer;font-size:12px">← Editar dados</button>
         <button onclick="relPrint()" style="background:linear-gradient(135deg,#E879B0,#9B72CF);border:none;color:#fff;padding:8px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:12px">🖨️ Imprimir / PDF</button>
       </div>
-      <div id="rel-output" style="background:#fff;color:#222;border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);font-family:'DM Sans',sans-serif"></div>
+      <div id="rel-output" class="rel-doc" style="background:#fff;color:#222;border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);font-family:'DM Sans',sans-serif"></div>
     </div>
     </div><!-- /rel-sub-mercadao -->
 
@@ -4709,7 +4714,7 @@ pRender();
           <button onclick="relvMarcarEnviado()" style="background:var(--surface2);border:1px solid var(--border2);color:var(--muted);padding:8px 18px;border-radius:8px;cursor:pointer;font-size:12px">✓ Marcar como enviado</button>
         </div>
         <div id="relv-enviado" style="font-size:12px;color:var(--green);text-align:right;margin:-4px 0 10px"></div>
-        <div id="relv-output" style="background:#fff;color:#222;border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);font-family:'DM Sans',sans-serif"></div>
+        <div id="relv-output" class="rel-doc" style="background:#fff;color:#222;border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);font-family:'DM Sans',sans-serif"></div>
       </div>
     </div><!-- /rel-sub-vaapty -->
 
@@ -4774,7 +4779,7 @@ pRender();
           <button onclick="releVoltar()" style="background:var(--surface2);border:1px solid var(--border2);color:var(--muted);padding:8px 18px;border-radius:8px;cursor:pointer;font-size:12px">← Editar dados</button>
           <button onclick="relePrint()" style="background:linear-gradient(135deg,#16294F,#C0A062);border:none;color:#fff;padding:8px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:12px">🖨️ Imprimir / PDF</button>
         </div>
-        <div id="rele-output" style="background:#fff;color:#222;border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);font-family:'DM Sans',sans-serif"></div>
+        <div id="rele-output" class="rel-doc" style="background:#fff;color:#222;border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);font-family:'DM Sans',sans-serif"></div>
       </div>
     </div><!-- /rel-sub-elev -->
 
@@ -16504,7 +16509,7 @@ function relPrintEl(outputId,title){
   document.body.classList.add('relprint');
   const st=document.createElement('style');
   st.id='rel-print-style';
-  st.textContent='@page{size:A4;margin:8mm}body.relprint > *:not(#rel-print-clone):not(script):not(style){display:none !important}body.relprint{background:#fff !important;padding:0 !important;margin:0 !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}#rel-print-clone{display:block !important;padding:0 !important;margin:0 !important;background:#fff !important;color:#222 !important;font-family:DM Sans,sans-serif;box-shadow:none !important;border-radius:0 !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}#rel-print-clone *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}';
+  st.textContent='@page{size:A4;margin:8mm}body.relprint > *:not(#rel-print-clone):not(script):not(style){display:none !important}body.relprint{background:#fff !important;padding:0 !important;margin:0 !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}#rel-print-clone{display:block !important;padding:0 !important;margin:0 !important;background:#fff !important;color:#222 !important;font-family:DM Sans,sans-serif;box-shadow:none !important;border-radius:0 !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}#rel-print-clone *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}#rel-print-clone svg.t2-ico{width:14px !important;height:14px !important;vertical-align:-2px;margin-right:6px;flex:none}';
   document.head.appendChild(st);
   window.print();
   setTimeout(()=>{
