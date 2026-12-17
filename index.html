@@ -216,10 +216,25 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .tcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
 .thead3{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 10px;border-bottom:1px solid var(--border)}
 .ttitle{font-size:12px;font-weight:600;color:var(--text)}
-.ltabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--border);padding:0 14px;gap:0;align-items:center}
-.ltab{font-size:11px;padding:8px 11px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;flex-shrink:0}
-.ltab:hover{color:var(--text)}
-.ltab.on{color:var(--purple);border-bottom-color:var(--purple);font-weight:600}
+/* Seletor de unidade (16/12/2026, Eder): no lugar da fila de abas que rolava para o lado — unidade atual em destaque,
+   setas, busca e ações sempre à vista; as unidades viram etiquetas que quebram de linha. */
+.ltabs{display:block;border-bottom:1px solid var(--border);padding:12px 14px}
+.lun-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lun-atual{display:flex;flex-direction:column;min-width:0;flex:1 1 200px}
+.lun-atual span{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lun-atual b{font-size:16px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lun-nav{display:flex;gap:4px;align-items:center}.lun-nav small{font-size:11px;color:var(--muted);min-width:54px;text-align:center;font-variant-numeric:tabular-nums}
+.lun-seta{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:15px;line-height:1}
+.lun-seta:hover{border-color:var(--purple);color:var(--purple)}
+.lun-busca{flex:0 1 200px;min-width:140px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:0 10px;font-size:12.5px}
+.lun-acoes{display:flex;gap:4px;align-items:center}
+.lun-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:132px;overflow-y:auto}
+.ltab{font-size:12px;padding:6px 11px;cursor:pointer;color:var(--muted);border:1px solid var(--border);border-radius:999px;background:var(--surface);white-space:nowrap;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.ltab:hover{color:var(--text);border-color:var(--purple)}
+.ltab.on{color:#fff;background:var(--purple);border-color:var(--purple);font-weight:600}
+.ltab i{font-style:normal;font-size:10px;font-weight:700;border-radius:999px;padding:1px 6px;background:rgba(108,85,219,.12);color:var(--purple)}
+.ltab.on i{background:rgba(255,255,255,.25);color:#fff}
+.lun-vazio{font-size:12px;color:var(--muted);padding:4px 2px}
 .ltab-btn{font-size:13px;padding:5px 8px;cursor:pointer;background:none;border:none;border-radius:6px;transition:all .15s;flex-shrink:0;margin-left:2px;line-height:1}
 .ltab-add{color:var(--hint)}.ltab-add:hover{color:var(--green);background:var(--gd)}
 .ltab-edit{color:var(--hint)}.ltab-edit:hover{color:var(--amber);background:var(--ad)}
@@ -716,8 +731,8 @@ button.lead-produto-chip{font-family:inherit}
   .foot span{font-size:11px}
 
   /* Item tabs */
-  .ltabs{padding:0 10px}
-  .ltab{padding:8px 10px;font-size:11px}
+  .ltabs{padding:10px}
+  .ltab{padding:6px 10px;font-size:11.5px}
 
   /* Lançamentos page */
   .lanc-grid{grid-template-columns:1fr}
@@ -11781,14 +11796,26 @@ function buildModTabs(){
 
 // ── ITEM TABS ─────────────────────────────────────────────────────────────
 function buildItemTabs(){
-  let html=items().map(item=>
-    `<div class="ltab${item===curItem?' on':''}" onclick="switchItem('${escQ(item)}')">${item}</div>`
-  ).join('');
-  html+=`<button class="ltab-btn" onclick="MGBLancar.ficha(curMod,curItem)" title="Ficha do cliente: CRM, contrato, equipamento, receita e despesas" style="width:auto;padding:0 10px;font-size:11px;font-weight:700">📇 Ficha</button>`;
-  html+=`<button class="ltab-btn ltab-add" onclick="openModal('add')" title="Nova unidade">＋</button>`;
-  html+=`<button class="ltab-btn ltab-edit" onclick="openModal('edit')" title="Renomear unidade">✎</button>`;
-  html+=`<button class="ltab-btn ltab-del" onclick="openModal('delete')" title="Excluir unidade">🗑</button>`;
-  g('ltabs').innerHTML=html;
+  const lista=items(), idx=Math.max(0,lista.indexOf(curItem)), n=lista.length;
+  const rows=(db[curMod]||{});
+  const chips=lista.map(item=>{
+    const q=(rows[item]||[]).length;
+    return `<div class="ltab${item===curItem?' on':''}" role="button" tabindex="0" data-nome="${escHtml(fNormNome(item))}" onclick="switchItem('${escQ(item)}')" onkeydown="if(event.key==='Enter')this.click()" title="${q} lançamento${q===1?'':'s'}">${escHtml(item)}${q?`<i>${q}</i>`:''}</div>`;
+  }).join('');
+  g('ltabs').innerHTML=`<div class="lun-top">
+      <div class="lun-atual"><span>Unidade</span><b title="${escHtml(curItem||'')}">${escHtml(curItem||'—')}</b></div>
+      ${n>1?`<div class="lun-nav"><button type="button" class="lun-seta" onclick="lunPasso(-1)" title="Unidade anterior" aria-label="Unidade anterior">‹</button><small>${idx+1} de ${n}</small><button type="button" class="lun-seta" onclick="lunPasso(1)" title="Próxima unidade" aria-label="Próxima unidade">›</button></div>`:''}
+      ${n>8?`<input type="search" class="lun-busca" id="lun-busca" placeholder="Buscar unidade…" oninput="lunFiltrar(this.value)" onkeydown="if(event.key==='Enter')lunPrimeira()" aria-label="Buscar unidade">`:''}
+      <div class="lun-acoes">
+        <button class="ltab-btn" onclick="MGBLancar.ficha(curMod,curItem)" title="Ficha do cliente: CRM, contrato, equipamento, receita e despesas" style="width:auto;padding:0 10px;font-size:11px;font-weight:700">📇 Ficha</button>
+        <button class="ltab-btn ltab-add" onclick="openModal('add')" title="Nova unidade">＋</button>
+        <button class="ltab-btn ltab-edit" onclick="openModal('edit')" title="Renomear unidade">✎</button>
+        <button class="ltab-btn ltab-del" onclick="openModal('delete')" title="Excluir unidade">🗑</button>
+      </div>
+    </div>
+    <div class="lun-chips" id="lun-chips">${chips}</div><div class="lun-vazio" id="lun-vazio" hidden>Nenhuma unidade com esse nome.</div>`;
+  const on=g('ltabs').querySelector('.ltab.on'), box=g('lun-chips');
+  if(on&&box&&on.offsetTop+on.offsetHeight>box.scrollTop+box.clientHeight) box.scrollTop=on.offsetTop-box.offsetTop;
   // Popula centro de custo agrupado por módulo, seguindo a unidade atual
   const cc=g('icc');
   if(cc){
@@ -17161,6 +17188,13 @@ function releAnualGerar(){
 function switchMod(modId){
   drillMod(modId);
 }
+function lunPasso(d){ const L=items(); if(!L.length) return; const i=L.indexOf(curItem); switchItem(L[((i<0?0:i)+d+L.length)%L.length]); }
+function lunFiltrar(q){
+  const k=fNormNome(q); let n=0;
+  document.querySelectorAll('#lun-chips .ltab').forEach(c=>{ const ok=!k||c.dataset.nome.indexOf(k)>=0; c.style.display=ok?'':'none'; if(ok) n++; });
+  const v=g('lun-vazio'); if(v) v.hidden=n>0;
+}
+function lunPrimeira(){ const c=[...document.querySelectorAll('#lun-chips .ltab')].find(x=>x.style.display!=='none'); if(c) c.click(); }
 function switchItem(item){
   curItem=item;
   buildSidebar();
