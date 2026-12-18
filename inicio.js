@@ -308,6 +308,18 @@
       var est = [['Novo', funil.novo, '#8C7BD6'], ['Contatado', funil.contatado, '#6C55DB'], ['Negociando', funil.negociando, '#4E38B2'], ['Fechado', funil.fechado, '#15803D'], ['Perdido', funil.perdido, '#CFC7E6']];
       h += '<button type="button" class="ini-funil-faixa" data-ini="funil"><span class="ini-funil-t">Funil de vendas</span>' +
         est.map(function (e) { return '<span class="ini-funil-e"><i style="background:' + e[2] + '"></i>' + e[0] + ' <b>' + e[1] + '</b></span>'; }).join('') + '<span class="ini-funil-ir">Abrir ›</span></button>';
+      // Rede no ar (18/12, Eder: "precisa ter esses dados à vista, no início do hub, para eu saber quantos de cada produto temos").
+      // Mesma conta do relatório da Vaapty (mgbRedeNumeros): licenças de cada unidade + telas da Tela Vertical. Refaz a cada abertura do Início.
+      try {
+        var rn = global.mgbRedeNumeros(hoje.getFullYear(), hoje.getMonth());
+        if (rn && rn.total) {
+          var pr = [['Rádio Interna', rn.radio, '#D97706'], ['TV Interna', rn.tv - rn.vaapty, '#2563EB'], ['TV Vaapty', rn.vaapty, '#D6367F'], ['Tela Vertical', rn.telas, '#16294F']];
+          h += '<div class="ini-funil-faixa ini-rede" style="cursor:default" aria-label="Rede no ar"><span class="ini-funil-t">Rede no ar</span>' +
+            pr.map(function (e) { return '<span class="ini-funil-e"><i style="background:' + e[2] + '"></i>' + e[0] + ' <b>' + e[1] + '</b></span>'; }).join('') +
+            '<span class="ini-funil-e" style="color:#5D5868">' + rn.condos + ' condomínios</span>' +
+            '<span class="ini-funil-ir" style="color:#241A38;font-weight:700">Total ' + rn.total + ' pontos' + (rn.cresceu ? ' · +' + (rn.pontos - rn.pontosAntes) + ' desde ' + esc(rn.rotAntes) : '') + '</span></div>';
+        }
+      } catch (e) {}
       // Gráfico do ano (01/12, ECharts): receita × despesa × lucro, 12 meses
       h += '<section class="ini-card ini-grafico" aria-labelledby="ini-graf-t"><div class="ini-cab"><h2 id="ini-graf-t">Receita × despesa — últimos 12 meses</h2>' +
         '<span>' + (ver ? 'passa o mouse para os valores' : '') + '</span></div>' +
