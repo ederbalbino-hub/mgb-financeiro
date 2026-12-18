@@ -248,6 +248,9 @@ tbody td{padding:7px 10px;color:var(--text);vertical-align:middle;white-space:no
 body #page-relatorios .rel-doc th,body #rel-print-clone.rel-doc th{background:transparent!important;color:inherit!important}
 body #page-relatorios .rel-doc th[style*="color:#E3CD9B"],body #rel-print-clone.rel-doc th[style*="color:#E3CD9B"]{color:#E3CD9B!important}
 body #page-relatorios .rel-doc td,body #rel-print-clone.rel-doc td{color:inherit}
+body #page-relatorios .rel-doc th,body #rel-print-clone.rel-doc th{font-size:10px!important;padding:8px 12px!important;letter-spacing:.5px!important}
+body #page-relatorios .rel-doc td,body #rel-print-clone.rel-doc td{white-space:normal}
+#rel-print-clone.rel-doc > div{break-inside:avoid}
 @media print{svg.t2-ico{width:14px!important;height:14px!important;vertical-align:-2px;margin-right:6px;flex:none}}
 .tr{text-align:right}
 .bp{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:600}
@@ -4696,6 +4699,10 @@ pRender();
             <div style="grid-column:1/-1">
               <label class="anunc-form-lbl">✉️ E-mail da franqueadora (recebe o relatório)</label>
               <input class="anunc-form-inp" id="relv-email" type="email" placeholder="financeiro@vaapty.com.br" style="width:100%" onchange="vaaptyCfgSalvar()">
+            </div>
+            <div style="grid-column:1/-1">
+              <label class="anunc-form-lbl">👥 Clientes por dia em cada loja (média, opcional)</label>
+              <input class="anunc-form-inp" id="relv-fluxo" type="number" min="0" step="1" placeholder="deixe em branco para não mostrar" style="width:100%" onchange="vaaptyCfgSalvar()">
             </div>
           </div>
           <div style="font-size:11px;color:var(--hint);margin-bottom:6px">Entram no repasse todas as unidades Vaapty: as do módulo <strong>Vaapty</strong> e as de outros módulos com "Vaapty" no nome (ex.: rádio). Desmarque o que não deve entrar. O repasse também já entra sozinho nas despesas do mês.</div>
@@ -16576,9 +16583,43 @@ function vaaptyRepasseMes(ano,mes){
   const base=itens.reduce((a,x)=>a+x.valor,0);
   return {pct, base, valor:Math.round(base*pct)/100, itens};
 }
+// Números da rede MGB para o relatório da Vaapty (18/12/2026, Eder: "informando nossos dados com TV Interna e
+// Tela Vertical, com impactos diários de pessoas, para mostrar que estamos crescendo").
+// Pontos = LICENÇAS lançadas nas despesas de cada unidade (linha recorrente "Sistema TV"/4YouSee = telas; "Rádio"/ListenPlay
+// = rádios), na quantidade da linha mais recente que já valia no mês. Contar contrato dava número baixo: o Léo é 1 contrato
+// e 31 lojas (Eder, 18/12: "não temos só 25"). Tela Vertical = mesma conta do mídia kit (TV_REDE.impactos é do mês; dia = ÷30).
+// Crescimento só aparece quando há licença lançada 6 meses antes e o número de hoje é maior.
+function mgbRedeNumeros(ano,mes,op){
+  op=op||{};
+  const ehTv=x=>/sistema tv|4 ?you ?see|licen[çc]a da tv/i.test((x.d||'')+' '+(x.f||''));
+  const ehRadio=x=>!ehTv(x)&&(/listen|licen[çc]a da r[áa]dio/i.test((x.d||'')+' '+(x.f||''))||/^r[áa]dio$/i.test(String(x.d||'').trim()));
+  const qtd=(linhas,teste,ym)=>{ const rs=linhas.filter(x=>x.t==='Recorrente'&&teste(x)&&String(x.dataInicio||'')<=ym&&(!x.dataFim||String(x.dataFim)>=ym));
+    if(!rs.length) return 0; rs.sort((a,b)=>String(b.dataInicio||'').localeCompare(String(a.dataInicio||''))); return Number(rs[0].q)||0; };
+  // Contrato que já acabou não conta, mesmo com a licença ainda lançada (Emagrecentro: 5 meses desde jul/2026 — Eder, 18/12).
+  const encerrado=(mod,item,ym)=>{ const r=((typeof rec!=='undefined'&&rec[mod])||{})[item]; if(!r||!r.inicio) return false;
+    const [ai,mi]=String(r.inicio).split('-').map(Number), d=new Date(ai,mi-1+(Number(r.meses)||12)-1,1);
+    return ym>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+  const pts=(a,m)=>{ const ym=a+'-'+String(m+1).padStart(2,'0'), o={radio:0,tv:0,vaapty:0};
+    Object.keys(db||{}).forEach(mod=>{ if(mod==='elev') return; Object.keys(db[mod]||{}).forEach(item=>{ if(encerrado(mod,item,ym)) return; const ls=db[mod][item]||[];
+      const t=qtd(ls,ehTv,ym); o.tv+=t; if(mod==='vaapty') o.vaapty+=t; o.radio+=qtd(ls,ehRadio,ym); }); });
+    return o; };
+  const h=pts(ano,mes);
+  const da=new Date(ano,mes-6,1), aa=da.getFullYear(), ma=da.getMonth(), p=pts(aa,ma);
+  let rede=[]; try{ rede=tvRedeHub()||[]; }catch(e){}
+  const imp=c=>{ try{ return TV_REDE.impactos(c); }catch(e){ return 0; } };
+  const pessoasDia=rede.reduce((s,c)=>s+(c.tipo==='comercial'?(c.pessoas||0)/30:(c.pessoas||0)),0);
+  const pontos=h.radio+h.tv, pontosAntes=p.radio+p.tv, telas=rede.reduce((s,c)=>s+(c.telas||0),0);
+  const fluxo=Number(op.fluxoLoja)||0;
+  return {radio:h.radio, tv:h.tv, vaapty:h.vaapty, pontos, pontosAntes, vaaptyAntes:p.vaapty, total:pontos+telas,
+    rotAntes:MESES[ma].toLowerCase()+'/'+aa, cresceu:pontosAntes>0&&pontos>pontosAntes,
+    condos:rede.length, telas,
+    pessoasDia:Math.round(pessoasDia), impactosDia:Math.round(rede.reduce((s,c)=>s+imp(c),0)/30),
+    fluxoLojas:fluxo>0?Math.round(fluxo*(Number(op.unidades)||0)):0};
+}
 function vaaptyCfgSalvar(){
   const c=vaaptyCfg(); const p=g('relv-repasse'), e=g('relv-email');
   if(p) c.pct=parseFloat(p.value)||0; if(e) c.email=e.value.trim();
+  const fx=g('relv-fluxo'); if(fx) c.fluxoDia=parseFloat(fx.value)||0;
   try{ scheduleSave(); }catch(err){} relvResumo();
 }
 function vaaptyToggleItem(chave,on){ const c=vaaptyCfg(); c.excluir=c.excluir.filter(k=>k!==chave); if(!on) c.excluir.push(chave); try{ scheduleSave(); }catch(e){} relvResumo(); }
@@ -16721,6 +16762,7 @@ function relvResumo(){
   const c=vaaptyCfg();
   if(g('relv-repasse')&&document.activeElement!==g('relv-repasse')) g('relv-repasse').value=c.pct;
   if(g('relv-email')&&document.activeElement!==g('relv-email')) g('relv-email').value=c.email||'';
+  if(g('relv-fluxo')&&document.activeElement!==g('relv-fluxo')) g('relv-fluxo').value=c.fluxoDia||'';
   if(g('relv-mes')&&!g('relv-mes').value) g('relv-mes').value=mesLocal();
   const ub=g('relv-unidades'); if(ub) ub.innerHTML=vaaptyRepasseItens().map(x=>{ const ch=(x.mod+'|'+x.item).replace(/'/g,"\\'"); return `<label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" ${x.incluido?'checked':''} onchange="vaaptyToggleItem('${ch}',this.checked)"> ${x.item}${x.mod!=='vaapty'?' <span style="color:var(--hint)">· '+x.modRot+'</span>':''}</label>`; }).join('')||'<span style="color:var(--hint)">Nenhuma unidade Vaapty cadastrada.</span>';
   const {ano,mes}=relvMesAno();
@@ -16747,6 +16789,12 @@ function relvGerar(){
       <td style="padding:8px 12px;font-weight:600;color:#2A1760">${x.item}</td>
       <td style="padding:8px 12px;text-align:right;font-weight:700;color:#059669;font-family:'DM Mono',monospace">R$ ${x.valor.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
     </tr>`).join('');
+  const N=mgbRedeNumeros(ano,mes,{fluxoLoja:vaaptyCfg().fluxoDia,unidades:un.length});
+  const nf=v=>Math.round(v).toLocaleString('pt-BR'), fm=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2});
+  const tile=(rot,val,sub,destaque)=>`<div style="background:${destaque?'#E9F8F1':'#F8F5FF'};border:1px solid ${destaque?'#B7E4CF':'#EAD9FF'};border-radius:10px;padding:12px 14px"><div style="font-size:9.5px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">${rot}</div><div style="font-size:20px;font-weight:800;color:${destaque?'#059669':'#2A1760'};margin-top:4px">${val}</div>${sub?`<div style="font-size:10px;color:#059669;font-weight:600;margin-top:2px">${sub}</div>`:''}</div>`;
+  const num=(val,rot,sub)=>`<div style="background:#F8F5FF;border:1px solid #EAD9FF;border-radius:10px;padding:12px 14px"><div style="font-size:24px;font-weight:800;color:#2A1760">${val}</div><div style="font-size:11.5px;color:#2A1760;font-weight:600;margin-top:2px">${rot}</div><div style="font-size:10.5px;color:#6B7280;margin-top:1px">${sub}</div></div>`;
+  const porque=(t,d)=>`<div style="background:#F8F5FF;border-left:3px solid #E879B0;padding:10px 12px;border-radius:6px"><div style="font-weight:700;color:#2A1760;margin-bottom:3px">${t}</div><div style="color:#555;line-height:1.5">${d}</div></div>`;
+  const cresc=N.cresceu?`<div style="background:#E9F8F1;border:1px solid #B7E4CF;border-radius:10px;padding:10px 14px;font-size:12px;color:#065F46"><strong>Rede em crescimento:</strong> de ${N.pontosAntes} para ${N.pontos} pontos de rádio e TV no ar desde ${N.rotAntes} (+${N.pontos-N.pontosAntes}).</div>`:'';
   g('relv-output').innerHTML=`
     <div style="background:linear-gradient(135deg,#1E0A3C 0%,#6B21A8 55%,#E879B0 100%);padding:24px 32px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:24px">
       <div style="display:flex;align-items:center;gap:14px">
@@ -16762,21 +16810,68 @@ function relvGerar(){
         <div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:3px">${mesNome}/${ano} · Nº ${numRel}</div>
       </div>
     </div>
-    <div style="padding:24px 32px 12px">
+    <div style="padding:22px 32px 6px">
+      <div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:#2A1760;letter-spacing:.3px;margin-bottom:6px">RESUMO EXECUTIVO</div>
+      <div style="height:1px;background:#EAD9FF;margin-bottom:12px"></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+        ${tile('Unidades ativas', String(un.length), '')}
+        ${tile('Média por unidade', fm(total/un.length), '')}
+        ${tile('Total vendido', fm(total), '')}
+        ${tile('Repasse à Vaapty ('+rep+'%)', fm(repasse), '', true)}
+      </div>
+    </div>
+    <div style="padding:14px 32px 12px">
       <div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:#2A1760;letter-spacing:.3px;margin-bottom:6px">📊 RECEITA POR UNIDADE · ${mesNome}/${ano}</div>
       <div style="height:1px;background:#EAD9FF;margin-bottom:10px"></div>
       <table style="width:100%;border-collapse:collapse;font-size:12px">
         <thead><tr style="background:#2A1760;color:#fff"><th style="padding:8px 12px;text-align:left;font-size:10px;letter-spacing:.5px;text-transform:uppercase">Unidade</th><th style="padding:8px 12px;text-align:right;font-size:10px;letter-spacing:.5px;text-transform:uppercase">Valor vendido/mês</th></tr></thead>
-        <tbody>${rows}<tr style="background:#2A1760;color:#fff;font-weight:700"><td style="padding:8px 12px">TOTAL VENDIDO</td><td style="padding:8px 12px;text-align:right;font-family:'DM Mono',monospace">R$ ${total.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td></tr></tbody>
+        <tbody>${rows}<tr style="background:#2A1760;color:#fff;font-weight:700"><td style="padding:8px 12px">TOTAL VENDIDO</td><td style="padding:8px 12px;text-align:right;font-family:'DM Mono',monospace">${fm(total)}</td></tr></tbody>
       </table>
     </div>
-    <div style="padding:8px 32px 22px">
+    <div style="padding:8px 32px 14px">
       <div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:#2A1760;letter-spacing:.3px;margin:8px 0 6px">💼 REPASSE DE COMISSÃO</div>
       <div style="height:1px;background:#EAD9FF;margin-bottom:12px"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
-        <div style="border:1px solid #EAD9FF;border-radius:10px;padding:14px;text-align:center"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Total Vendido</div><div style="font-size:22px;font-weight:800;color:#2A1760;margin-top:4px;font-family:'DM Mono',monospace">R$ ${total.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div></div>
-        <div style="background:linear-gradient(135deg,rgba(232,121,176,.10),rgba(155,114,207,.14));border:1px solid rgba(232,121,176,.3);border-radius:10px;padding:14px;text-align:center"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Repasse Vaapty (${rep}%)</div><div style="font-size:22px;font-weight:800;color:#E879B0;margin-top:4px;font-family:'DM Mono',monospace">R$ ${repasse.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div></div>
-        <div style="border:1px solid #EAD9FF;border-radius:10px;padding:14px;text-align:center"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Líquido MGB</div><div style="font-size:22px;font-weight:800;color:#059669;margin-top:4px;font-family:'DM Mono',monospace">R$ ${liquido.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div></div>
+        <div style="border:1px solid #EAD9FF;border-radius:10px;padding:14px;text-align:center"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Total Vendido</div><div style="font-size:22px;font-weight:800;color:#2A1760;margin-top:4px;font-family:'DM Mono',monospace">${fm(total)}</div></div>
+        <div style="background:linear-gradient(135deg,rgba(232,121,176,.10),rgba(155,114,207,.14));border:1px solid rgba(232,121,176,.3);border-radius:10px;padding:14px;text-align:center"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Repasse Vaapty (${rep}%)</div><div style="font-size:22px;font-weight:800;color:#E879B0;margin-top:4px;font-family:'DM Mono',monospace">${fm(repasse)}</div></div>
+        <div style="border:1px solid #EAD9FF;border-radius:10px;padding:14px;text-align:center"><div style="font-size:10px;color:#6B7280;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Líquido MGB</div><div style="font-size:22px;font-weight:800;color:#059669;margin-top:4px;font-family:'DM Mono',monospace">${fm(liquido)}</div></div>
+      </div>
+    </div>
+    <div style="padding:8px 32px 12px">
+      <div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:#2A1760;letter-spacing:.3px;margin:8px 0 6px">📈 A REDE MGB MÍDIA HOJE</div>
+      <div style="height:1px;background:#EAD9FF;margin-bottom:12px"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px">
+        ${num(N.pontos, 'pontos de rádio e TV no ar', N.radio+' de rádio · '+N.tv+' de TV'+(N.vaapty?' ('+N.vaapty+' Vaapty)':''))}
+        ${num(N.telas, 'telas em elevadores', 'Tela Vertical · '+N.condos+' condomínios em Londrina')}
+        ${num(N.total, 'pontos de mídia no total', 'rádios, TVs e telas somadas')}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(${N.fluxoLojas?3:2},1fr);gap:12px;margin-bottom:10px">
+        ${num('~'+nf(N.pessoasDia), 'pessoas por dia', 'diante das telas da Tela Vertical')}
+        ${num('~'+nf(N.impactosDia), 'impactos por dia', 'vezes em que uma tela é vista')}
+        ${N.fluxoLojas?num('~'+nf(N.fluxoLojas), 'clientes por dia', 'nas lojas com TV Vaapty'):''}
+      </div>
+      ${cresc}
+      <p style="font-size:10.5px;color:#6B7280;line-height:1.5;margin:8px 0 0">Como estimamos: moradores conforme cadastro dos condomínios, mais 20% de visitantes e prestadores, vendo a tela 3,5 vezes por dia; nos prédios comerciais, a circulação do mês com duas viagens por visita. Pontos de rádio e TV são as lojas e unidades com sistema ativo em ${mesNome}/${ano}.</p>
+    </div>
+    <div style="padding:8px 32px 12px">
+      <div style="font-family:Syne,sans-serif;font-size:13px;font-weight:700;color:#2A1760;letter-spacing:.3px;margin:8px 0 6px">⚡ POR QUE A TV NA LOJA FUNCIONA</div>
+      <div style="height:1px;background:#EAD9FF;margin-bottom:12px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;font-size:11.5px">
+        ${porque('Na hora do atendimento','Quem espera na loja vê a marca e os serviços da rede, sem distração.')}
+        ${porque('Padrão da rede','O mesmo conteúdo em todas as unidades, no padrão da franqueadora.')}
+        ${porque('Gestão à distância','A MGB troca e programa o conteúdo sem depender da equipe da loja.')}
+        ${porque('Suporte próprio','Equipe técnica da MGB acompanha as telas e atende cada unidade.')}
+      </div>
+    </div>
+    <div style="padding:8px 32px 22px">
+      <div style="background:linear-gradient(135deg,#1E0A3C,#6B21A8);border-radius:12px;padding:18px 22px;color:#fff;margin-top:8px">
+        <div style="font-family:Syne,sans-serif;font-size:12px;font-weight:700;color:#E879B0;letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px">MGB Mídia · Rádio, TV e telas em elevadores</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:10px">
+          <div><div style="font-family:Syne,sans-serif;font-size:26px;font-weight:800;color:#fff">+5 anos</div><div style="font-size:11px;color:rgba(255,255,255,.7);margin-top:2px">de mercado</div></div>
+          <div><div style="font-family:Syne,sans-serif;font-size:26px;font-weight:800;color:#fff">${N.pontos}</div><div style="font-size:11px;color:rgba(255,255,255,.7);margin-top:2px">pontos de rádio e TV no ar</div></div>
+          <div><div style="font-family:Syne,sans-serif;font-size:26px;font-weight:800;color:#fff">${N.telas}</div><div style="font-size:11px;color:rgba(255,255,255,.7);margin-top:2px">telas da Tela Vertical</div></div>
+        </div>
+        <p style="font-size:11.5px;color:rgba(255,255,255,.85);line-height:1.55;margin:0">Três frentes de mídia sob a mesma gestão: <strong>Rádio Interna</strong> e <strong>TV Interna</strong> em lojas e redes, e a <strong>Tela Vertical</strong>, rede de telas nos elevadores de condomínios de Londrina, empresa do Grupo Predial gerida pela MGB. Equipe técnica própria, manutenção contínua e conteúdo controlado de um só lugar.</p>
       </div>
     </div>
     <div style="background:#2A1760;color:#EAD9FF;padding:14px 32px;font-size:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
