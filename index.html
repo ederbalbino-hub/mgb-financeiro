@@ -904,9 +904,9 @@ body{-webkit-font-smoothing:antialiased}
   <img src="marca/mgb-logo-roxo.svg" alt="" width="117" height="60" style="display:block">
   <div style="font:600 13px system-ui,-apple-system,'Segoe UI',sans-serif;color:#5D5868;letter-spacing:.02em">Abrindo o hub…</div>
 </div>
-<!-- Abertura animada (20/12/2026): na primeira vez que o hub abre na aba, o véu vira uma abertura — fundo roxo, o logo
-     entra, e faixas diagonais (roxos + rosa do logo) varrem a tela revelando o hub ou a tela de entrar. Nas recargas
-     seguintes da mesma aba vale o véu rápido de sempre. Para rever: abrir com ?intro=1. Respeita "reduzir movimento". -->
+<!-- Abertura animada (20/12/2026): toda vez que o hub abre ou recarrega, o véu vira uma abertura — fundo roxo, o logo
+     entra, e faixas diagonais (roxos + rosa do logo) varrem a tela revelando o hub ou a tela de entrar.
+     Com "reduzir movimento" ligado no aparelho, vale o véu rápido antigo. -->
 <style id="mgb-veu-css">
 #mgb-veu.vi{background:transparent!important;display:block!important;overflow:hidden}
 #mgb-veu.vi .vi-f{position:absolute;top:0;left:0;width:100%;height:100%;will-change:clip-path}
@@ -924,9 +924,9 @@ body{-webkit-font-smoothing:antialiased}
   var veu=document.getElementById('mgb-veu'), saiu=false, carregou=false, perfil=false, intro=false, t0=Date.now(), H=document.documentElement;
   var MINIMO=2300;   // a abertura fica pelo menos isto na tela, para o logo terminar de entrar
   try{
-    var forcar=/[?&]intro=1(&|$)/.test(location.search), tpl=document.getElementById('mgb-veu-intro');
+    var tpl=document.getElementById('mgb-veu-intro');
     var calmo=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(veu&&tpl&&veu.animate&&!calmo&&(forcar||!sessionStorage.getItem('mgb_intro'))){
+    if(veu&&tpl&&veu.animate&&!calmo){   // toca em toda abertura e em toda recarga (Eder, 20/12)
       veu.innerHTML=tpl.innerHTML; veu.className='vi'; intro=true; H.classList.add('mgb-intro');
     }
   }catch(e){ intro=false; }
@@ -935,7 +935,6 @@ body{-webkit-font-smoothing:antialiased}
     if(saiu||!veu) return;
     if(intro){ var falta=MINIMO-(Date.now()-t0); if(falta>0){ setTimeout(sair,falta); return; } }
     saiu=true; veu.style.pointerEvents='none';
-    if(intro){ try{ sessionStorage.setItem('mgb_intro','1'); }catch(e){} }   // só marca quando a abertura chegou ao fim (o service worker pode recarregar a página no meio)
     if(!intro){ veu.style.opacity='0'; setTimeout(tirar,260); return; }
     // mgb-abriu avisa a tela de entrar (acesso.js) que é hora de subir o formulário e as ondas
     H.classList.remove('mgb-intro'); H.classList.add('mgb-abriu'); setTimeout(function(){ H.classList.remove('mgb-abriu'); },3700);
