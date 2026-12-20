@@ -912,9 +912,9 @@ body{-webkit-font-smoothing:antialiased}
 #mgb-veu.vi .vi-f{position:absolute;top:0;left:0;width:100%;height:100%;will-change:clip-path}
 #mgb-veu.vi .vi-logo{position:absolute;left:50%;top:50%;width:240px;max-width:56vw;transform:translate(-50%,-50%)}
 #mgb-veu.vi .vi-logo svg{display:block;width:100%;height:auto;overflow:visible}
-#vi-mgb{animation:viSobe .6s cubic-bezier(.2,.8,.2,1) .12s both}
-#vi-midia{animation:viSobe .6s cubic-bezier(.2,.8,.2,1) .5s both}
-#vi-ponto{transform-box:fill-box;transform-origin:center;animation:viPonto .5s cubic-bezier(.3,1.6,.5,1) .42s both}
+#vi-mgb{animation:viSobe .85s cubic-bezier(.2,.8,.2,1) .15s both}
+#vi-midia{animation:viSobe .85s cubic-bezier(.2,.8,.2,1) .7s both}
+#vi-ponto{transform-box:fill-box;transform-origin:center;animation:viPonto .6s cubic-bezier(.3,1.6,.5,1) .6s both}
 @keyframes viSobe{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes viPonto{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
 </style>
@@ -922,7 +922,7 @@ body{-webkit-font-smoothing:antialiased}
 <script>
 (function(){
   var veu=document.getElementById('mgb-veu'), saiu=false, carregou=false, perfil=false, intro=false, t0=Date.now(), H=document.documentElement;
-  var MINIMO=1700;   // a abertura fica pelo menos isto na tela, para o logo terminar de entrar
+  var MINIMO=2300;   // a abertura fica pelo menos isto na tela, para o logo terminar de entrar
   try{
     var forcar=/[?&]intro=1(&|$)/.test(location.search), tpl=document.getElementById('mgb-veu-intro');
     var calmo=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -938,22 +938,22 @@ body{-webkit-font-smoothing:antialiased}
     if(intro){ try{ sessionStorage.setItem('mgb_intro','1'); }catch(e){} }   // só marca quando a abertura chegou ao fim (o service worker pode recarregar a página no meio)
     if(!intro){ veu.style.opacity='0'; setTimeout(tirar,260); return; }
     // mgb-abriu avisa a tela de entrar (acesso.js) que é hora de subir o formulário e as ondas
-    H.classList.remove('mgb-intro'); H.classList.add('mgb-abriu'); setTimeout(function(){ H.classList.remove('mgb-abriu'); },2800);
+    H.classList.remove('mgb-intro'); H.classList.add('mgb-abriu'); setTimeout(function(){ H.classList.remove('mgb-abriu'); },3700);
     try{
       var logo=veu.querySelector('.vi-logo'), fx=veu.querySelectorAll('.vi-f'), n=fx.length;
       var alvo=document.querySelector('#mgb-login .mgb-marca img'), a=alvo&&alvo.getBoundingClientRect(), l=logo&&logo.getBoundingClientRect();
       if(logo&&a&&a.width&&l.width){   // tela de entrar: o logo viaja do centro até o lugar dele no painel roxo
         var dx=(a.left+a.width/2)-(l.left+l.width/2), dy=(a.top+a.height/2)-(l.top+l.height/2);
-        logo.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale('+(a.width/l.width)+')'}],{duration:900,delay:80,easing:'cubic-bezier(.7,0,.2,1)',fill:'forwards'});
+        logo.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale('+(a.width/l.width)+')'}],{duration:1250,delay:100,easing:'cubic-bezier(.7,0,.2,1)',fill:'forwards'});
       } else if(logo) logo.animate([{opacity:1,transform:'translate(-50%,-50%)'},{opacity:0,transform:'translate(-50%,-85%)'}],{duration:380,easing:'ease-in',fill:'forwards'});
       for(var i=0;i<n;i++){
         var ordem=n-1-i, inclina=60+Math.min(ordem,2)*16;      // a faixa de cima (roxo escuro) sai primeiro; cada uma um pouco mais deitada; a rosa é só um filete atrás da última
         fx[i].animate([
           {clipPath:'polygon('+(-inclina-5)+'% 0,220% 0,220% 100%,-5% 100%)'},
           {clipPath:'polygon(105% 0,220% 0,220% 100%,'+(105+inclina)+'% 100%)'}
-        ],{duration:950,delay:120+Math.min(ordem,2)*120+(ordem>2?45:0),easing:'cubic-bezier(.7,0,.2,1)',fill:'forwards'});
+        ],{duration:1300,delay:150+Math.min(ordem,2)*165+(ordem>2?60:0),easing:'cubic-bezier(.7,0,.2,1)',fill:'forwards'});
       }
-      setTimeout(tirar,1700);
+      setTimeout(tirar,2300);
     }catch(e){ veu.style.opacity='0'; setTimeout(tirar,260); }
   }
   function talvez(){ if(carregou&&perfil) setTimeout(sair,60); }
@@ -17547,7 +17547,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="lancar.js?v=20261215"></script>
 <script src="dialogo.js?v=20261201a"></script>
 <script src="novo.js?v=20261215"></script>
-<script src="acesso.js?v=20261220"></script>
+<script src="acesso.js?v=20261220b"></script>
 <script src="inicio.js?v=20261218"></script>
 <script src="faturamento.js?v=20261215"></script>
 <script src="financeiro.js?v=20261215"></script>

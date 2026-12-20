@@ -246,10 +246,10 @@
       '#mgb-login .mgb-marca small{color:#E9E3FB}' +
       '@media (max-width:640px){#mgb-login .mgb-marca .mgb-ondas{left:auto;width:62%;height:100%}}' +
       'html.mgb-intro #mgb-login form,html.mgb-intro #mgb-login .mgb-marca>*{opacity:0}' +
-      'html.mgb-abriu #mgb-login form{animation:mgbSobe .75s cubic-bezier(.2,.8,.2,1) .55s both}' +
-      'html.mgb-abriu #mgb-login .mgb-marca>*{animation:mgbSobe .7s cubic-bezier(.2,.8,.2,1) .3s both}html.mgb-abriu #mgb-login .mgb-marca>div{animation-delay:.42s}html.mgb-abriu #mgb-login .mgb-marca>small{animation-delay:.54s}' +
-      'html.mgb-abriu #mgb-login .mgb-marca>.mgb-ondas,html.mgb-abriu #mgb-login .mgb-marca>img{animation:none;opacity:1}html.mgb-abriu #mgb-login .mgb-ondas path{animation:mgbOnda 1.1s cubic-bezier(.2,.8,.2,1) .15s both}' +
-      'html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(2){animation-delay:.25s}html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(3){animation-delay:.33s}html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(4){animation-delay:.43s}' +
+      'html.mgb-abriu #mgb-login form{animation:mgbSobe .95s cubic-bezier(.2,.8,.2,1) .8s both}' +
+      'html.mgb-abriu #mgb-login .mgb-marca>*{animation:mgbSobe .9s cubic-bezier(.2,.8,.2,1) .45s both}html.mgb-abriu #mgb-login .mgb-marca>div{animation-delay:.6s}html.mgb-abriu #mgb-login .mgb-marca>small{animation-delay:.75s}' +
+      'html.mgb-abriu #mgb-login .mgb-marca>.mgb-ondas,html.mgb-abriu #mgb-login .mgb-marca>img{animation:none;opacity:1}html.mgb-abriu #mgb-login .mgb-ondas path{animation:mgbOnda 1.45s cubic-bezier(.2,.8,.2,1) .2s both}' +
+      'html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(2){animation-delay:.33s}html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(3){animation-delay:.44s}html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(4){animation-delay:.57s}' +
       '@keyframes mgbSobe{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}@keyframes mgbOnda{from{transform:translateY(100%)}to{transform:none}}' +
       '#mgb-login .ok{color:#15803D;background:#E8F6EE;border-radius:10px;padding:10px 12px;font-size:14px}#mgb-login .link{background:none;border:0;min-height:0;height:auto;padding:0;color:#4E38B2;font-weight:600;font-size:13px;text-decoration:underline;cursor:pointer;align-self:flex-start;padding:10px 0;min-height:40px}' +
       '#mgb-login .mgb-senha-cx{position:relative;display:block}#mgb-login .mgb-senha-cx input{width:100%;box-sizing:border-box;padding-right:96px}' +
