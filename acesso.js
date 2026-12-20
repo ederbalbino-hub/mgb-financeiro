@@ -240,6 +240,17 @@
       '#mgb-login button{min-height:48px;border:0;border-radius:10px;background:#4E38B2;color:#fff;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}#mgb-login button:hover{background:#2A1760}' +
       '#mgb-login button[disabled]{opacity:.6;cursor:wait}#mgb-login .erro:not(:empty){color:#B42318;background:#FDECEA;border-radius:10px;padding:10px 12px;font-size:14px}' +
       '@media (max-width:640px){#mgb-login{align-content:flex-start}#mgb-login .mgb-lado{padding:20px 16px;align-items:flex-start}#mgb-login .mgb-marca{padding:14px 20px;min-height:0;gap:10px;flex:0 0 100%;width:100%;flex-direction:row;align-items:center;justify-content:flex-start}#mgb-login .mgb-marca img{width:84px;height:auto}#mgb-login .mgb-marca h2{font-size:17px}#mgb-login .mgb-marca p,#mgb-login .mgb-marca small{display:none}#mgb-login form{padding:24px 20px}}' +
+      // Abertura animada (20/12/2026): ondas no painel roxo + formulário que sobe quando o véu de abertura sai (classes mgb-intro/mgb-abriu vêm do index.html).
+      '#mgb-login .mgb-marca{position:relative;overflow:hidden}#mgb-login .mgb-marca>*{position:relative;z-index:1}' +
+      '#mgb-login .mgb-marca .mgb-ondas{position:absolute;z-index:0;left:0;right:0;bottom:0;width:100%;height:40%;display:block;pointer-events:none}' +
+      '#mgb-login .mgb-marca small{color:#E9E3FB}' +
+      '@media (max-width:640px){#mgb-login .mgb-marca .mgb-ondas{left:auto;width:62%;height:100%}}' +
+      'html.mgb-intro #mgb-login form,html.mgb-intro #mgb-login .mgb-marca>*{opacity:0}' +
+      'html.mgb-abriu #mgb-login form{animation:mgbSobe .75s cubic-bezier(.2,.8,.2,1) .55s both}' +
+      'html.mgb-abriu #mgb-login .mgb-marca>*{animation:mgbSobe .7s cubic-bezier(.2,.8,.2,1) .3s both}html.mgb-abriu #mgb-login .mgb-marca>div{animation-delay:.42s}html.mgb-abriu #mgb-login .mgb-marca>small{animation-delay:.54s}' +
+      'html.mgb-abriu #mgb-login .mgb-marca>.mgb-ondas,html.mgb-abriu #mgb-login .mgb-marca>img{animation:none;opacity:1}html.mgb-abriu #mgb-login .mgb-ondas path{animation:mgbOnda 1.1s cubic-bezier(.2,.8,.2,1) .15s both}' +
+      'html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(2){animation-delay:.25s}html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(3){animation-delay:.33s}html.mgb-abriu #mgb-login .mgb-ondas path:nth-child(4){animation-delay:.43s}' +
+      '@keyframes mgbSobe{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}@keyframes mgbOnda{from{transform:translateY(100%)}to{transform:none}}' +
       '#mgb-login .ok{color:#15803D;background:#E8F6EE;border-radius:10px;padding:10px 12px;font-size:14px}#mgb-login .link{background:none;border:0;min-height:0;height:auto;padding:0;color:#4E38B2;font-weight:600;font-size:13px;text-decoration:underline;cursor:pointer;align-self:flex-start;padding:10px 0;min-height:40px}' +
       '#mgb-login .mgb-senha-cx{position:relative;display:block}#mgb-login .mgb-senha-cx input{width:100%;box-sizing:border-box;padding-right:96px}' +
       '#mgb-login .mgb-ver{position:absolute;right:6px;top:6px;min-height:36px;height:36px;padding:0 12px;background:#F1EEFA;color:#3E2B9E;font-size:14px;font-weight:600}#mgb-login .mgb-ver:hover{background:#E4DEF7}' +
@@ -667,7 +678,8 @@
     if (!el) { el = doc.createElement('div'); el.id = 'mgb-login'; doc.body.appendChild(el); }
     el.innerHTML = '<section class="mgb-marca"><img src="marca/mgb-logo-branco.svg" alt="MGB Mídia" width="140" height="72">' +
       '<div><h2>Hub MGB</h2><p>Faturamento, financeiro, clientes e Tela Vertical num lugar só.</p></div>' +
-      '<small>Acesso só para a equipe MGB. Sessão de 12 horas.</small></section>' +
+      '<small>Acesso só para a equipe MGB. Sessão de 12 horas.</small>' +
+      '<svg class="mgb-ondas" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true"><path fill="#3A2488" d="M0 110C150 30 300 150 600 50V300H0Z"/><path fill="#E879B0" d="M0 178C140 108 330 228 600 118V300H0Z"/><path fill="#6C55DB" d="M0 190C150 124 330 240 600 134V300H0Z"/><path fill="#4E38B2" d="M0 236C180 176 380 286 600 196V300H0Z"/></svg></section>' +
       '<div class="mgb-lado"><form novalidate>' + html + '</form></div>';
     return el;
   }
