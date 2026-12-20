@@ -534,6 +534,10 @@
         return pend.reduce(function (p, x) {
           return p.then(function (k) {
             return fetch(ASSINAFY + '?action=status&docId=' + encodeURIComponent(x[2].aditivo.docId)).then(function (r) { return r.json(); }).then(function (j) {
+              if (j && !j.assinado && Array.isArray(j.faltam)) {   // quem falta assinar o aditivo
+                var antes = JSON.stringify([x[2].aditivo.falta || null, x[2].aditivo.ja || null]); x[2].aditivo.falta = j.faltam; x[2].aditivo.ja = j.assinaram || [];
+                if (JSON.stringify([x[2].aditivo.falta, x[2].aditivo.ja]) !== antes && typeof global.scheduleSave === 'function') global.scheduleSave();
+              }
               if (!j || !j.assinado) return k;
               x[2].aditivo.assinadoEm = new Date().toISOString(); aplicarAditivo(x[0], x[1], x[2]); return k + 1;
             }, function () { return k; });
@@ -715,7 +719,9 @@
         var info = (ci[a.mod] || {})[a.nome] || {}, tel = String(info.tel || '').replace(/\D/g, ''), url = a.tipo === 'aditivo' ? '' : info.contratoEnviadoUrl;
         var dias = a.dias == null ? 'data de envio não registrada' : a.dias === 0 ? 'enviado hoje' : 'enviado há ' + (a.dias === 1 ? '1 dia' : a.dias + ' dias');
         return '<div class="flx-lin' + (a.dias != null && a.dias >= 7 ? ' flx-velho' : '') + '"><div><b>' + esc(a.nome) + '</b><span>' + esc(ROT_MOD[a.mod] || a.mod) + ' · ' + (a.tipo === 'aditivo' ? 'aditivo de renovação' : 'contrato') + ' · ' + esc(dias) +
-          (info.email ? ' · ' + esc(info.email) : '') + '</span></div><div class="flx-acs">' +
+          (info.email ? ' · ' + esc(info.email) : '') + '</span>' +
+          (a.falta && a.falta.length ? '<span class="flx-falta">Falta assinar: <b>' + esc(a.falta.join(', ')) + '</b>' + (a.ja && a.ja.length ? ' · já assinou: ' + esc(a.ja.join(', ')) : '') + '</span>' : '') +
+          '</div><div class="flx-acs">' +
           (tel ? '<a class="flx-btn2" href="https://wa.me/55' + tel + '?text=' + encodeURIComponent('Olá! Passando para lembrar do ' + (a.tipo === 'aditivo' ? 'aditivo' : 'contrato') + ' da MGB que enviamos para assinatura por e-mail (Assinafy). Qualquer dúvida, estou à disposição.') + '" target="_blank" rel="noopener">Lembrar no WhatsApp</a>' : '') +
           (url && /^https:\/\//.test(url) ? '<a class="flx-btn2" href="' + esc(url) + '" target="_blank" rel="noopener">Ver documento</a>' : '') +
           '<button type="button" class="flx-btn2" data-fa="ficha:' + i + '">Ficha</button></div></div>';
@@ -773,6 +779,7 @@
       '.flx-larga{max-width:760px;max-height:86vh;overflow:auto}.flx-cab{display:flex;justify-content:space-between;align-items:center;gap:12px}' +
       '.flx-lista{display:flex;flex-direction:column;margin-top:12px;border-top:1px solid #E4DFF0}.flx-lin{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #E4DFF0}' +
       '.flx-lin>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}.flx-lin b{font-size:15px}.flx-lin span{font-size:13px;color:#5D5868}.flx-velho b::after{content:" · há mais de uma semana";color:#B45309;font-weight:600;font-size:12.5px}' +
+      '.flx-lin span.flx-falta{color:#B45309}.flx-lin span.flx-falta b{font-size:13px}' +
       '.flx-acs{display:flex;gap:6px;flex-wrap:wrap}.flx-acs .flx-btn2{padding:7px 12px;font-size:12.5px;text-decoration:none;color:#4E38B2;border-color:#CFC7E6}' +
       '.flx-tres{grid-template-columns:140px 160px 1fr}@media (max-width:600px){.flx-tres{grid-template-columns:1fr}}.flx-okv{color:#15803D!important}' +
       '.flx-dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:480px){.flx-dupla{grid-template-columns:1fr}}' +

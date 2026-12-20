@@ -994,7 +994,7 @@
         if (!info) {
           if (!clientesInfo[modId]) clientesInfo[modId] = {};                                    // eslint-disable-line no-undef
           info = clientesInfo[modId][nome] || (clientesInfo[modId][nome] = { fantasia: nome }); // eslint-disable-line no-undef
-          info.assinafyDocId = j.docId; info.assinadoEm = null;
+          info.assinafyDocId = j.docId; info.assinadoEm = null; delete info.assinaturaBaixa; delete info.assinaturaFalta; delete info.assinaturaJa;   // contrato novo volta para a lista de assinaturas
         }
         info.assinafyEnviadoEm = new Date().toISOString(); info.pastaDrive = pastaDrive(modId, nome);
         if (j.urlEnviado) info.contratoEnviadoUrl = j.urlEnviado;

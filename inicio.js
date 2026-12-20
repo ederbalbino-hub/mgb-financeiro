@@ -113,11 +113,13 @@
       Object.keys(info[mod] || {}).forEach(function (nome) {
         var i = info[mod][nome]; if (!i || typeof i !== 'object') return;
         var pend = [];
-        if (i.assinafyDocId && !i.assinadoEm) pend.push({ tipo: 'contrato', em: i.assinafyEnviadoEm });
-        if (i.aditivo && i.aditivo.docId && !i.aditivo.assinadoEm) pend.push({ tipo: 'aditivo', em: i.aditivo.enviadoEm });
+        // assinaturaBaixa (20/12/2026): posta sozinha quando o documento não existe mais na Assinafy (404) — nunca seria assinado.
+        // Não há baixa manual de propósito: a lista serve para cobrar quem falta. assinaturaFalta/Ja = nomes que a Assinafy devolve.
+        if (i.assinafyDocId && !i.assinadoEm && !i.assinaturaBaixa) pend.push({ tipo: 'contrato', em: i.assinafyEnviadoEm, falta: i.assinaturaFalta, ja: i.assinaturaJa });
+        if (i.aditivo && i.aditivo.docId && !i.aditivo.assinadoEm && !i.aditivo.baixa) pend.push({ tipo: 'aditivo', em: i.aditivo.enviadoEm, falta: i.aditivo.falta, ja: i.aditivo.ja });
         pend.forEach(function (p) {
           var dias = p.em ? Math.max(0, Math.floor((t - new Date(p.em).getTime()) / 86400000)) : null;
-          out.push({ mod: mod, nome: nome, tipo: p.tipo, dias: dias });
+          out.push({ mod: mod, nome: nome, tipo: p.tipo, dias: dias, falta: Array.isArray(p.falta) ? p.falta : [], ja: Array.isArray(p.ja) ? p.ja : [] });
         });
       });
     });
@@ -241,7 +243,7 @@
       'Cobrar', 'fatv:' + antes[0].comp, !fat.vencidos, [['Caiu um Pix', 'ir:pix']]));
     var assin = aguardandoAssinatura(ler('clientesInfo', {}), hoje);
     if (assin.length) itens.push(item('#B45309', plural(assin.length, 'contrato aguardando assinatura', 'contratos aguardando assinatura'),
-      esc(assin.slice(0, 4).map(function (a) { return a.nome + (a.tipo === 'aditivo' ? ' (aditivo)' : '') + (a.dias != null ? ' · ' + (a.dias === 1 ? '1 dia' : a.dias + ' dias') : ''); }).join(', ')) + (assin.length > 4 ? '…' : '') +
+      esc(assin.slice(0, 4).map(function (a) { return a.nome + (a.tipo === 'aditivo' ? ' (aditivo)' : '') + (a.falta.length ? ' — falta ' + a.falta.join(' e ') + ' assinar' : a.dias != null ? ' · ' + (a.dias === 1 ? '1 dia' : a.dias + ' dias') : ''); }).join('; ')) + (assin.length > 4 ? '…' : '') +
       ' · o hub confere sozinho de tempos em tempos', 'Ver lista', 'assinlista', false, [['Conferir agora', 'assin']]));
     var contas = []; try { contas = global.MGBFinanceiro && global.MGBFinanceiro.contasAvisar ? global.MGBFinanceiro.contasAvisar(hoje) : []; } catch (e) { contas = []; }
     var contasVenc = contas.filter(function (c) { return c.venc.dias <= 0; });

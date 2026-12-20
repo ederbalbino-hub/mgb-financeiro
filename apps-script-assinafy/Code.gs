@@ -229,7 +229,20 @@ function enviarParaAssinatura_(nomeDoc, html, signatarios, mensagem, pasta) {
 function consultarStatus_(docId) {
   if (!docId) throw new Error('Falta docId.');
   const doc = assinafyReq_('get', '/documents/' + docId);
-  return { status: doc.status || '?', assinado: !!(doc.artifacts && doc.artifacts.certificated) };
+  const out = { status: doc.status || '?', assinado: !!(doc.artifacts && doc.artifacts.certificated) };
+  // 20/12/2026: quem já assinou e quem falta (o hub mostra "falta Fulano assinar" na lista de assinaturas).
+  // A Assinafy devolve isso em assignment.summary.signers[].completed (ou assignment.signers[].completed).
+  // Só responde quando o campo "completed" veio de fato, para nunca acusar de "falta" quem já assinou.
+  try {
+    const a = doc.assignment || {};
+    const lista = (a.summary && a.summary.signers && a.summary.signers.length) ? a.summary.signers : (a.signers || []);
+    if (lista.length && lista.some(function (s) { return typeof s.completed === 'boolean'; })) {
+      const nome = function (s) { return String(s.full_name || s.email || '').trim(); };
+      out.faltam = lista.filter(function (s) { return s.completed !== true; }).map(nome).filter(String);
+      out.assinaram = lista.filter(function (s) { return s.completed === true; }).map(nome).filter(String);
+    }
+  } catch (e) {}
+  return out;
 }
 
 function baixarAssinado_(docId) {

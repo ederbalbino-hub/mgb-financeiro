@@ -4495,14 +4495,14 @@ window.mgbContratoEnviado=function(mod,nome,docId){
     let key=Object.keys(clientesInfo[mod]).find(k=>fNormNome(k)===alvo)
       ||Object.keys(clientesInfo[mod]).find(k=>{ const i=clientesInfo[mod][k]||{}; return fNormNome(i.razao||'')===alvo||fNormNome(i.fantasia||'')===alvo; });
     if(!key){ key=nome; clientesInfo[mod][key]={fantasia:nome}; }
-    const info=clientesInfo[mod][key]; info.assinafyDocId=docId; info.assinadoEm=null;
+    const info=clientesInfo[mod][key]; info.assinafyDocId=docId; info.assinadoEm=null; delete info.assinaturaBaixa; delete info.assinaturaFalta; delete info.assinaturaJa;
     (info.jornada=info.jornada||[]).push({em:new Date().toISOString(),texto:'Contrato enviado para assinatura (Assinafy)'});
     scheduleSave(); try{ buildLeads(); }catch(e){}
     return info;
   }catch(e){ console.warn('mgbContratoEnviado',e); }
 };
 async function mgbConferirAssinaturas(){
-  let n=0; const nomes=[];
+  let n=0, sumiu=0; const nomes=[];
   for(const mod of Object.keys(clientesInfo||{})){
     if(mod.charAt(0)==='_') continue;
     for(const nome of Object.keys(clientesInfo[mod]||{})){
@@ -4510,10 +4510,14 @@ async function mgbConferirAssinaturas(){
       try{
         const r=await fetch(MGB_ASSINAFY_URL+'?action=status&docId='+encodeURIComponent(info.assinafyDocId)); const j=await r.json();
         if(j&&j.assinado){ info.assinadoEm=new Date().toISOString(); (info.jornada=info.jornada||[]).push({em:info.assinadoEm,texto:'Contrato assinado por todos ✅'}); n++; nomes.push(nome); }
+        // documento apagado na Assinafy (404) nunca vai ser assinado: sai das pendências sozinho (20/12/2026)
+        else if(j&&Array.isArray(j.faltam)){ const antes=JSON.stringify([info.assinaturaFalta||null,info.assinaturaJa||null]); info.assinaturaFalta=j.faltam; info.assinaturaJa=j.assinaram||[]; if(JSON.stringify([info.assinaturaFalta,info.assinaturaJa])!==antes) sumiu++; }   // quem falta assinar (mostrado na lista e no Início)
+        else if(j&&!info.assinaturaBaixa&&/recusou \(404\)/.test(String(j.erro||''))){ const em=new Date().toISOString(); info.assinaturaBaixa={em,por:'',motivo:'404'}; (info.jornada=info.jornada||[]).push({em,texto:'Contrato: o documento não existe mais na Assinafy — saiu da lista de assinaturas'}); sumiu++; }
       }catch(e){}
     }
   }
   if(n){ try{ scheduleSave(); }catch(e){} try{ buildLeads(); }catch(e){} try{ leadToast('✅ Contrato assinado: '+nomes.join(', ')); }catch(e){} }
+  else if(sumiu){ try{ scheduleSave(); }catch(e){} }
   return n;
 }
 window.mgbConferirAssinaturas=mgbConferirAssinaturas; // fluxos.js: "Conferir agora" e conferência de tempos em tempos
@@ -17545,9 +17549,9 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 </script>
 <script src="lancar.js?v=20261215"></script>
 <script src="dialogo.js?v=20261201a"></script>
-<script src="novo.js?v=20261215"></script>
+<script src="novo.js?v=20261220"></script>
 <script src="acesso.js?v=20261220b"></script>
-<script src="inicio.js?v=20261218"></script>
+<script src="inicio.js?v=20261220"></script>
 <script src="faturamento.js?v=20261215"></script>
 <script src="financeiro.js?v=20261215"></script>
 <script src="funil.js?v=20261208"></script>
@@ -17558,7 +17562,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="telas2.js?v=20261216"></script>
 <script src="painel.js?v=20261216"></script>
 <script src="historico.js?v=20261127"></script>
-<script src="fluxos.js?v=20261215"></script>
+<script src="fluxos.js?v=20261220"></script>
 <script src="assistente.js?v=20261208"></script>
 <script src="usabilidade.js?v=20261204a"></script>
 <script src="compacto.js?v=20261130b"></script>

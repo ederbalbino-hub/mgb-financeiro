@@ -77,6 +77,15 @@ test("Início: contratos e aditivos aguardando assinatura, com dias desde o envi
   assert.deepEqual(r.map((x) => [x.nome, x.tipo, x.dias]), [["A", "contrato", 7], ["C", "aditivo", 1]]);
 });
 
+test("Início: documento apagado na Assinafy sai das pendências; quem falta assinar vem junto", () => {
+  const info = {
+    radio: { A: { assinafyDocId: "1", assinaturaBaixa: { em: "2026-12-20T10:00:00Z", motivo: "404" } }, B: { assinafyDocId: "2", assinaturaFalta: ["Loja B"], assinaturaJa: ["MGB"] } },
+    elev: { C: { assinafyDocId: "3" } },
+  };
+  const r = I.aguardandoAssinatura(info, new Date("2026-12-20T12:00:00Z"));
+  assert.deepEqual(r.map((x) => [x.nome, x.falta, x.ja]), [["B", ["Loja B"], ["MGB"]], ["C", [], []]]);
+});
+
 test("fim do contrato: conta da assinatura; sem assinatura, do mês em que começa a pagar", () => {
   assert.deepEqual(C.fimContrato({ meses: 12, assinadoEm: "2026-11-20T15:00:00", inicio: "2026-12" }), { data: "2027-11-19", ref: 2027 * 12 + 10, de: "assinatura" });
   assert.equal(C.fimContrato({ meses: 12, inicio: "2026-12" }).data, "2027-11-30");
