@@ -45,7 +45,8 @@
       rotulo: 'Meu dia',
       // 11/10: Cobrança Mensal (aba Tela Vertical = relatório ao sócio) e Contratos voltam ao Meu dia.
       paginas: ['home', 'leads', 'midiakit', 'apresmgb', 'sindicos', 'propvaapty', 'planotaroba', 'overview', 'custos',
-        'contabilidade', 'operacional:contratos', 'operacional:telavertical', 'relatorios', 'radioops', 'planocaixa', 'pessoal', 'clientes', 'inteligencia'],
+        'contabilidade', 'operacional:contratos', 'operacional:telavertical', 'relatorios', 'radioops', 'planocaixa', 'pessoal', 'clientes', 'inteligencia',
+        'ferramentas'], // 21/12: Ferramentas também no Meu dia (pedido do Eder; no app do celular o modo padrão é Meu dia)
       extras: ['valores', 'pessoal', 'ropsResumo', 'ropsPainel', 'ropsAlerta', 'renovacao', 'novo']
     },
     // Revisão do Eder (10/10): Rádio Ops só o resumo do mês; Ferramentas só o Backup;

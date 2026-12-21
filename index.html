@@ -21,8 +21,8 @@ window.coi={shouldRegister:()=>localStorage.getItem('mgb_coi')==='1',shouldDereg
 <!-- BUILD: 2026-06-23 marcar-pago-fix -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Atalho na tela de início do celular (21/12/2026): ícone próprio e abre sem a barra do navegador. -->
-<link rel="manifest" href="hub.webmanifest">
-<link rel="apple-touch-icon" href="marca/hub-icone-180.png">
+<link rel="manifest" href="hub.webmanifest?v=2">
+<link rel="apple-touch-icon" href="marca/hub-icone-180.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub MGB">
@@ -894,7 +894,7 @@ body{-webkit-font-smoothing:antialiased}
 .home-logo-text{font-size:32px}
 .home-logo-sub{margin-top:8px;font-size:10px}
 .home-logo-img{display:block;width:156px;height:auto}
-.logo-img{display:block;width:78px;height:auto;margin-bottom:6px}
+.logo-img{display:block;width:104px;height:auto;margin-bottom:6px}
 .shell.sb-collapsed .logo-img{width:40px}
 .home-welcome{font-size:22px;margin:14px 0 2px}
 .home-date-txt{margin-bottom:14px}
@@ -991,7 +991,7 @@ body{-webkit-font-smoothing:antialiased}
 <!-- SIDEBAR -->
 <aside class="sidebar" id="sidebar">
   <div class="logo-area">
-    <img class="logo-img" src="marca/mgb-logo-roxo.svg" alt="MGB Mídia" width="78" height="40">
+    <img class="logo-img" src="marca/mgb-logo-roxo.svg" alt="MGB Mídia — voltar ao Início" title="Voltar ao Início" width="104" height="54" role="button" tabindex="0" style="cursor:pointer" onclick="goPage('home')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goPage('home')}">
     <div class="logo-name">Plataforma</div>
     <div class="logo-sub">Gestão financeira e operacional</div>
   </div>
@@ -17560,7 +17560,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="lancar.js?v=20261215"></script>
 <script src="dialogo.js?v=20261201a"></script>
 <script src="novo.js?v=20261220"></script>
-<script src="acesso.js?v=20261220b"></script>
+<script src="acesso.js?v=20261221"></script>
 <script src="inicio.js?v=20261220"></script>
 <script src="faturamento.js?v=20261215"></script>
 <script src="financeiro.js?v=20261215"></script>
