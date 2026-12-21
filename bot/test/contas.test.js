@@ -180,3 +180,15 @@ test("contrato que muda de valor: o histórico fica com o valor antigo (Léo, 32
   assert.equal(c.recOfMes("radio", "Leo Cosméticos", 2027, 2), 8712);
   assert.equal(c.recAjustarValor("radio", "Leo Cosméticos", 8712, "2027-04"), false);
 });
+
+test("comissão do vendedor: digita R$ ou %, o outro lado sai da base (21/12)", () => {
+  const c = novoCtx(base());
+  assert.deepEqual({ ...c.leadComissaoCalc("valor", 25, 250) }, { tipo: "valor", num: 25, valor: 25, pct: 10 });
+  assert.deepEqual({ ...c.leadComissaoCalc("pct", 10, 250) }, { tipo: "pct", num: 10, pct: 10, valor: 25 });
+  assert.equal(c.leadComissaoCalc("valor", 50, 149.9).pct, 33.36);
+  assert.equal(c.leadComissaoCalc("valor", 50, 0).pct, 0);          // sem valor do lead não inventa porcentagem
+  assert.equal(c.leadComissaoCalc("pct", 0, 250).tipo, "");          // vazio = sem comissão
+  // o valor do lead mudou depois: o que foi digitado fica, o outro lado acompanha
+  assert.equal(c.leadComissaoDe({ vendedor: "Leandro", valor: 500, comissao: { tipo: "pct", num: 10 } }).valor, 50);
+  assert.equal(c.leadComissaoDe({ valor: 500, comissao: { tipo: "pct", num: 10 } }).valor, 0);   // sem vendedor, sem comissão
+});

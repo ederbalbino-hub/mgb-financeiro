@@ -22,7 +22,7 @@ function linha(nome) { const m = new RegExp('^function ' + nome + '\\s*\\(', 'm'
 const FUNCS = ['mesLocal', 'diaLocal', 'ymKey', 'impostoIss', 'impostoSimples', 'impostoAliq', 'impostoRotulo', 'impostoDoMes', 'fFatAliqIss', 'fFatModMensal', 'pesValorNoMes', 'pesPulou', 'pessoalRecMes', 'pessoalDespMes',
   'anuncRecByTelaMes', 'recOfMes', 'recModMes', 'finYear', 'finGetRecPrevista', 'receitaOficialMes', 'finGetRec', 'despPagKey',
   'coletaDespesasMes', 'despesaTotalMes', 'despesaTotalMesMod', 'finGetDesp', 'elevInvestTotais', 'elevInvestidoDoItem', 'elevImpostoMes', 'elevAbertosMes', 'elevInadimplentes', 'elevMesResumo', 'fFatBoleto', 'fFatKey', 'fFatGuardar', 'fFatNoContrato',
-  'relAnualDados', 'despCompIsAtivo', 'contratosLista', 'leadContratoLer', 'leadContratoUltimoMes', 'numExtensoAte120', 'modMensal', 'recMensalMap', 'recMensalGet', 'recMensalSet', 'recTarobaGetMes', 'recTarobaSetMes', 'tarobaRecMap', 'tarobaLimparMapa', 'recPagKey', 'recDefault', 'coletaClientesMes', 'recValorNoMes', 'recAjustarValor'];
+  'relAnualDados', 'despCompIsAtivo', 'contratosLista', 'leadContratoLer', 'leadComissaoCalc', 'leadComissaoDe', 'leadContratoUltimoMes', 'numExtensoAte120', 'modMensal', 'recMensalMap', 'recMensalGet', 'recMensalSet', 'recTarobaGetMes', 'recTarobaSetMes', 'tarobaRecMap', 'tarobaLimparMapa', 'recPagKey', 'recDefault', 'coletaClientesMes', 'recValorNoMes', 'recAjustarValor'];
 
 function novoCtx(estado) {
   const MGBFinancas = require(path.join(REPO, 'financas.js'));

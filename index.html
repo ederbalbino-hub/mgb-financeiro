@@ -4872,6 +4872,7 @@ pRender();
       <div><div class="page-title">🎯 CRM</div><div class="page-sub">Funil de clientes — do primeiro contato até o fechamento</div></div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <a id="leads-sheet-link" href="#" target="_blank" class="anunc-btn" style="display:none;text-decoration:none">📊 Abrir planilha</a>
+        <button class="fun2-btn2" id="est-btn" type="button" onclick="MGBEsteira.alternar()">Esteira de vendas ↓</button>
         <button class="anunc-btn" onclick="openLeadModal('add')" style="color:var(--green);border-color:rgba(17,138,93,.4);font-weight:700">＋ Novo lead</button>
       </div>
     </div>
@@ -4983,8 +4984,10 @@ pRender();
             </div>
           </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">De onde veio esse lead?</label><select class="anunc-form-inp" id="lead-origem" style="width:100%"></select></div>
+          <!-- Vendedor (21/12/2026, Eder): quem vendeu pela MGB. Não é o "Responsável", que é o contato do cliente. -->
+          <div class="anunc-form-field"><label class="anunc-form-lbl" for="lead-vendedor">Vendedor</label><select class="anunc-form-inp" id="lead-vendedor" style="width:100%" onchange="leadComissaoMostrar()"></select></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" id="lead-valor-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%"></div>
+            <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" id="lead-valor-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%" oninput="try{leadComissaoMostrar()}catch(e){}"></div>
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Pagamento</label><select class="anunc-form-inp" id="lead-formapg" style="width:100%" title="Permuta: o cliente paga em produto/serviço — cadastre o saldo em Cobrança Mensal › Tela Vertical › Permutas"><option value="faturamento">💰 Faturamento</option><option value="permuta">🔄 Permuta</option></select></div>
             <div class="anunc-form-field" id="lead-lembrete-wrap" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo retorno (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
           </div>
@@ -5006,6 +5009,15 @@ pRender();
               <div class="anunc-form-field" id="lead-ct-paga-w" style="flex:1;min-width:150px"><label class="anunc-form-lbl">1º pagamento em *</label><input class="anunc-form-inp" id="lead-ct-paga" type="month" style="width:100%;color-scheme:light" onchange="leadContratoResumo()"></div>
             </div>
             <div id="lead-ct-resumo" style="font-size:11.5px;color:var(--hint);margin-top:6px" aria-live="polite"></div>
+          </div>
+          <!-- Comissão do vendedor (21/12/2026, Eder): aparece ao fechar um lead que tem vendedor; em R$ ou em %, um calcula o outro. Opcional: nunca trava o fechamento. -->
+          <div id="lead-comissao-box" style="display:none;border:1.5px solid #4E38B2;border-radius:10px;padding:10px 12px;background:rgba(78,56,178,.05)">
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px">💼 Comissão de <span id="lead-com-quem"></span></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" for="lead-com-valor">Em reais (R$)</label><input class="anunc-form-inp" id="lead-com-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%" oninput="leadComissaoDigitou('valor')"></div>
+              <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" for="lead-com-pct">Ou em porcentagem (%)</label><input class="anunc-form-inp" id="lead-com-pct" type="number" step="0.01" min="0" max="100" placeholder="0" autocomplete="off" style="width:100%" oninput="leadComissaoDigitou('pct')"></div>
+            </div>
+            <div id="lead-com-resumo" style="font-size:11.5px;color:var(--hint);margin-top:6px" aria-live="polite"></div>
           </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">Observações</label><textarea class="anunc-form-inp" id="lead-obs" rows="2" style="width:100%;resize:vertical;font-family:'DM Sans',sans-serif"></textarea></div>
           <div id="lead-historico-wrap" style="display:none">
@@ -14317,6 +14329,7 @@ function openLeadModal(mode,id){
   g('lead-lembrete').value = l ? leadNormalizaLembreteInput(l.lembrete) : '';
   { const ct=(l&&l.contrato)||{}; g('lead-ct-inicio').value=ct.inicio||''; g('lead-ct-meses').value=ct.meses||''; g('lead-ct-paga').value=ct.paga||''; }
   g('lead-obs').value = l ? (l.obs||'') : '';
+  { const c=l?leadComissaoDe(l):null; leadVendedoresPopular(l?(l.vendedor||''):''); _leadComTipo=c?c.tipo:''; g('lead-com-valor').value=c&&c.valor?c.valor:''; g('lead-com-pct').value=c&&c.pct?c.pct:''; }
   { const av=(l&&l.avulsa)||null; g('lead-avulsa').checked=!!av; g('lead-av-desc').value=av?(av.desc||''):''; g('lead-av-mes').value=av?(av.mes||''):mesLocal(); }
   leadFiscalPreencher(l ? l.fiscal : null);
   g('lead-del-btn').style.display = mode==='edit' ? '' : 'none';
@@ -14406,6 +14419,46 @@ function leadContratoMostrar(){
   const pw=g('lead-ct-paga-w'); if(pw) pw.style.display=ehCondo?'none':'';
   const me=g('lead-ct-meses'); if(me) me.placeholder=ehCondo?'36':'12';
   if(fechado&&!condo) leadContratoResumo();
+  try{ leadComissaoMostrar(); }catch(e){}
+}
+// ── Vendedor e comissão (21/12/2026, Eder) ──
+// Vendedores da MGB (Leandro e Keila). Lead sem vendedor = venda da casa.
+const LEAD_VENDEDORES=['Leandro','Keila'];
+// Puro (testável): a comissão guarda O QUE FOI DIGITADO (tipo 'valor' em R$ ou 'pct' em %) e o outro lado é sempre
+// calculado sobre a base (o valor do lead). Assim, se o valor do lead mudar depois, os dois nunca ficam desencontrados.
+function leadComissaoCalc(tipo,num,base){
+  num=Number(num)||0; base=Number(base)||0;
+  if(!(num>0)) return {tipo:'',num:0,valor:0,pct:0};
+  if(tipo==='pct') return {tipo:'pct',num:num,pct:num,valor:Math.round(base*num)/100};
+  return {tipo:'valor',num:num,valor:num,pct:base>0?Math.round(num/base*10000)/100:0};
+}
+function leadComissaoDe(l){ const c=l&&l.comissao; return c&&l.vendedor ? leadComissaoCalc(c.tipo,c.num,l.valor) : leadComissaoCalc('',0,0); }
+let _leadComTipo='';
+function leadVendedoresPopular(atual){
+  const s=g('lead-vendedor'); if(!s) return;
+  const nomes=LEAD_VENDEDORES.slice(); if(atual && nomes.indexOf(atual)<0) nomes.push(atual);   // vendedor antigo continua aparecendo
+  s.innerHTML='<option value="">Sem vendedor (venda da casa)</option>'+nomes.map(n=>'<option value="'+escHtml(n)+'">'+escHtml(n)+'</option>').join('');
+  s.value=atual||'';
+}
+function leadComissaoMostrar(){
+  const b=g('lead-comissao-box'); if(!b) return;
+  const vend=(g('lead-vendedor')||{}).value||'', on=(_leadEstagioSel==='fechado'||leadAvulsaOn()) && !!vend;   // nota avulsa fecha o lead mesmo com a etapa em outra
+  b.style.display=on?'':'none';
+  if(on){ g('lead-com-quem').textContent=vend; leadComissaoDigitou(); }
+}
+// tipo = campo que a pessoa acabou de digitar; sem tipo, só recalcula o outro lado (o valor do lead mudou).
+function leadComissaoDigitou(tipo){
+  if(tipo) _leadComTipo=tipo;
+  const base=parseFloat(g('lead-valor').value)||0, av=leadAvulsaOn();
+  const c=leadComissaoCalc(_leadComTipo, _leadComTipo==='pct'?g('lead-com-pct').value:g('lead-com-valor').value, base);
+  if(c.tipo==='pct') g('lead-com-valor').value=c.valor?c.valor.toFixed(2):'';
+  if(c.tipo==='valor') g('lead-com-pct').value=c.pct?c.pct:'';
+  if(!c.tipo && tipo){ g(tipo==='pct'?'lead-com-valor':'lead-com-pct').value=''; }
+  const r=g('lead-com-resumo'); if(!r) return;
+  const sobre=av?'valor da nota':'valor mensal';
+  r.textContent=!c.tipo ? 'Opcional. Digite em reais ou em porcentagem: o outro campo é calculado sobre o '+sobre+(base?' ('+f(base)+')':'')+'.'
+    : !base ? 'Informe o '+sobre+' do lead para calcular '+(c.tipo==='pct'?'os reais':'a porcentagem')+'.'
+    : f(c.valor)+' = '+String(c.pct).replace('.',',')+'% do '+sobre+' ('+f(base)+').';
 }
 // Puro (testável): valida e normaliza o que foi digitado. Devolve {ok, contrato, falta[]}.
 function leadContratoLer(inicio,meses,paga,semPaga){
@@ -14441,7 +14494,7 @@ function leadContratoResumo(){
 // Esc fecha o formulário do lead. Com alteração não salva, o 1º Esc avisa e o 2º descarta.
 let _leadSnap='', _leadEscAviso=0;
 function leadFormSnap(){
-  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs','lead-av-desc','lead-av-mes'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel,JSON.stringify(leadContatosLer()),(g('lead-avulsa')||{}).checked?'av':'']));
+  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs','lead-av-desc','lead-av-mes','lead-vendedor','lead-com-valor','lead-com-pct'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel,JSON.stringify(leadContatosLer()),(g('lead-avulsa')||{}).checked?'av':'']));
 }
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
@@ -14779,6 +14832,17 @@ function saveLeadModal(irFat){
     if(condo) l.condo=condo;
     if(_avNova) l.avulsa=Object.assign({},_avLido.dados); else leadContratoGuardar(l,estagio,ctLido);
     leads.push(l);
+  }
+  // Vendedor e comissão (21/12/2026): a comissão só é lida com a caixa à vista (lead fechado com vendedor); fora disso fica como estava.
+  if(l){
+    const vend=(g('lead-vendedor')||{}).value||'', antes=l.vendedor||'';
+    if(vend!==antes){ leadLog(l,'🤝 Vendedor: '+(antes||'—')+' → '+(vend||'—')); if(vend) l.vendedor=vend; else delete l.vendedor; }
+    if(!vend) delete l.comissao;
+    else if(estagio==='fechado'){
+      const c=leadComissaoCalc(_leadComTipo, _leadComTipo==='pct'?g('lead-com-pct').value:g('lead-com-valor').value, valor), a=l.comissao||{};
+      if(c.tipo!==(a.tipo||'')||c.num!==(a.num||0)) leadLog(l,'💼 Comissão de '+vend+': '+(c.tipo?f(c.valor)+' ('+String(c.pct).replace('.',',')+'%)':'sem comissão'));
+      if(c.tipo) l.comissao={tipo:c.tipo,num:c.num}; else delete l.comissao;
+    }
   }
   closeLeadModal();
   // mudou o estágio no formulário: mesmo caminho do arrastar no kanban (fechado registra o cliente, fechado/perdido limpa o lembrete)
@@ -17576,6 +17640,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="faturamento.js?v=20261215"></script>
 <script src="financeiro.js?v=20261215"></script>
 <script src="funil.js?v=20261208"></script>
+<script src="esteira.js?v=20261221"></script>
 <script src="busca.js?v=20261214"></script>
 <script src="clientes.js?v=20261209"></script>
 <script src="inteligencia.js?v=20261216"></script>
