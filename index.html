@@ -12731,7 +12731,16 @@ function buildElevInvest(){
     <div class="kpi"><div class="kpi-lbl">Conta do sócio Eder</div><div class="kpi-val">${f(t.eder)}</div></div>
     <div class="kpi"><div class="kpi-lbl">Meta ${ELEV_TELAS_QTD} telas × ${f(ELEV_INVEST_POR_TELA)}</div><div class="kpi-val">${f(ELEV_TELAS_QTD*ELEV_INVEST_POR_TELA)}</div></div>
     <div class="kpi"><div class="kpi-lbl">Meses no vermelho (somados ao investido de quem cobriu)</div><div class="kpi-val" style="color:var(--red)">${f(exc.reduce((a,x)=>a+x.excedente,0))}</div></div>`;
-  g('einvest-exc').innerHTML=exc.length?'<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:var(--muted);font-size:10.5px;text-transform:uppercase"><th style="text-align:left;padding:4px 6px">Mês</th><th style="text-align:right;padding:4px 6px">Receita</th><th style="text-align:right;padding:4px 6px">Despesa</th><th style="text-align:right;padding:4px 6px">Excedente (Eder)</th></tr>'+exc.map(x=>'<tr><td style="padding:5px 6px;border-top:1px solid var(--border2)">'+MESES[x.mes]+'/'+x.ano+'</td><td style="padding:5px 6px;border-top:1px solid var(--border2);text-align:right">'+f(x.rec)+'</td><td style="padding:5px 6px;border-top:1px solid var(--border2);text-align:right">'+f(x.desp)+'</td><td style="padding:5px 6px;border-top:1px solid var(--border2);text-align:right;color:'+(x.excedente>0?'var(--red)':'var(--muted)')+'">'+f(x.excedente)+'</td></tr>').join('')+'</table>':'';
+  // 21/12/2026 (Eder: "estes valores não estão batendo"): a conta do mês desconta o que não foi recebido (atrasados) e o
+  // imposto das notas, mas a tabela só mostrava receita e despesa. Agora mostra todas as parcelas, para fechar na tela.
+  g('einvest-exc').innerHTML=exc.length?(()=>{
+    const th=(t,e)=>'<th style="text-align:'+(e?'left':'right')+';padding:4px 6px">'+t+'</th>', td=(t,cor)=>'<td style="padding:5px 6px;border-top:1px solid var(--border2);text-align:right" '+(cor?'data-cor="1" ':'')+'>'+(cor?'<span style="color:'+cor+'">'+t+'</span>':t)+'</td>';
+    const menos=v=>v>0?'− '+f(v):'—';
+    const linhas=exc.map(x=>'<tr><td style="padding:5px 6px;border-top:1px solid var(--border2)">'+MESES[x.mes]+'/'+x.ano+'</td>'+td(f(x.rec))+td(menos(x.atrasado),x.atrasado>0?'var(--red)':'')+td(menos(x.desp))+td(menos(x.imposto))+td((x.resultado<0?'− ':'')+f(Math.abs(x.resultado)),x.resultado<0?'var(--red)':'var(--green)')+td(x.excedente>0?f(x.excedente):'—',x.excedente>0?'var(--red)':'')+'</tr>').join('');
+    const atr=exc.filter(x=>x.atrasado>0).map(x=>{ let n=[]; try{ n=elevAbertosMes(x.ano,x.mes).atrasados.map(a=>a.cliente+' '+f(a.valor)); }catch(e){} return MESES[x.mes]+': '+(n.join(', ')||f(x.atrasado)); });
+    return '<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:var(--muted);font-size:10.5px;text-transform:uppercase">'+th('Mês',1)+th('Receita')+th('Não recebido')+th('Despesa')+th('Imposto')+th('Resultado')+th('No vermelho')+'</tr>'+linhas+'</table>'+
+      '<div class="sub" style="margin:8px 0 0">Resultado = receita − não recebido (boleto vencido) − despesa − imposto das notas (de dez/2026 em diante). Mês aberto é previsão: quando o atrasado paga, o resultado sobe.'+(atr.length?' Não recebido — '+atr.join(' · ')+'.':'')+'</div>';
+  })():'';
   const grid=g('einvest-grid');
   if(!elevInvestimentos.length){
     grid.innerHTML=`<div class="anunc-empty">Nenhum investimento lançado ainda.<br><span style="font-size:10px">Nasce sozinho quando um condomínio novo é cadastrado, ou lance na mão aqui.</span></div>`;
