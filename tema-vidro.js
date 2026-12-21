@@ -57,7 +57,7 @@
     '#tema-bt-menu{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:6px 0 0;padding:0 10px;border:1px dashed #CFC7E6;border-radius:10px;background:none;font:600 13px "DM Sans",system-ui,sans-serif;color:#2A1760;cursor:pointer}' +
     '#tema-bt-menu:hover{background:rgba(236,232,250,.7)}' +
     '.shell.sb-collapsed #tema-bt-menu{display:none}' +
-    '@media (max-width:768px){body.tema-vidro #sidebar{margin:0;border-radius:0 22px 22px 0;height:100vh!important;top:0!important}}' +
+    '@media (max-width:768px){body.tema-vidro #sidebar{margin:0;border-radius:0 22px 22px 0;height:100vh!important;height:100dvh!important;top:0!important}}' +
     // sem suporte a desfoque: vidro mais opaco para continuar legível
     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body.tema-vidro .fin2-bloco,body.tema-vidro .ini-card,body.tema-vidro .ini-mini,body.tema-vidro .pnl-sec,body.tema-vidro .cli2-cartao,body.tema-vidro #sidebar{background:rgba(255,255,255,.88)!important}}';
 

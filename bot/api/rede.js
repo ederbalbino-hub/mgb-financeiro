@@ -49,8 +49,9 @@ export function montarRede(state) {
   return out;
 }
 
-// GET /api/rede?telas=1 -> { ok, atualizado, total, online, offline, outros }
-// Só CONTAGENS das telas no 4YouSee (mesma regra do painel de Monitoramento do hub: statusName Online/Offline).
+// GET /api/rede?telas=1 -> { ok, atualizado, total, online, offline, outros, porStatus:{nome do status: quantas} }
+// Só CONTAGENS das telas no 4YouSee: online = status Online; outros = nunca conectou; o resto conta como offline.
+// porStatus traz quantas telas há em cada nome de status, pra conferir a regra.
 // Nenhum nome de tela, cliente ou grupo sai daqui; o token fica na variável FOURYOUSEE_TOKEN. Cache de 5 min.
 let cacheTelas = { ts: 0, dados: null };
 async function contarTelas() {
@@ -58,20 +59,24 @@ async function contarTelas() {
   const token = process.env.FOURYOUSEE_TOKEN;
   if (!token) throw new Error("monitoramento não configurado");
   let total = 0, online = 0, offline = 0, pagina = 1, totalPaginas = 1;
+  const porStatus = {};
   do {
     const r = await fetch(`https://api.4yousee.com.br/v1/players?limit=100&page=${pagina}`, { headers: { "Secret-Token": token } });
     if (!r.ok) throw new Error(`4YouSee respondeu ${r.status}`);
     const j = await r.json();
     totalPaginas = j.totalPages || 1;
     (j.results || []).forEach((p) => {
-      const s = (p.playerStatus && p.playerStatus.name) || "";
+      // Online = o 4YouSee diz Online. Nunca conectou (sem último contato) = outros. O resto está fora do ar = offline,
+      // seja qual for o nome que o 4YouSee dá ao status (em 21/12 ele não vinha como "Offline" e 30 telas caíam em outros).
+      const s = String((p.playerStatus && p.playerStatus.name) || "").trim();
       total++;
-      if (s === "Online") online++;
-      else if (s === "Offline") offline++;
+      porStatus[s || "sem status"] = (porStatus[s || "sem status"] || 0) + 1;
+      if (/^on-?line$/i.test(s)) online++;
+      else if (p.lastContactInMinutes != null) offline++;
     });
     pagina++;
   } while (pagina <= totalPaginas && pagina <= 10);
-  const dados = { total, online, offline, outros: total - online - offline, atualizado: new Date().toISOString() };
+  const dados = { total, online, offline, outros: total - online - offline, porStatus, atualizado: new Date().toISOString() };
   cacheTelas = { ts: Date.now(), dados };
   return dados;
 }

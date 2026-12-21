@@ -20,6 +20,14 @@ window.coi={shouldRegister:()=>localStorage.getItem('mgb_coi')==='1',shouldDereg
 <meta http-equiv="Expires" content="0">
 <!-- BUILD: 2026-06-23 marcar-pago-fix -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Atalho na tela de início do celular (21/12/2026): ícone próprio e abre sem a barra do navegador. -->
+<link rel="manifest" href="hub.webmanifest">
+<link rel="apple-touch-icon" href="marca/hub-icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hub MGB">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#2A1760">
 <title>MGB Plataforma — Gestão financeira e operacional</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -635,9 +643,11 @@ button.lead-produto-chip{font-family:inherit}
 
   /* Sidebar vira drawer */
   .sidebar{
-    position:fixed;top:0;left:-260px;width:260px;height:100vh;
+    position:fixed;top:0;left:-260px;width:260px;height:100vh;height:100dvh;
     z-index:99;transition:left .25s ease;
   }
+  /* 21/12/2026: no iPhone 100vh é maior que a tela visível (barra do Safari), então o fim do menu ficava escondido e a lista não rolava até o último item. 100dvh acima + rolagem por toque aqui. */
+  #sidebar.menu2 .sb-scroll,.sidebar .sb-scroll{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:24px}
   .sidebar.open{left:0}
 
   /* Esconde mod tabs no celular */
@@ -17567,7 +17577,7 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="usabilidade.js?v=20261204a"></script>
 <script src="compacto.js?v=20261130b"></script>
 <script src="tvfotos.js?v=20261130b"></script>
-<script src="tema-vidro.js?v=20261203int"></script>
+<script src="tema-vidro.js?v=20261221"></script>
 <script src="navega.js?v=20261201c"></script>
 <link rel="stylesheet" id="tema-v2" href="tema.css?v=20261127x">
 </body>
