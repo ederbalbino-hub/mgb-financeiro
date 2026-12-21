@@ -49,10 +49,46 @@ export function montarRede(state) {
   return out;
 }
 
+// GET /api/rede?telas=1 -> { ok, atualizado, total, online, offline, outros }
+// Só CONTAGENS das telas no 4YouSee (mesma regra do painel de Monitoramento do hub: statusName Online/Offline).
+// Nenhum nome de tela, cliente ou grupo sai daqui; o token fica na variável FOURYOUSEE_TOKEN. Cache de 5 min.
+let cacheTelas = { ts: 0, dados: null };
+async function contarTelas() {
+  if (cacheTelas.dados && Date.now() - cacheTelas.ts < 5 * 60 * 1000) return cacheTelas.dados;
+  const token = process.env.FOURYOUSEE_TOKEN;
+  if (!token) throw new Error("monitoramento não configurado");
+  let total = 0, online = 0, offline = 0, pagina = 1, totalPaginas = 1;
+  do {
+    const r = await fetch(`https://api.4yousee.com.br/v1/players?limit=100&page=${pagina}`, { headers: { "Secret-Token": token } });
+    if (!r.ok) throw new Error(`4YouSee respondeu ${r.status}`);
+    const j = await r.json();
+    totalPaginas = j.totalPages || 1;
+    (j.results || []).forEach((p) => {
+      const s = (p.playerStatus && p.playerStatus.name) || "";
+      total++;
+      if (s === "Online") online++;
+      else if (s === "Offline") offline++;
+    });
+    pagina++;
+  } while (pagina <= totalPaginas && pagina <= 10);
+  const dados = { total, online, offline, outros: total - online - offline, atualizado: new Date().toISOString() };
+  cacheTelas = { ts: Date.now(), dados };
+  return dados;
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
   if (req.method === "OPTIONS") return res.status(204).end();
+  if (req.query.telas) {
+    try {
+      const dados = await contarTelas();
+      res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+      return res.status(200).json({ ok: true, ...dados });
+    } catch (e) {
+      return res.status(200).json({ ok: false, erro: String((e && e.message) || e) });
+    }
+  }
   try {
     const state = await estado();
     if (req.query.foto) {
