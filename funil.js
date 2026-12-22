@@ -140,7 +140,7 @@
       '<span class="fun2-visao" role="group" aria-label="Modo de exibição">' +
         '<button type="button" class="fun2-chip' + (visao === 'kanban' ? ' fun2-on' : '') + '" aria-pressed="' + (visao === 'kanban') + '" data-fun2="visao:kanban">▦ Kanban</button>' +
         '<button type="button" class="fun2-chip' + (visao === 'tabela' ? ' fun2-on' : '') + '" aria-pressed="' + (visao === 'tabela') + '" data-fun2="visao:tabela">☰ Tabela</button></span>' +
-      '<span class="fun2-resumo">Em negociação: R$ ' + brl(R.negociando) + '/mês · fechados: ' + R.fechados + '</span>';
+      '<span class="fun2-resumo">Quentes: R$ ' + brl(R.negociando) + '/mês · fechados: ' + R.fechados + '</span>';
     avisoFiltros(barra);
 
     // Retornos atrasados: faixa compacta com a lista recolhida
@@ -179,7 +179,7 @@
   // parece que os leads sumiram. Faixa amarela diz o que está filtrando e limpa num clique.
   function avisoFiltros(barra) {
     var v = function (id) { var e = doc.getElementById(id); return e ? String(e.value || '').trim() : ''; };
-    var ETQ = { novo: 'Novo', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', perdido: 'Perdido' };
+    var ETQ = { novo: 'Novo', contatado: 'Contatado', negociando: 'Quente', fechado: 'Fechado', perdido: 'Perdido' };
     var partes = [];
     if (v('leads-f-estagio')) partes.push('só a etapa <b>' + esc(ETQ[v('leads-f-estagio')] || v('leads-f-estagio')) + '</b>');
     if (v('leads-f-prod')) { var rp = v('leads-f-prod'); try { var m2 = global.leadModPor(rp); if (m2 && m2.label) rp = String(m2.label).split('—')[0].trim(); } catch (e) {} partes.push('produto <b>' + esc(rp) + '</b>'); }
@@ -208,7 +208,7 @@
   try { visao = localStorage.getItem('fun2_visao') === 'tabela' ? 'tabela' : 'kanban'; } catch (e) {}
   var tabOrd = { col: 'estagio', dir: 1 };
   var ORD_EST = { novo: 0, contatado: 1, negociando: 2, fechado: 3, perdido: 4 };
-  var ESTAGIOS = [['novo', 'Novo'], ['contatado', 'Contatado'], ['negociando', 'Negociando'], ['fechado', 'Fechado'], ['perdido', 'Perdido']];
+  var ESTAGIOS = [['novo', 'Novo'], ['contatado', 'Contatado'], ['negociando', 'Quente'], ['fechado', 'Fechado'], ['perdido', 'Perdido']];
   function tabChave(l) {
     switch (tabOrd.col) {
       case 'nome': return String(l.nome || '').toLowerCase();

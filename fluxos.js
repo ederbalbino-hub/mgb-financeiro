@@ -75,8 +75,8 @@
       (e.elevInvestimentos || []).forEach(function (x) { if (x && x.item === de) { x.item = para; n++; } });
     }
     (e.leads || []).forEach(function (l) {
-      var m = l && (l.produto === 'condo' ? 'elev' : l.produto);
-      if (l && l.itemCriado === de && m === mod) { l.itemCriado = para; n++; }
+      var m = l && (l.produto === 'condo' ? 'elev' : l.produto), m2 = l && l.produto === 'mercadao' ? 'radio' : m;   // loja do Mercadão vive como item da Rádio Interna
+      if (l && l.itemCriado === de && (m === mod || m2 === mod)) { l.itemCriado = para; n++; }
     });
     return n;
   }

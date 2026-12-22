@@ -206,7 +206,7 @@
   }
 
   // ── Funil: "Perdido" pede o motivo; mudar de etapa mostra o que fez e deixa desfazer ──
-  var ROT_ETAPA = { novo: 'Novo', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', perdido: 'Perdido' };
+  var ROT_ETAPA = { novo: 'Novo', contatado: 'Contatado', negociando: 'Quente', fechado: 'Fechado', perdido: 'Perdido' };
   function embrulharEtapa() {
     var orig = global.leadChangeStage;
     if (typeof orig !== 'function' || orig.__usab) return;

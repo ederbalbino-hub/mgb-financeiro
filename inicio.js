@@ -307,7 +307,7 @@
     }
     h += '<section class="ini-resumo" aria-label="Resumo">' + cards.join('') + '</section>';
     if (eder) {
-      var est = [['Novo', funil.novo, '#8C7BD6'], ['Contatado', funil.contatado, '#6C55DB'], ['Negociando', funil.negociando, '#4E38B2'], ['Fechado', funil.fechado, '#15803D'], ['Perdido', funil.perdido, '#CFC7E6']];
+      var est = [['Novo', funil.novo, '#8C7BD6'], ['Contatado', funil.contatado, '#6C55DB'], ['Quente', funil.negociando, '#4E38B2'], ['Fechado', funil.fechado, '#15803D'], ['Perdido', funil.perdido, '#CFC7E6']];
       h += '<button type="button" class="ini-funil-faixa" data-ini="funil"><span class="ini-funil-t">Funil de vendas</span>' +
         est.map(function (e) { return '<span class="ini-funil-e"><i style="background:' + e[2] + '"></i>' + e[0] + ' <b>' + e[1] + '</b></span>'; }).join('') + '<span class="ini-funil-ir">Abrir ›</span></button>';
       // Rede no ar (18/12, Eder: "precisa ter esses dados à vista, no início do hub, para eu saber quantos de cada produto temos").

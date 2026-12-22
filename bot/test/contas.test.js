@@ -192,3 +192,29 @@ test("comissão do vendedor: digita R$ ou %, o outro lado sai da base (21/12)", 
   assert.equal(c.leadComissaoDe({ vendedor: "Leandro", valor: 500, comissao: { tipo: "pct", num: 10 } }).valor, 50);
   assert.equal(c.leadComissaoDe({ valor: 500, comissao: { tipo: "pct", num: 10 } }).valor, 0);   // sem vendedor, sem comissão
 });
+
+test("comissão do vendedor vira despesa: só com cliente cadastrado, nos meses do contrato a partir do 1º pagamento (21/12)", () => {
+  const c = novoCtx(base());
+  const l = { estagio: "fechado", vendedor: "Keila", valor: 250, itemCriado: "Ótica", comissao: { tipo: "pct", num: 10 }, contrato: { inicio: "2026-12-15", meses: 12, paga: "2027-01" } };
+  assert.equal(c.leadComissaoNoMes(l, 2026, 11), 0);                     // antes do 1º pagamento
+  assert.equal(c.leadComissaoNoMes(l, 2027, 0), 25);
+  assert.equal(c.leadComissaoNoMes(l, 2027, 11), 25);
+  assert.equal(c.leadComissaoNoMes(l, 2028, 0), 0);                      // acabou o contrato
+  assert.equal(c.leadComissaoNoMes({ ...l, itemCriado: null }, 2027, 0), 0);          // ainda não cadastrado: sem receita, sem despesa
+  assert.equal(c.leadComissaoNoMes({ ...l, estagio: "negociando" }, 2027, 0), 0);
+  assert.equal(c.leadComissaoNoMes({ ...l, vendedor: "" }, 2027, 0), 0);
+  const uma = { ...l, comissao: { tipo: "valor", num: 100, quando: "uma" } };
+  assert.equal(c.leadComissaoNoMes(uma, 2027, 0), 100);
+  assert.equal(c.leadComissaoNoMes(uma, 2027, 1), 0);
+  const avulsa = { estagio: "fechado", vendedor: "Leandro", valor: 600, itemCriado: "Nota #2", comissao: { tipo: "pct", num: 5 }, avulsa: { mes: "2026-12" } };
+  assert.equal(c.leadComissaoNoMes(avulsa, 2026, 11), 30);
+  assert.equal(c.leadComissaoNoMes(avulsa, 2027, 0), 0);
+});
+
+test("proposta do lead quente: início (mês) e meses; incompleta = sem proposta (22/12)", () => {
+  const c = novoCtx(base());
+  assert.deepEqual({ ...c.leadPropostaLer("2027-02", "6") }, { inicio: "2027-02", meses: 6 });
+  assert.equal(c.leadPropostaLer("", "6"), null);
+  assert.equal(c.leadPropostaLer("2027-02", "0"), null);
+  assert.equal(c.leadPropostaLer("2027-02", ""), null);
+});

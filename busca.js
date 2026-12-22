@@ -15,7 +15,7 @@
   function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
   var PROD = { elev: 'Tela Vertical', vaapty: 'Vaapty', radio: 'Rádio', tv: 'TV Interna', mercadao: 'Rádio Mercadão', condo: 'Condomínio', taroba: 'Tarobá', massa: 'Rede Massa' };
-  var EST = { novo: 'Novo', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', perdido: 'Perdido' };
+  var EST = { novo: 'Novo', contatado: 'Contatado', negociando: 'Quente', fechado: 'Fechado', perdido: 'Perdido' };
 
   var sel = 0, itensVisiveis = [];
 

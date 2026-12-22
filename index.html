@@ -1025,6 +1025,7 @@ body{-webkit-font-smoothing:antialiased}
     <div class="sb-grupo">
     <div class="sb-lbl" style="margin-top:10px">Comercial</div>
     <div class="sb-nav-item" id="nav-leads" title="Funil de vendas" onclick="goPage('leads')" style="position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M17 4.5c1.6.6 2.6 1.9 2.6 3.5s-1 2.9-2.6 3.5"/></svg>Funil de vendas<span id="nav-leads-badge" style="display:none;margin-left:auto;background:var(--red);color:#fff;font-size:9.5px;font-weight:700;border-radius:9px;padding:1px 6px;line-height:1.4"></span></div>
+    <div class="sb-nav-item" id="nav-previsao" title="Previsão de vendas" onclick="goPage('leads');MGBEsteira.abrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>Previsão de vendas</div>
     <div class="sb-nav-item" id="nav-gerador" title="Gerar Resultados" onclick="openGerador()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 10h4M3 15h4M17 10h4M17 15h4"/></svg>Gerar Resultados</div>
     <div class="sb-nav-item" id="nav-apresmgb" title="Apresentação MGB" onclick="goPage('apresmgb')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>Apresentação MGB</div>
     <div class="sb-nav-item" id="nav-propvaapty" title="Proposta Vaapty" onclick="goPage('propvaapty')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M9 3h6M8 21h8"/></svg>Proposta Vaapty</div>
@@ -4872,7 +4873,7 @@ pRender();
       <div><div class="page-title">🎯 CRM</div><div class="page-sub">Funil de clientes — do primeiro contato até o fechamento</div></div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <a id="leads-sheet-link" href="#" target="_blank" class="anunc-btn" style="display:none;text-decoration:none">📊 Abrir planilha</a>
-        <button class="fun2-btn2" id="est-btn" type="button" onclick="MGBEsteira.alternar()">Esteira de vendas ↓</button>
+        <button class="fun2-btn2" id="est-btn" type="button" onclick="MGBEsteira.abrir()">Previsão de vendas</button>
         <button class="anunc-btn" onclick="openLeadModal('add')" style="color:var(--green);border-color:rgba(17,138,93,.4);font-weight:700">＋ Novo lead</button>
       </div>
     </div>
@@ -4911,6 +4912,15 @@ pRender();
         <div style="display:flex;flex-direction:column;gap:10px">
           <div class="anunc-form-field"><label class="anunc-form-lbl">Nome / empresa</label><input class="anunc-form-inp" id="lead-nome" placeholder="Ex: Condomínio Aurora" autocomplete="off" list="lead-nome-l" oninput="leadNomeEscolhido()" onchange="leadNomeEscolhido()" style="width:100%"><datalist id="lead-nome-l"></datalist></div>
           <div class="anunc-form-field"><label class="anunc-form-lbl" id="lead-estagio-lbl">Etapa</label><div id="lead-estagio-chips" role="radiogroup" aria-labelledby="lead-estagio-lbl" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>
+          <!-- Proposta do lead quente (22/12/2026, Eder): início e meses → o lead entra na "previsão para entrar" da Previsão de vendas -->
+          <div id="lead-proposta-box" style="display:none;border:1.5px solid #D6367F;border-radius:10px;padding:10px 12px;background:rgba(214,54,127,.05)">
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px">🔥 Proposta quente</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div class="anunc-form-field" style="flex:1;min-width:150px"><label class="anunc-form-lbl" for="lead-pp-inicio">Começa em (mês)</label><input class="anunc-form-inp" id="lead-pp-inicio" type="month" style="width:100%;color-scheme:light" onchange="leadPropostaResumo()"></div>
+              <div class="anunc-form-field" style="flex:1;min-width:120px"><label class="anunc-form-lbl" for="lead-pp-meses">Meses da proposta</label><input class="anunc-form-inp" id="lead-pp-meses" type="number" min="1" max="120" step="1" placeholder="12" style="width:100%" oninput="leadPropostaResumo()"></div>
+            </div>
+            <div id="lead-pp-resumo" style="font-size:11.5px;color:var(--hint);margin-top:6px" aria-live="polite"></div>
+          </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">WhatsApp (DDD + número)</label><input class="anunc-form-inp" id="lead-tel" name="telefone" type="tel" placeholder="43999998888" inputmode="numeric" autocomplete="tel" style="width:100%"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Responsável (contato)</label><input class="anunc-form-inp" id="lead-responsavel" placeholder="Ex: João Silva" autocomplete="off" style="width:100%"></div>
@@ -4987,7 +4997,7 @@ pRender();
           <!-- Vendedor (21/12/2026, Eder): quem vendeu pela MGB. Não é o "Responsável", que é o contato do cliente. -->
           <div class="anunc-form-field"><label class="anunc-form-lbl" for="lead-vendedor">Vendedor</label><select class="anunc-form-inp" id="lead-vendedor" style="width:100%" onchange="leadComissaoMostrar()"></select></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" id="lead-valor-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%" oninput="try{leadComissaoMostrar()}catch(e){}"></div>
+            <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" id="lead-valor-lbl">Valor mensal estimado (R$)</label><input class="anunc-form-inp" id="lead-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%" oninput="try{leadComissaoMostrar();leadPropostaMostrar()}catch(e){}"></div>
             <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl">Pagamento</label><select class="anunc-form-inp" id="lead-formapg" style="width:100%" title="Permuta: o cliente paga em produto/serviço — cadastre o saldo em Cobrança Mensal › Tela Vertical › Permutas"><option value="faturamento">💰 Faturamento</option><option value="permuta">🔄 Permuta</option></select></div>
             <div class="anunc-form-field" id="lead-lembrete-wrap" style="flex:1;min-width:180px"><label class="anunc-form-lbl">📅 Próximo retorno (data e hora)</label><input class="anunc-form-inp" id="lead-lembrete" type="datetime-local" style="width:100%;color-scheme:light"></div>
           </div>
@@ -5017,6 +5027,7 @@ pRender();
               <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" for="lead-com-valor">Em reais (R$)</label><input class="anunc-form-inp" id="lead-com-valor" type="number" step="0.01" min="0" placeholder="0,00" autocomplete="off" style="width:100%" oninput="leadComissaoDigitou('valor')"></div>
               <div class="anunc-form-field" style="flex:1;min-width:140px"><label class="anunc-form-lbl" for="lead-com-pct">Ou em porcentagem (%)</label><input class="anunc-form-inp" id="lead-com-pct" type="number" step="0.01" min="0" max="100" placeholder="0" autocomplete="off" style="width:100%" oninput="leadComissaoDigitou('pct')"></div>
             </div>
+            <div class="anunc-form-field" style="margin-top:8px"><label class="anunc-form-lbl" for="lead-com-quando">Quando a comissão é paga</label><select class="anunc-form-inp" id="lead-com-quando" style="width:100%"><option value="">Todo mês, enquanto o contrato durar</option><option value="uma">Uma vez só, no 1º pagamento</option></select></div>
             <div id="lead-com-resumo" style="font-size:11.5px;color:var(--hint);margin-top:6px" aria-live="polite"></div>
           </div>
           <div class="anunc-form-field"><label class="anunc-form-lbl">Observações</label><textarea class="anunc-form-inp" id="lead-obs" rows="2" style="width:100%;resize:vertical;font-family:'DM Sans',sans-serif"></textarea></div>
@@ -9643,7 +9654,7 @@ let pessoalRecId=1, pessoalDespId=1;
 const LEAD_STAGES=[
   {id:'novo',       label:'Novo',        color:'#2563EB'},
   {id:'contatado',  label:'Contatado',   color:'#D97706'},
-  {id:'negociando', label:'Negociando',  color:'#6C55DB'},
+  {id:'negociando', label:'Quente 🔥',  color:'#6C55DB'},   // 22/12 (Eder): "negociando" na tela é "Quente"; o id não muda
   {id:'fechado',    label:'Fechado ✅',  color:'#118A5D'},
   {id:'perdido',    label:'Perdido ❌',  color:'#DC2626'}
 ];
@@ -10211,7 +10222,7 @@ function goPage(p){
   });
   var target=document.getElementById('page-'+p);
   if(target) target.style.display='block';
-  ['nav-home','nav-custos','nav-pessoal','nav-contabilidade','nav-contratos','nav-relatorios','nav-ferramentas','nav-gerador','nav-midiakit','nav-apresmgb','nav-sindicos','nav-leads','nav-propvaapty','nav-planotaroba','nav-radioops','nav-telavertical'].forEach(id=>{
+  ['nav-home','nav-custos','nav-pessoal','nav-contabilidade','nav-contratos','nav-relatorios','nav-ferramentas','nav-gerador','nav-midiakit','nav-apresmgb','nav-sindicos','nav-leads','nav-previsao','nav-propvaapty','nav-planotaroba','nav-radioops','nav-telavertical'].forEach(id=>{
     var el=document.getElementById(id);
     if(el) el.classList.remove('on');
   });
@@ -10243,7 +10254,7 @@ function goPage(p){
   }
   if(p==='ferramentas'){ var elf=document.getElementById('nav-ferramentas'); if(elf) elf.classList.add('on'); try{initFerramentas();}catch(e){} }
   if(p==='contabilidade'){ var elc=document.getElementById('nav-contabilidade'); if(elc) elc.classList.add('on'); try{initContabilidade();}catch(e){} try{fVencAtualizar();}catch(e){} }
-  if(p==='leads'){ var eld=document.getElementById('nav-leads'); if(eld) eld.classList.add('on'); try{buildLeads();}catch(e){} }
+  if(p==='leads'){ var eld=document.getElementById('nav-leads'); if(eld) eld.classList.add('on'); try{ if(window.MGBEsteira) MGBEsteira.fechar(); }catch(e){} try{buildLeads();}catch(e){} }   // "Funil de vendas" mostra o funil; "Previsão de vendas" (menu) liga a esteira depois
   if(p==='planocaixa'){ var elp=document.getElementById('nav-pessoal'); if(elp) elp.classList.add('on'); try{ planoMontar(); }catch(e){} }
   if(p==='radioops'){ var elr=document.getElementById('nav-radioops'); if(elr) elr.classList.add('on'); try{buildRadioOps();}catch(e){} try{ ropsSetTab(localStorage.getItem('rops_tab')||'painel'); }catch(e){} }
   if(p==='home'){ var el=document.getElementById('nav-home'); if(el) el.classList.add('on'); }
@@ -10768,6 +10779,23 @@ function coletaDespesasMes(selAno,selMes){
       mes:selMes,ano:selAno
     });
   }
+  // Comissão dos vendedores (21/12/2026, Eder): calculada dos leads fechados e cadastrados — ver leadComissaoMeses
+  (typeof leads!=='undefined'?leads:[]).forEach(l=>{
+    let v=0; try{ v=leadComissaoNoMes(l,selAno,selMes); }catch(e){}
+    if(!(v>0)) return;
+    const mod=MODULES.find(x=>x.id===({mercadao:'radio',condo:'elev'}[l.produto]||l.produto)); if(!mod) return;
+    if(!leadComissaoContratoVale(l,mod.id,selAno,selMes)) return;   // contrato encerrado antes do fim: a comissão para junto
+    const c=leadComissaoDe(l);
+    out.push({
+      m:mod,
+      item:l.itemCriado,
+      idx:'_com'+l.id,
+      r:{d:'Comissão de '+l.vendedor+' · '+(c.tipo==='pct'?String(c.pct).replace('.',',')+'% de '+f(l.valor):f(c.valor))+' · '+l.nome,f:l.vendedor},
+      vlrMes:v,
+      tipoLbl:'Comissão',
+      mes:selMes,ano:selAno
+    });
+  });
   // Despesas recorrentes da empresa
   empresaDespesas.forEach(ed=>{
     if(!ed.ativo||!ed.valor) return;
@@ -14329,7 +14357,8 @@ function openLeadModal(mode,id){
   g('lead-lembrete').value = l ? leadNormalizaLembreteInput(l.lembrete) : '';
   { const ct=(l&&l.contrato)||{}; g('lead-ct-inicio').value=ct.inicio||''; g('lead-ct-meses').value=ct.meses||''; g('lead-ct-paga').value=ct.paga||''; }
   g('lead-obs').value = l ? (l.obs||'') : '';
-  { const c=l?leadComissaoDe(l):null; leadVendedoresPopular(l?(l.vendedor||''):''); _leadComTipo=c?c.tipo:''; g('lead-com-valor').value=c&&c.valor?c.valor:''; g('lead-com-pct').value=c&&c.pct?c.pct:''; }
+  { const c=l?leadComissaoDe(l):null; leadVendedoresPopular(l?(l.vendedor||''):''); _leadComTipo=c?c.tipo:''; g('lead-com-valor').value=c&&c.valor?c.valor:''; g('lead-com-pct').value=c&&c.pct?c.pct:''; g('lead-com-quando').value=(l&&l.comissao&&l.comissao.quando)||''; }
+  { const p=(l&&l.proposta)||{}; g('lead-pp-inicio').value=p.inicio||''; g('lead-pp-meses').value=p.meses||''; }
   { const av=(l&&l.avulsa)||null; g('lead-avulsa').checked=!!av; g('lead-av-desc').value=av?(av.desc||''):''; g('lead-av-mes').value=av?(av.mes||''):mesLocal(); }
   leadFiscalPreencher(l ? l.fiscal : null);
   g('lead-del-btn').style.display = mode==='edit' ? '' : 'none';
@@ -14420,6 +14449,26 @@ function leadContratoMostrar(){
   const me=g('lead-ct-meses'); if(me) me.placeholder=ehCondo?'36':'12';
   if(fechado&&!condo) leadContratoResumo();
   try{ leadComissaoMostrar(); }catch(e){}
+  try{ leadPropostaMostrar(); }catch(e){}
+}
+// ── Proposta do lead quente (22/12/2026, Eder) ──
+// Puro (testável): normaliza o que foi digitado. Devolve {inicio:'AAAA-MM', meses} ou null (incompleto = sem proposta).
+function leadPropostaLer(inicio,meses){
+  const i=String(inicio||'').trim().slice(0,7), m=parseInt(meses,10)||0;
+  return /^\d{4}-\d{2}$/.test(i) && m>0 && m<=120 ? {inicio:i,meses:m} : null;
+}
+function leadPropostaCabe(){ return _leadEstagioSel==='negociando' && !leadAvulsaOn() && typeof _leadProdutoSel!=='undefined' && !leadSemContrato(_leadProdutoSel) && !leadCtCondo(_leadProdutoSel); }
+function leadPropostaMostrar(){
+  const b=g('lead-proposta-box'); if(!b) return;
+  const on=leadPropostaCabe(); b.style.display=on?'':'none'; if(on) leadPropostaResumo();
+}
+function leadPropostaResumo(){
+  const r=g('lead-pp-resumo'); if(!r) return;
+  const p=leadPropostaLer(g('lead-pp-inicio').value,g('lead-pp-meses').value), v=parseFloat(g('lead-valor').value)||0;
+  const mm=k=>k.split('-').reverse().join('/');
+  r.textContent=!p ? 'Preencha o mês de início e os meses: é isso que coloca este lead na Previsão de vendas como "previsão para entrar".'
+    : !v ? 'Falta o valor mensal do lead para ele entrar na previsão.'
+    : 'Entra na previsão: '+f(v)+' por mês, de '+mm(p.inicio)+' a '+mm(leadContratoUltimoMes(p.inicio,p.meses))+' ('+f(v*p.meses)+' no total).';
 }
 // ── Vendedor e comissão (21/12/2026, Eder) ──
 // Vendedores da MGB (Leandro e Keila). Lead sem vendedor = venda da casa.
@@ -14433,6 +14482,37 @@ function leadComissaoCalc(tipo,num,base){
   return {tipo:'valor',num:num,valor:num,pct:base>0?Math.round(num/base*10000)/100:0};
 }
 function leadComissaoDe(l){ const c=l&&l.comissao; return c&&l.vendedor ? leadComissaoCalc(c.tipo,c.num,l.valor) : leadComissaoCalc('',0,0); }
+// Comissão como DESPESA (21/12/2026, Eder). Nada é gravado em despesas: a linha é calculada do próprio lead, como a
+// comissão do Guina. Entra quando o lead está Fechado, tem vendedor, comissão e o cliente JÁ FOI CADASTRADO (itemCriado) —
+// assim a despesa só aparece junto com a receita. Meses: os do contrato a partir do 1º pagamento (nota avulsa: o mês da
+// nota; produto sem contrato: o mês em que fechou). comissao.quando==='uma' → só no 1º mês.
+function leadComissaoMeses(l){
+  if(!l||l.estagio!=='fechado'||!l.vendedor||!l.comissao||!l.itemCriado||l.itemCriado==='None') return null;
+  let ini='', meses=1; const ct=l.contrato||{};
+  if(l.avulsa) ini=String(l.avulsa.mes||'');
+  else if(ct.paga||ct.inicio){ ini=String(ct.paga||ct.inicio).slice(0,7); meses=parseInt(ct.meses,10)||1; }
+  else ini=String(l.fechadoEm||'').slice(0,7);
+  if(!/^\d{4}-\d{2}$/.test(ini)) return null;
+  if(l.comissao.quando==='uma') meses=1;
+  return {inicio:ini,meses:meses};
+}
+// Contrato encerrado antes da hora (mgbEncerrarContrato encurta os meses do cadastro, não os do lead): a comissão
+// só vale enquanto o cadastro do cliente ainda cobre aquele mês. Sem cadastro localizável, não corta (22/12).
+function leadComissaoContratoVale(l,modId,ano,mes){
+  try{
+    if(l.avulsa||l.produto==='condo') return true;
+    const dentro=(ini,meses)=>{ if(!/^\d{4}-\d{2}/.test(String(ini||''))||!(parseInt(meses,10)>0)) return true;
+      const k=(ano-Number(ini.slice(0,4)))*12+(mes-(Number(ini.slice(5,7))-1)); return k<parseInt(meses,10); };
+    if(modId==='elev'){ const a=(typeof anunciantes==='undefined'?[]:anunciantes).find(x=>x&&x.nome===l.itemCriado); return a?dentro(a.inicio,a.meses):true; }
+    const ro=(rec[modId]||{})[l.itemCriado];   // rec[modId][item] = {valor, inicio:'AAAA-MM', meses}
+    return ro&&ro.inicio?dentro(ro.inicio,ro.meses):true;
+  }catch(e){ return true; }
+}
+function leadComissaoNoMes(l,ano,mes){   // mes 0–11
+  const p=leadComissaoMeses(l); if(!p) return 0;
+  const k=(ano-Number(p.inicio.slice(0,4)))*12+(mes-(Number(p.inicio.slice(5,7))-1));
+  return k>=0&&k<p.meses ? leadComissaoDe(l).valor : 0;
+}
 let _leadComTipo='';
 function leadVendedoresPopular(atual){
   const s=g('lead-vendedor'); if(!s) return;
@@ -14458,7 +14538,7 @@ function leadComissaoDigitou(tipo){
   const sobre=av?'valor da nota':'valor mensal';
   r.textContent=!c.tipo ? 'Opcional. Digite em reais ou em porcentagem: o outro campo é calculado sobre o '+sobre+(base?' ('+f(base)+')':'')+'.'
     : !base ? 'Informe o '+sobre+' do lead para calcular '+(c.tipo==='pct'?'os reais':'a porcentagem')+'.'
-    : f(c.valor)+' = '+String(c.pct).replace('.',',')+'% do '+sobre+' ('+f(base)+').';
+    : f(c.valor)+' = '+String(c.pct).replace('.',',')+'% do '+sobre+' ('+f(base)+'). Vira despesa do produto quando o cliente for cadastrado.';
 }
 // Puro (testável): valida e normaliza o que foi digitado. Devolve {ok, contrato, falta[]}.
 function leadContratoLer(inicio,meses,paga,semPaga){
@@ -14494,7 +14574,7 @@ function leadContratoResumo(){
 // Esc fecha o formulário do lead. Com alteração não salva, o 1º Esc avisa e o 2º descarta.
 let _leadSnap='', _leadEscAviso=0;
 function leadFormSnap(){
-  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs','lead-av-desc','lead-av-mes','lead-vendedor','lead-com-valor','lead-com-pct'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel,JSON.stringify(leadContatosLer()),(g('lead-avulsa')||{}).checked?'av':'']));
+  return JSON.stringify(['lead-nome','lead-tel','lead-responsavel','lead-funcao','lead-cnpj','lead-aniv','lead-fin-nome','lead-fin-tel','lead-fin-email','lead-origem','lead-valor','lead-formapg','lead-lembrete','lead-obs','lead-av-desc','lead-av-mes','lead-vendedor','lead-com-valor','lead-com-pct','lead-com-quando','lead-pp-inicio','lead-pp-meses'].concat(Object.values(LC_IDS)).concat(Object.values(LEAD_FISCAL_IDS)).concat(_leadEstagioSel==='fechado'?LEAD_CT_IDS:[]).map(i=>(g(i)||{}).value||'').concat([_leadProdutoSel,_leadEstagioSel,JSON.stringify(leadContatosLer()),(g('lead-avulsa')||{}).checked?'av':'']));
 }
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
@@ -14833,6 +14913,14 @@ function saveLeadModal(irFat){
     if(_avNova) l.avulsa=Object.assign({},_avLido.dados); else leadContratoGuardar(l,estagio,ctLido);
     leads.push(l);
   }
+  // Proposta quente (22/12/2026): só é lida com a caixa à vista (etapa Quente); em outra etapa fica como estava.
+  if(l && estagio==='negociando' && leadPropostaCabe()){
+    const p=leadPropostaLer(g('lead-pp-inicio').value,g('lead-pp-meses').value), a=l.proposta||null;
+    if(JSON.stringify(p)!==JSON.stringify(a?{inicio:a.inicio,meses:a.meses}:null)){
+      leadLog(l, p ? '🔥 Proposta: começa em '+p.inicio.split('-').reverse().join('/')+' · '+p.meses+(p.meses===1?' mês':' meses') : '🔥 Proposta removida');
+      if(p) l.proposta=p; else delete l.proposta;
+    }
+  }
   // Vendedor e comissão (21/12/2026): a comissão só é lida com a caixa à vista (lead fechado com vendedor); fora disso fica como estava.
   if(l){
     const vend=(g('lead-vendedor')||{}).value||'', antes=l.vendedor||'';
@@ -14840,8 +14928,9 @@ function saveLeadModal(irFat){
     if(!vend) delete l.comissao;
     else if(estagio==='fechado'){
       const c=leadComissaoCalc(_leadComTipo, _leadComTipo==='pct'?g('lead-com-pct').value:g('lead-com-valor').value, valor), a=l.comissao||{};
-      if(c.tipo!==(a.tipo||'')||c.num!==(a.num||0)) leadLog(l,'💼 Comissão de '+vend+': '+(c.tipo?f(c.valor)+' ('+String(c.pct).replace('.',',')+'%)':'sem comissão'));
-      if(c.tipo) l.comissao={tipo:c.tipo,num:c.num}; else delete l.comissao;
+      const quando=(g('lead-com-quando')||{}).value||'';
+      if(c.tipo!==(a.tipo||'')||c.num!==(a.num||0)||(c.tipo&&quando!==(a.quando||''))) leadLog(l,'💼 Comissão de '+vend+': '+(c.tipo?f(c.valor)+' ('+String(c.pct).replace('.',',')+'%)'+(quando==='uma'?' · uma vez só':' · todo mês do contrato'):'sem comissão'));
+      if(c.tipo){ l.comissao={tipo:c.tipo,num:c.num}; if(quando) l.comissao.quando=quando; } else delete l.comissao;
     }
   }
   closeLeadModal();
@@ -17636,21 +17725,21 @@ function ropsAbrirRelatorio(mes){ var k=ropsChave(); if(k) window.open(ROPS_EXEC
 <script src="dialogo.js?v=20261201a"></script>
 <script src="novo.js?v=20261220"></script>
 <script src="acesso.js?v=20261221"></script>
-<script src="inicio.js?v=20261220"></script>
+<script src="inicio.js?v=20261222"></script>
 <script src="faturamento.js?v=20261215"></script>
 <script src="financeiro.js?v=20261215"></script>
-<script src="funil.js?v=20261208"></script>
-<script src="esteira.js?v=20261221"></script>
-<script src="busca.js?v=20261214"></script>
+<script src="funil.js?v=20261222"></script>
+<script src="esteira.js?v=20261222"></script>
+<script src="busca.js?v=20261222"></script>
 <script src="clientes.js?v=20261209"></script>
 <script src="inteligencia.js?v=20261216"></script>
 <script src="menu.js?v=20261206"></script>
 <script src="telas2.js?v=20261216"></script>
 <script src="painel.js?v=20261216"></script>
 <script src="historico.js?v=20261127"></script>
-<script src="fluxos.js?v=20261220"></script>
+<script src="fluxos.js?v=20261222"></script>
 <script src="assistente.js?v=20261208"></script>
-<script src="usabilidade.js?v=20261204a"></script>
+<script src="usabilidade.js?v=20261222"></script>
 <script src="compacto.js?v=20261130b"></script>
 <script src="tvfotos.js?v=20261130b"></script>
 <script src="tema-vidro.js?v=20261221"></script>

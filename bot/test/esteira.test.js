@@ -36,20 +36,29 @@ test("fechado sem valor mensal ou sem meses (Tarobá, condomínio, lead antigo) 
   assert.equal(E.total(r.totFechado), 0);
 });
 
-test("funil aberto: valor × chance da etapa, a partir do mês seguinte ao retorno; perdido não conta", () => {
-  const r = E.montar(2027, [], [
-    { id: 6, nome: "Sapiranga", produto: "vaapty", estagio: "negociando", valor: 200, lembrete: "2027-01-07T10:00" },
-    { id: 7, nome: "Atrasado", produto: "elev", estagio: "novo", valor: 1000, lembrete: "2026-10-13" },
+test("previsão para entrar: lead quente pelo valor cheio nos meses da proposta; três leituras por mês", () => {
+  const cem = (n) => Array.from({ length: 12 }, () => n);
+  const r = E.montar(2027, [{ mod: "radio", nome: "Leo", v: cem(1000) }], [
+    { id: 6, nome: "Sapiranga", produto: "vaapty", estagio: "negociando", valor: 200, proposta: { inicio: "2027-03", meses: 6 } },
+    { id: 7, nome: "Sem proposta", produto: "elev", estagio: "negociando", valor: 1000 },
     { id: 8, nome: "Perdido", produto: "elev", estagio: "perdido", valor: 900 },
-    { id: 9, nome: "Italac", produto: "taroba", estagio: "contatado", valor: 217000 },
+    { id: 9, nome: "Tirol", produto: "taroba", estagio: "negociando", valor: 380000, proposta: { inicio: "2027-01", meses: 12 } },
+    { id: 10, nome: "Frio A", produto: "elev", estagio: "novo", valor: 4500 },
+    { id: 11, nome: "Frio B", produto: "elev", estagio: "contatado", valor: 500 },
+    { id: 12, nome: "Atrasado", produto: "elev", estagio: "negociando", valor: 300, proposta: { inicio: "2026-11", meses: 12 } },
+    { id: 13, nome: "Fechou em fev", produto: "radio", estagio: "fechado", valor: 250, itemCriado: "X", fechadoEm: "2027-02-10" },
   ], "2026-12");
-  const s = r.previstas.find((x) => x.nome === "Sapiranga");
-  assert.equal(s.inicio, "2027-02");
-  assert.deepEqual(s.v.slice(0, 3), [0, 100, 100]);
-  assert.equal(r.previstas.find((x) => x.nome === "Atrasado").inicio, "2027-01");   // retorno vencido: conta do mês que vem
-  assert.equal(r.previstas.length, 2);
-  assert.deepEqual(r.semDados.abertos, ["Italac"]);
-  assert.equal(E.total(r.totFechado), 0);   // funil aberto nunca entra no fechado
+  assert.deepEqual(r.previstas.map((x) => x.nome), ["Sapiranga", "Atrasado"]);
+  assert.deepEqual(r.previstas[0].v.slice(0, 9), [0, 0, 200, 200, 200, 200, 200, 200, 0]);   // valor cheio, sem porcentagem
+  assert.equal(r.previstas[1].atrasada, true);
+  assert.deepEqual(r.semProposta, ["Sem proposta"]);
+  assert.deepEqual(r.semDados.abertos, ["Tirol"]);
+  assert.deepEqual({ ...r.frios }, { n: 2, mensal: 5000 });
+  assert.equal(r.totFechado[2], 1000);
+  assert.equal(r.totPrevisto[2], 500);          // 200 + 300
+  assert.equal(r.totTotal[2], 1500);
+  assert.equal(r.totTotal[11], 1000);           // dez: Sapiranga acabou em ago, Atrasado em out
+  assert.deepEqual([r.novasN[1], r.novas[1]], [1, 250]);
 });
 
 test("fim de contrato no ano: marca o último mês só quando acaba antes de dezembro", () => {
@@ -61,7 +70,7 @@ test("fim de contrato no ano: marca o último mês só quando acaba antes de dez
 test("permuta não entra como dinheiro, nem fechada nem no funil aberto", () => {
   const r = E.montar(2027, [], [
     { id: 1, nome: "Permuta F", produto: "elev", estagio: "fechado", valor: 500, formaPg: "permuta", contrato: { inicio: "2027-01-01", meses: 12, paga: "2027-01" } },
-    { id: 2, nome: "Permuta A", produto: "elev", estagio: "negociando", valor: 500, formaPg: "permuta" },
+    { id: 2, nome: "Permuta A", produto: "elev", estagio: "negociando", valor: 500, formaPg: "permuta", proposta: { inicio: "2027-01", meses: 12 } },
   ], "2026-12");
   assert.equal(E.total(r.totFechado) + E.total(r.totPrevisto), 0);
   assert.deepEqual([r.semDados.fechados, r.semDados.abertos], [["Permuta F"], ["Permuta A"]]);
@@ -76,6 +85,10 @@ test("Rádio Mercadão: local + lojas num grupo só, sem contar duas vezes a loj
     { mod: "radio", nome: "Leo Cosméticos", v: cem.map(() => 8448) },
   ];
   const cad = { "chinelaria e yellow hand": { valorMensal: 100, inicio: "2026-11", meses: 12 }, "Loja Nova": { valorMensal: 100, inicio: "2027-03", meses: 6 } };
+  linhas.push({ mod: "radio", nome: "Arel", v: cem }, { mod: "radio", nome: "Andrea Rocha (pago e repassado ago a jan", v: cem }, { mod: "radio", nome: "Ótica Atual - Cambé", v: cem });
+  const lista = E.agruparMercadao(linhas, [], {}, 2027);   // lojas conhecidas do Mercadão, mesmo sem grade nem cadastro
+  assert.deepEqual(lista.filter((l) => l.mod === "mercadao").map((l) => l.nome), ["Mercadão Prochet", "Raz", "Chinelaria e Yellow Hand", "Arel", "Andrea Rocha (pago e repassado ago a jan"]);
+  linhas.length = 4;
   const r = E.agruparMercadao(linhas, ["RAZ"], cad, 2027);
   const merc = r.filter((l) => l.mod === "mercadao");
   assert.deepEqual(merc.map((l) => l.nome), ["Mercadão Prochet", "Raz", "Chinelaria e Yellow Hand", "Loja Nova"]);
@@ -83,4 +96,13 @@ test("Rádio Mercadão: local + lojas num grupo só, sem contar duas vezes a loj
   assert.equal(E.total(merc.find((l) => l.nome === "Loja Nova").v), 600);
   const soma = (L) => L.reduce((a, l) => a + E.total(l.v), 0);
   assert.equal(soma(r), soma(linhas) + 600);   // só a loja que não era item entra a mais
+});
+
+test("sem dobro: loja com parêntese no nome x cadastro; quente que já é cliente não soma na previsão (revisão 22/12)", () => {
+  const cem = Array.from({ length: 12 }, () => 100);
+  const r = E.agruparMercadao([{ mod: "radio", nome: "Andrea Rocha (pago e repassado ago a jan", v: cem }], [], { "Andrea Rocha": { valorMensal: 100, inicio: "2027-01", meses: 12 } }, 2027);
+  assert.equal(r.length, 1);
+  const m = E.montar(2027, [{ mod: "radio", nome: "Leo", v: cem }], [{ id: 1, nome: "Leo", produto: "radio", estagio: "negociando", valor: 250, itemCriado: "Leo", proposta: { inicio: "2027-01", meses: 12 } }], "2026-12");
+  assert.equal(m.totPrevisto[0], 0);
+  assert.deepEqual(m.jaClientes, ["Leo"]);
 });
