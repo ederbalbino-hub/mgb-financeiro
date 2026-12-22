@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico comercial da rádio</title>
+<meta name="claude:search" content="Questionário rápido de diagnóstico da área comercial de uma emissora de rádio. A pessoa toca nas respostas de 22 perguntas sobre equipe, tabela de preços, material de venda, controle e mercado, e responde 4 perguntas abertas por áudio. No fim, um botão monta o resumo numerado e abre o WhatsApp para enviar. Página de celular, roxa e rosa, com cartões e barra de progresso.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --purple:#2A1760; --purple-mid:#5B2D8E; --purple-light:#9B72CF; --pink:#E879B0;
+  --pink-soft:#FFE4F3; --lilac:#EAD9FF; --gray:#F5F5F8; --muted:#6F6291;
+  --green:#047857; --green-soft:#D1FAE5; --amber:#92400E; --amber-soft:#FEF3C7;
+  --red:#B91C1C; --red-soft:#FEE2E2;
+  --panel:linear-gradient(160deg,#2A1760 0%,#5B2D8E 55%,#E879B0 140%);
+  --font:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font);color:var(--purple);background:var(--gray);line-height:1.45;padding-bottom:120px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+
+/* Capa */
+.hero{background:var(--panel);color:#fff;position:relative;overflow:hidden;padding:28px 0 34px}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(255,255,255,.14) 1.5px,transparent 1.5px);background-size:26px 26px}
+.hero .wrap{position:relative}
+.logo{font-weight:900;font-size:26px;letter-spacing:-.5px;line-height:1}
+.logo i{color:var(--pink);font-style:normal}
+.logo small{display:block;font-weight:600;font-size:9px;letter-spacing:5px;margin-top:3px;opacity:.85}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:#F6C6E0;margin:26px 0 8px}
+h1{font-size:27px;font-weight:800;line-height:1.15;margin:0 0 6px;text-wrap:balance}
+.radios{font-size:15px;font-weight:600;color:#fff;opacity:.92;margin:0 0 16px}
+.hero p.lead{font-size:14.5px;margin:0;opacity:.95;max-width:52ch}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px}
+.how div{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 10px 11px;font-size:12px;line-height:1.3}
+.how b{display:block;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* Nome */
+.who{background:#fff;border-radius:16px;padding:14px 16px;margin:-18px 0 0;position:relative;box-shadow:0 4px 24px rgba(42,23,96,.08)}
+.who label{font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;color:var(--purple);border:1.5px solid #DDD3EE;border-radius:12px;padding:11px 12px;background:#fff}
+textarea{min-height:74px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+
+/* Blocos */
+.bloco{margin-top:30px}
+.bloco h2{font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--purple-mid);margin:0 0 4px}
+.bloco .sub{font-size:13.5px;color:var(--muted);margin:0 0 12px}
+.q{background:#fff;border-radius:16px;padding:16px;margin-bottom:10px;box-shadow:0 2px 12px rgba(42,23,96,.05);scroll-margin-top:12px}
+.q h3{font-size:16px;font-weight:600;margin:0 0 4px;display:flex;gap:10px;align-items:flex-start;line-height:1.3}
+.num{flex:none;min-width:30px;height:30px;border-radius:50%;background:var(--lilac);color:var(--purple);font-size:13px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.q.done .num{background:var(--purple);color:#fff}
+.q .hint{font-size:13px;color:var(--muted);margin:0 0 0 40px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.opt{font:inherit;font-size:14.5px;font-weight:500;color:var(--purple);background:#fff;border:1.5px solid #DDD3EE;border-radius:50px;padding:11px 16px;min-height:46px;cursor:pointer;text-align:left;line-height:1.25;transition:background .12s,border-color .12s}
+.opt:hover{border-color:var(--purple-light)}
+.opt[aria-pressed=true]{font-weight:700;border-color:var(--purple);background:var(--lilac)}
+.opt[aria-pressed=true]::before{content:"✓ ";font-weight:800}
+.opt[data-s=t][aria-pressed=true]{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.opt[data-s=p][aria-pressed=true]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.opt[data-s=n][aria-pressed=true]{background:var(--red-soft);border-color:var(--red);color:var(--red)}
+.more{font:inherit;font-size:13px;font-weight:600;color:var(--purple-mid);background:none;border:0;padding:10px 0 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.note{margin-top:10px}
+
+/* Áudio */
+.q.audio{border:1.5px dashed var(--pink);background:#FFF8FC}
+.q.audio.done{border-style:solid}
+.mic{display:flex;gap:10px;align-items:center;background:var(--pink-soft);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13.5px;font-weight:500}
+.mic svg{flex:none}
+.mic b{font-weight:700}
+
+/* Barra fixa */
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E6DDF3;box-shadow:0 -6px 24px rgba(42,23,96,.1);padding:10px 0 calc(10px + env(safe-area-inset-bottom));z-index:5}
+.bar .wrap{display:flex;gap:12px;align-items:center}
+.prog{flex:1;min-width:0}
+.prog span{font-size:12.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.track{height:6px;border-radius:6px;background:var(--lilac);margin-top:5px;overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--pink);border-radius:6px;transition:width .2s}
+.btn{font:inherit;font-size:15px;font-weight:700;border:0;border-radius:50px;padding:13px 20px;min-height:48px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn-go{background:var(--purple);color:#fff}
+.btn-go:hover{background:var(--purple-mid)}
+
+/* Fim */
+.fim{background:#fff;border-radius:20px;padding:20px 16px;margin-top:30px;box-shadow:0 4px 24px rgba(42,23,96,.08)}
+.fim h2{font-size:19px;font-weight:800;margin:0 0 6px}
+.fim p{font-size:14px;color:var(--muted);margin:0 0 14px}
+.fim .row{display:flex;flex-wrap:wrap;gap:10px}
+.btn-wa{background:#0B7A43;color:#fff;flex:1 1 220px}
+.btn-wa:hover{background:#096236}
+.btn-ghost{background:#fff;color:var(--purple);border:1.5px solid var(--purple);flex:1 1 160px}
+.aviso{font-size:13px;font-weight:600;color:var(--amber);background:var(--amber-soft);border-radius:10px;padding:9px 12px;margin:0 0 14px}
+.aviso[hidden]{display:none}
+#resumo{margin-top:14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;min-height:220px;white-space:pre}
+#resumoBox[hidden]{display:none}
+.tel{font-size:13px;color:var(--muted);margin:14px 0 0}
+footer{text-align:center;font-size:12px;color:var(--muted);margin:26px 0 0}
+@media (max-width:380px){h1{font-size:24px}.how div{font-size:11px}.btn-go{padding:13px 16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <!-- LOGO -->
+    <div class="logo">MGB<i>.</i><small>MÍDIA</small></div>
+    <p class="eyebrow">Diagnóstico comercial</p>
+    <h1>O que a rádio já tem e o que falta montar</h1>
+    <p class="radios" id="radios"></p>
+    <p class="lead">Antes de te mandar a proposta, preciso de um retrato rápido do comercial. É só tocar nas respostas. No final, o botão manda tudo pra mim no WhatsApp.</p>
+    <div class="how">
+      <div><b id="nTap">22</b>perguntas de tocar</div>
+      <div><b id="nAud">4</b>respostas por áudio</div>
+      <div><b>4 min</b>mais ou menos</div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="who">
+    <label for="nome">Quem está respondendo (opcional)</label>
+    <input type="text" id="nome" autocomplete="name" placeholder="Seu nome">
+  </div>
+
+  <div id="blocos"></div>
+
+  <section class="fim" id="fim">
+    <h2>Pronto. Agora manda pra mim</h2>
+    <p>O botão abre o WhatsApp com as respostas já escritas, é só apertar enviar. Os áudios você grava na mesma conversa, falando o número da pergunta.</p>
+    <p class="aviso" id="aviso" hidden></p>
+    <div class="row">
+      <a class="btn btn-wa" id="wa" href="#" target="_blank" rel="noopener">Enviar pro Eder no WhatsApp</a>
+      <button class="btn btn-ghost" id="copiar" type="button">Copiar respostas</button>
+    </div>
+    <div id="resumoBox" hidden>
+      <textarea id="resumo" readonly aria-label="Resumo das respostas"></textarea>
+    </div>
+    <p class="tel">WhatsApp do Eder: <b id="telTxt"></b></p>
+  </section>
+
+  <footer>MGB Mídia · Consultoria comercial para rádios</footer>
+</main>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="prog">
+      <span id="progTxt">0 de 26 respondidas</span>
+      <div class="track"><i id="progBar"></i></div>
+    </div>
+    <button class="btn btn-go" id="prox" type="button">Próxima</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   EDITAR AQUI — dados do cliente e do destino das respostas
+   ============================================================ */
+const CFG = {
+  radios: 'Massa FM e Jovem Pan',     // nome das rádios, como aparece na capa e no resumo
+  whats:  '5543996960078',            // WhatsApp que recebe as respostas (Eder)
+  whatsTxt: '(43) 99696-0078'
+};
+
+/* ============================================================
+   PERGUNTAS — a numeração é fixa (a skill /consultoria-radio usa
+   os mesmos números para compilar). Não renumerar: se precisar de
+   pergunta nova, acrescente no fim do bloco com o próximo número livre.
+   s: 't' = tem · 'p' = tem, mas precisa melhorar · 'n' = não tem · 'i' = só informação
+   ============================================================ */
+const BLOCOS = [
+  { nome:'Equipe', sub:'Quem vende hoje e como é cobrado.', qs:[
+    { n:1,  k:'Vendedores', t:'Quantas pessoas vendem hoje, somando as duas rádios?',
+      o:[['Ninguém','n'],['1 pessoa','p'],['2 ou 3','i'],['4 ou mais','i']] },
+    { n:2,  k:'Gerente comercial', t:'Tem gerente comercial?',
+      o:[['Tem e funciona','t'],['Tem, mas não rende','p'],['Não tem','n']] },
+    { n:3,  k:'Apoio (OPEC)', t:'Tem alguém de apoio que monta proposta, contrato e roteiro de veiculação?', h:'O que em rádio se chama OPEC ou assistente comercial.',
+      o:[['Tem','t'],['O vendedor faz tudo','p'],['Não tem','n']] },
+    { n:4,  k:'Meta', t:'O vendedor tem meta mensal?',
+      o:[['Tem e é cobrada','t'],['Tem, mas ninguém acompanha','p'],['Não tem','n']] },
+    { n:5,  k:'Remuneração', t:'Como o vendedor ganha?',
+      o:[['Fixo + comissão','t'],['Só comissão','p'],['Só fixo','p'],['Não tem regra','n']] },
+    { n:6,  k:'Treinamento', t:'A equipe já teve treinamento de vendas de rádio?',
+      o:[['Sim, com frequência','t'],['Uma vez ou outra','p'],['Nunca','n']] }
+  ]},
+  { nome:'Produto e preço', sub:'O que existe para vender e por quanto.', qs:[
+    { n:7,  k:'Tabela de preços', t:'Tem tabela de preços?',
+      o:[['Tem e está atualizada','t'],['Tem, mas está velha','p'],['Não tem','n']] },
+    { n:8,  k:'Política comercial', t:'Tem regra de desconto, prazo e quem aprova?', h:'A política comercial: até quanto o vendedor pode dar de desconto sem te perguntar.',
+      o:[['Tem por escrito','t'],['Só de boca','p'],['Cada um faz do seu jeito','n']] },
+    { n:9,  k:'Grade vendável', t:'A grade de programação está montada para vender?', h:'Programas com horário fixo, cotas de patrocínio e quantidade de inserções definidas.',
+      o:[['Está pronta','t'],['Mais ou menos','p'],['Não está','n']] },
+    { n:10, k:'Projetos prontos', t:'Tem projetos prontos para oferecer?', h:'Datas comemorativas, promoções, eventos, ações externas, blitz.',
+      o:[['Vários, com calendário','t'],['Um ou outro','p'],['Nenhum','n']] },
+    { n:11, k:'Audiência', t:'Tem pesquisa ou número de audiência para mostrar ao cliente?',
+      o:[['Tem pesquisa recente','t'],['Tem, mas é antiga','p'],['Só redes sociais e streaming','p'],['Não tem','n']] }
+  ]},
+  { nome:'Material de venda', sub:'O que o vendedor leva na mão.', qs:[
+    { n:12, k:'Apresentação / mídia kit', t:'Tem apresentação ou mídia kit das rádios?',
+      o:[['Tem e é boa','t'],['Tem, mas é fraca ou velha','p'],['Não tem','n']] },
+    { n:13, k:'Modelo de proposta', t:'Tem modelo padrão de proposta?',
+      o:[['Tem modelo padrão','t'],['Cada vendedor faz a sua','p'],['Manda preço no WhatsApp','n']] },
+    { n:14, k:'Contrato e comprovante', t:'Fecha com contrato e entrega comprovante de veiculação?',
+      o:[['Os dois','t'],['Só um deles','p'],['Nenhum','n']] }
+  ]},
+  { nome:'Controle', sub:'Como você acompanha o que está sendo vendido.', qs:[
+    { n:15, k:'CRM', t:'Onde ficam os clientes e as negociações?',
+      o:[['Num sistema (CRM)','t'],['Em planilha','p'],['Caderno e WhatsApp','n'],['Na cabeça do vendedor','n']] },
+    { n:16, k:'Carteira', t:'Cada vendedor tem a sua carteira de clientes definida?',
+      o:[['Sim, definida','t'],['Mais ou menos','p'],['Não','n']] },
+    { n:17, k:'Previsão do mês', t:'No dia 15, você sabe quanto vai fechar o mês?',
+      o:[['Sei com segurança','t'],['Tenho uma ideia','p'],['Só descubro no fim','n']] },
+    { n:18, k:'Prospecção', t:'O comercial vai atrás de cliente novo?',
+      o:[['Toda semana','t'],['De vez em quando','p'],['Só atende quem procura','n']] }
+  ]},
+  { nome:'Mercado e números', sub:'Para eu dimensionar o trabalho. Fica só entre nós.', qs:[
+    { n:19, k:'Permuta', t:'Trabalha com permuta?',
+      o:[['Não trabalha','i'],['Pouco, com regra','t'],['Bastante, com regra','p'],['Bastante, sem controle','n']] },
+    { n:20, k:'Agências e governo', t:'Atende agências de publicidade e órgãos públicos?',
+      o:[['Os dois','i'],['Só agências','i'],['Só governo','i'],['Nenhum','i']] },
+    { n:21, k:'Anunciantes ativos', t:'Quantos anunciantes ativos hoje, somando as duas?',
+      o:[['Menos de 20','i'],['20 a 50','i'],['50 a 100','i'],['Mais de 100','i']] },
+    { n:22, k:'Faturamento mensal', t:'Faturamento médio por mês, somando as duas (se quiser dizer)',
+      o:[['Até R$ 50 mil','i'],['R$ 50 a 150 mil','i'],['R$ 150 a 300 mil','i'],['Mais de R$ 300 mil','i'],['Prefiro falar depois','i']] }
+  ]},
+  { nome:'Agora me conta por áudio', sub:'Grava no WhatsApp e começa falando o número da pergunta.', qs:[
+    { n:23, k:'As rádios', a:1, t:'Me apresenta as duas rádios', h:'Cidade, alcance, há quanto tempo estão no ar, como estão de audiência e quem são os concorrentes.' },
+    { n:24, k:'O que mais incomoda', a:1, t:'O que mais te incomoda hoje no comercial?', h:'Pode falar sem filtro. É o que vai virar prioridade.' },
+    { n:25, k:'Resultado em 12 meses', a:1, t:'Daqui a 12 meses, o que precisa ter acontecido para você dizer que valeu a pena?', h:'Se tiver um número na cabeça (faturamento, equipe, clientes), fala.' },
+    { n:26, k:'Pessoas e limites', a:1, t:'Quem fica, quem sai e no que eu não posso mexer?', h:'Sobre o gerente e o vendedor de hoje, e qualquer cliente ou acordo que tenha que ser preservado.' }
+  ]}
+];
+const ALL = BLOCOS.flatMap(b => b.qs);
+const SIMB = { t:'✅', p:'🟡', n:'❌', i:'▫️' };
+const KEY = 'mgb-diag-radio-v1';
+
+/* ---------- estado ---------- */
+let S = { nome:'', r:{}, c:{}, au:{} };   // r: resposta (índice) · c: comentário · au: áudio enviado
+function load(d){ if(d && typeof d==='object'){ S = Object.assign({nome:'',r:{},c:{},au:{}}, d); } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+try{ load(JSON.parse(localStorage.getItem(KEY)||'null')); }catch(e){}
+
+/* ---------- desenho ---------- */
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e=document.createElement(tag); if(cls)e.className=cls; if(txt!=null)e.textContent=txt; return e; };
+const MIC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B4266F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+
+function respondida(q){
+  return q.a ? !!(S.au[q.n] || (S.c[q.n]||'').trim()) : S.r[q.n] != null;
+}
+
+function draw(){
+  const root = $('blocos'); root.textContent='';
+  BLOCOS.forEach(b=>{
+    const sec = el('section','bloco');
+    sec.append(el('h2',null,b.nome), el('p','sub',b.sub));
+    b.qs.forEach(q=>{
+      const card = el('div','q'+(q.a?' audio':'')); card.id='q'+q.n;
+      const h = el('h3'); h.append(el('span','num',q.n), el('span',null,q.t)); card.append(h);
+      if(q.h) card.append(el('p','hint',q.h));
+
+      if(q.a){
+        const mic = el('div','mic'); mic.innerHTML = MIC;
+        const s = el('span'); s.append('Grava um áudio começando com ', el('b',null,'“Pergunta '+q.n+'”')); mic.append(s);
+        card.append(mic);
+        const opts = el('div','opts');
+        const bt = el('button','opt','Já mandei o áudio'); bt.type='button'; bt.dataset.s='t';
+        bt.setAttribute('aria-pressed', S.au[q.n]?'true':'false');
+        bt.onclick = ()=>{ S.au[q.n] = !S.au[q.n]; bt.setAttribute('aria-pressed', S.au[q.n]?'true':'false'); changed(q); };
+        opts.append(bt); card.append(opts);
+      } else {
+        const opts = el('div','opts'); opts.setAttribute('role','group'); opts.setAttribute('aria-label',q.t);
+        q.o.forEach((o,i)=>{
+          const bt = el('button','opt',o[0]); bt.type='button'; bt.dataset.s=o[1];
+          bt.setAttribute('aria-pressed', S.r[q.n]===i?'true':'false');
+          bt.onclick = ()=>{
+            S.r[q.n] = (S.r[q.n]===i) ? null : i;
+            if(S.r[q.n]==null) delete S.r[q.n];
+            opts.querySelectorAll('.opt').forEach((x,j)=>x.setAttribute('aria-pressed', S.r[q.n]===j?'true':'false'));
+            changed(q);
+          };
+          opts.append(bt);
+        });
+        card.append(opts);
+      }
+
+      // comentário opcional (aberto se já tiver texto)
+      const ta = el('textarea','note'); ta.id='c'+q.n; ta.value = S.c[q.n]||'';
+      ta.placeholder = q.a ? 'Se preferir, escreve aqui em vez do áudio' : 'Quer explicar? Escreve aqui';
+      ta.setAttribute('aria-label','Comentário da pergunta '+q.n);
+      ta.oninput = ()=>{ S.c[q.n]=ta.value; changed(q); };
+      const more = el('button','more', q.a ? 'Prefiro escrever' : 'Comentar'); more.type='button';
+      if(ta.value){ more.hidden=true; } else { ta.hidden=true; }
+      more.onclick = ()=>{ ta.hidden=false; more.hidden=true; ta.focus(); };
+      card.append(more, ta);
+
+      card.classList.toggle('done', respondida(q));
+      sec.append(card);
+    });
+    root.append(sec);
+  });
+  $('nome').value = S.nome||'';
+  progresso(); montar();
+}
+
+function changed(q){
+  $('q'+q.n).classList.toggle('done', respondida(q));
+  save(); progresso(); montar();
+  window.claude?.hot?.snapshot?.(()=>S);
+}
+
+function progresso(){
+  const feitas = ALL.filter(respondida).length;
+  $('progTxt').textContent = feitas+' de '+ALL.length+' respondidas';
+  $('progBar').style.width = (100*feitas/ALL.length)+'%';
+  $('prox').textContent = feitas===ALL.length ? 'Ir pro envio' : 'Próxima';
+}
+
+/* ---------- resumo ---------- */
+function resumo(){
+  const L = ['*Diagnóstico comercial · '+CFG.radios+'*'];
+  if((S.nome||'').trim()) L.push('Respondido por: '+S.nome.trim());
+  BLOCOS.forEach(b=>{
+    L.push('', '*'+b.nome.toUpperCase()+'*');
+    b.qs.forEach(q=>{
+      const c = (S.c[q.n]||'').trim();
+      let v;
+      if(q.a){ v = S.au[q.n] ? '🎙 áudio enviado' : (c ? '' : '— (falta)'); }
+      else if(S.r[q.n]!=null){ const o=q.o[S.r[q.n]]; v = SIMB[o[1]]+' '+o[0]; }
+      else v = '— (sem resposta)';
+      L.push(q.n+'. '+q.k+': '+v + (c ? (v?' · ':'')+'“'+c+'”' : ''));
+    });
+  });
+  return L.join('\n');
+}
+function montar(){
+  const txt = resumo();
+  $('resumo').value = txt;
+  $('wa').href = 'https://wa.me/'+CFG.whats+'?text='+encodeURIComponent(txt);
+  const faltam = ALL.filter(q=>!respondida(q)).map(q=>q.n);
+  const av = $('aviso');
+  if(faltam.length && faltam.length<ALL.length){
+    av.hidden=false;
+    av.textContent = 'Ficou sem resposta: '+faltam.join(', ')+'. Pode enviar assim mesmo, se quiser.';
+  } else av.hidden=true;
+}
+
+/* ---------- ações ---------- */
+$('nome').oninput = e=>{ S.nome=e.target.value; save(); montar(); window.claude?.hot?.snapshot?.(()=>S); };
+$('prox').onclick = ()=>{
+  const prox = ALL.find(q=>!respondida(q));
+  const alvo = prox ? $('q'+prox.n) : $('fim');
+  alvo.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth', block: prox?'center':'start'});
+};
+$('copiar').onclick = async ()=>{
+  const bt=$('copiar'), box=$('resumoBox'), ta=$('resumo');
+  box.hidden=false;
+  let ok=false;
+  try{ await navigator.clipboard.writeText(ta.value); ok=true; }catch(e){
+    try{ ta.focus(); ta.select(); ok=document.execCommand('copy'); }catch(e2){}
+  }
+  bt.textContent = ok ? 'Copiado' : 'Selecione o texto abaixo e copie';
+  setTimeout(()=>{ bt.textContent='Copiar respostas'; }, 2500);
+};
+
+$('radios').textContent = CFG.radios;
+$('telTxt').textContent = CFG.whatsTxt;
+$('nTap').textContent = ALL.filter(q=>!q.a).length;
+$('nAud').textContent = ALL.filter(q=>q.a).length;
+
+const start = d => { if(d && d.r) load(d); draw(); };
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+</script>
+</body>
+</html>
