@@ -122,7 +122,7 @@ Mapa aprovado pelo Diego: https://claude.ai/artifact/3xiWpn4fCh3xXh2A32GjoT. O `
 | Fluxo | Como funciona agora |
 |---|---|
 | Lead fechado → cadastro | Cartão do funil tem "Cadastrar cliente" (abre o Novo cliente com o lead). O e-mail de aviso leva a `?cadastrar=<id>`, que abre o mesmo cadastro depois do login. |
-| Assinatura | O envio à Assinafy sempre passa por `mgbContratoEnviado` (acha ou cria o cadastro). O hub confere as assinaturas a cada 30 min com o hub aberto. O Início mostra "aguardando assinatura" com "Conferir agora". |
+| Assinatura | O envio à Assinafy sempre passa por `mgbContratoEnviado` (acha ou cria o cadastro). O hub confere as assinaturas a cada 30 min com o hub aberto. O Início mostra "aguardando assinatura" com "Conferir agora". Quando todos assinam, o Apps Script do Assinafy (gatilho de 5 min) também avisa no Slack, se `SLACK_WEBHOOK_URL` estiver nas Script Properties dele. |
 | Pagamento | A conferência com o Asaas roda no máximo 1 vez por hora (era 6 h) e atualiza também os meses anteriores (`atualizarMesesAnteriores`). O Início mostra os vencidos dos 3 meses anteriores. |
 | Ficha do cliente | Fim do contrato contado da assinatura (`fimContrato`), "nota sem número" no mês, "Ver no Faturamento" já filtrado, "Renovar (aditivo)". |
 | Renovação | O aviso chega cerca de 60 dias antes. "Renovou" gera o aditivo de prorrogação, com campo de % de reajuste ou novo valor, e o envia à Assinafy. Com valor novo, o novo período vira o contrato "X (renovação)", que o Faturamento cobra na linha de "X". Quando todos assinam, o contrato e os custos que acabavam junto são prorrogados. Estado: `clientesInfo[mod][item].aditivo` e `aditivos`. |
