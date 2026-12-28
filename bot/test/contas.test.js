@@ -218,3 +218,34 @@ test("proposta do lead quente: início (mês) e meses; incompleta = sem proposta
   assert.equal(c.leadPropostaLer("2027-02", "0"), null);
   assert.equal(c.leadPropostaLer("2027-02", ""), null);
 });
+
+test("previsão: mudar um mês do contrato grava na fonte sem mexer nos outros meses (22/12)", () => {
+  const c = novoCtx(base());
+  const ro = { valor: 600, inicio: "2027-01", meses: 12 };
+  const mes = (r, a, m) => { c.rec.mb = { Benjamin: r }; return c.recOfMes("mb", "Benjamin", a, m); };
+  const ano = (r) => Array.from({ length: 12 }, (_, m) => mes(r, 2027, m));
+  // só março
+  let r = c.recEditarMes(ro, "2027-03", 750, "mes").ro;
+  assert.deepEqual(ano(r), [600, 600, 750, 600, 600, 600, 600, 600, 600, 600, 600, 600]);
+  assert.equal(r.valor, 600); assert.equal(r.meses, 12); assert.equal(r.inicio, "2027-01");
+  // de julho em diante, em cima da mudança de março
+  r = c.recEditarMes(r, "2027-07", 800.5, "diante").ro;
+  assert.deepEqual(ano(r), [600, 600, 750, 600, 600, 600, 800.5, 800.5, 800.5, 800.5, 800.5, 800.5]);
+  assert.equal(mes(r, 2028, 0), 0);
+  // desfazer março volta a ficar sem degrau ali
+  r = c.recEditarMes(r, "2027-03", 600, "mes").ro;
+  assert.equal(JSON.stringify(r.valorAntes), JSON.stringify([{ ate: "2027-06", valor: 600 }]));
+  // estica um mês no fim e um no começo; encurta zerando as pontas
+  r = c.recEditarMes(ro, "2028-01", 650, "mes").ro; assert.equal(r.meses, 13); assert.equal(mes(r, 2028, 0), 650); assert.equal(mes(r, 2027, 11), 600);
+  r = c.recEditarMes(ro, "2026-12", 500, "mes").ro; assert.equal(r.inicio, "2026-12"); assert.equal(mes(r, 2026, 11), 500); assert.equal(mes(r, 2027, 11), 600); assert.equal(mes(r, 2028, 0), 0);
+  r = c.recEditarMes(ro, "2027-12", 0, "mes").ro; assert.equal(r.meses, 11); assert.equal(mes(r, 2027, 11), 0); assert.equal(mes(r, 2027, 10), 600);
+  r = c.recEditarMes(ro, "2027-01", 0, "mes").ro; assert.equal(r.inicio, "2027-02"); assert.equal(mes(r, 2027, 0), 0); assert.equal(mes(r, 2027, 11), 600);
+  r = c.recEditarMes(ro, "2027-09", 0, "diante").ro; assert.equal(r.meses, 8); assert.equal(mes(r, 2027, 7), 600); assert.equal(mes(r, 2027, 8), 0);
+  // o que não dá: buraco no meio, mês solto longe do contrato, apagar tudo, cliente sem contrato
+  assert.ok(c.recEditarMes(ro, "2027-05", 0, "mes").erro);
+  assert.ok(c.recEditarMes(ro, "2028-06", 600, "mes").erro);
+  assert.ok(c.recEditarMes(ro, "2027-01", 0, "diante").erro);
+  assert.ok(c.recEditarMes({ valor: 0, inicio: "" }, "2027-01", 100, "mes").erro);
+  // o original não é alterado
+  assert.deepEqual(ro, { valor: 600, inicio: "2027-01", meses: 12 });
+});

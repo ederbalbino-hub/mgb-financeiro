@@ -85,9 +85,9 @@ test("Rádio Mercadão: local + lojas num grupo só, sem contar duas vezes a loj
     { mod: "radio", nome: "Leo Cosméticos", v: cem.map(() => 8448) },
   ];
   const cad = { "chinelaria e yellow hand": { valorMensal: 100, inicio: "2026-11", meses: 12 }, "Loja Nova": { valorMensal: 100, inicio: "2027-03", meses: 6 } };
-  linhas.push({ mod: "radio", nome: "Arel", v: cem }, { mod: "radio", nome: "Andrea Rocha (pago e repassado ago a jan", v: cem }, { mod: "radio", nome: "Ótica Atual - Cambé", v: cem });
+  linhas.push({ mod: "radio", nome: "Odebrecht", v: cem }, { mod: "radio", nome: "Andrea Rocha (pago e repassado ago a jan", v: cem }, { mod: "radio", nome: "Ótica Atual - Cambé", v: cem });
   const lista = E.agruparMercadao(linhas, [], {}, 2027);   // lojas conhecidas do Mercadão, mesmo sem grade nem cadastro
-  assert.deepEqual(lista.filter((l) => l.mod === "mercadao").map((l) => l.nome), ["Mercadão Prochet", "Raz", "Chinelaria e Yellow Hand", "Arel", "Andrea Rocha (pago e repassado ago a jan"]);
+  assert.deepEqual(lista.filter((l) => l.mod === "mercadao").map((l) => l.nome), ["Mercadão Prochet", "Raz", "Chinelaria e Yellow Hand", "Odebrecht", "Andrea Rocha (pago e repassado ago a jan"]);
   linhas.length = 4;
   const r = E.agruparMercadao(linhas, ["RAZ"], cad, 2027);
   const merc = r.filter((l) => l.mod === "mercadao");
@@ -105,4 +105,16 @@ test("sem dobro: loja com parêntese no nome x cadastro; quente que já é clien
   const m = E.montar(2027, [{ mod: "radio", nome: "Leo", v: cem }], [{ id: 1, nome: "Leo", produto: "radio", estagio: "negociando", valor: 250, itemCriado: "Leo", proposta: { inicio: "2027-01", meses: 12 } }], "2026-12");
   assert.equal(m.totPrevisto[0], 0);
   assert.deepEqual(m.jaClientes, ["Leo"]);
+});
+
+test("Arel fica na Rádio Interna mesmo estando na grade ou no cadastro do Mercadão; a fonte da linha acompanha (22/12)", () => {
+  const v = E.espalhar("2027-01", 12, 100, 2027);
+  const linhas = [
+    { mod: "radio", nome: "Arel", v, src: { tipo: "rec", mod: "radio", item: "Arel" } },
+    { mod: "radio", nome: "Raz", v, src: { tipo: "rec", mod: "radio", item: "Raz" } },
+  ];
+  const out = E.agruparMercadao(linhas, ["Arel", "Raz"], { Arel: { inicio: "2027-01", meses: 12, valorMensal: 100 } }, 2027);
+  assert.deepEqual(out.map((l) => l.mod + ":" + l.nome), ["radio:Arel", "mercadao:Raz"]);
+  assert.deepEqual(out[1].src, { tipo: "rec", mod: "radio", item: "Raz" });
+  assert.deepEqual(E.montar(2027, out, [], "2027-01").fechadas[1].src, { tipo: "rec", mod: "radio", item: "Raz" });
 });

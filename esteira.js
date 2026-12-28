@@ -18,7 +18,9 @@
   var MESES_PADRAO = 12;
   // Lojas do Mercadão que estão cadastradas como itens da Rádio Interna (21/12, Eder: "a maioria desses entra na Rádio
   // Mercadão"). Ficam na Rádio Interna só as rádios de rede própria: Leo, Vaapty, MB, Santarém e as Óticas.
-  var MERCADAO_LOJAS = ['Odebrecht', 'Arel', 'Andrea Rocha', 'Candy Imports', 'Empório Lavanda', 'Qlaranja', 'Raz', 'Factory Multimarcas', 'Ponto Certo', 'Chinelaria e Yellow Hand'];
+  // 22/12 (Eder): "Arel sai da Rádio Mercadão e vai para a Rádio Interna", mesmo que apareça na grade dos Blocos ou no cadastro.
+  var FORA_MERCADAO = ['arel'];
+  var MERCADAO_LOJAS = ['Odebrecht', 'Andrea Rocha', 'Candy Imports', 'Empório Lavanda', 'Qlaranja', 'Raz', 'Factory Multimarcas', 'Ponto Certo', 'Chinelaria e Yellow Hand'];
 
   // ── Regras puras ─────────────────────────────────────────────────────────
   function r2(x) { return Math.round((Number(x) || 0) * 100) / 100; }
@@ -60,11 +62,13 @@
   function agruparMercadao(linhas, nomesMercadao, cadastro, ano) {
     var chave = function (n) { return String(n || '').trim().toLowerCase(); }, merc = {}, tem = {};
     (nomesMercadao || []).concat(MERCADAO_LOJAS, Object.keys(cadastro || {})).forEach(function (n) { merc[chave(n)] = true; });
+    FORA_MERCADAO.forEach(function (n) { delete merc[n]; });
     var out = (linhas || []).map(function (l) {
       if (l.mod !== 'radio') return l;
+      if (FORA_MERCADAO.indexOf(chave(l.nome).replace(/\s*\(.*$/, '')) >= 0) { tem[chave(l.nome).replace(/\s*\(.*$/, '')] = true; return l; }
       var k = chave(l.nome), ehLocal = /^mercad[aã]o\b/.test(k), base = k.replace(/\s*\(.*$/, '');   // "Andrea Rocha (pago e repassado…)" segue a Andrea Rocha
       if (!ehLocal && !merc[k] && !merc[base]) return l;
-      tem[k] = true; tem[base] = true; return { mod: 'mercadao', nome: l.nome, v: l.v };   // o nome sem o parêntese também conta, para o cadastro não entrar em dobro
+      tem[k] = true; tem[base] = true; return { mod: 'mercadao', nome: l.nome, v: l.v, src: l.src };   // o nome sem o parêntese também conta, para o cadastro não entrar em dobro
     });
     Object.keys(cadastro || {}).forEach(function (n) {
       var c = cadastro[n] || {}; if (tem[chave(n)]) return;
@@ -75,7 +79,7 @@
   // Monta a previsão do ano com as TRÊS leituras (22/12, Eder): fechado, previsão para entrar (quentes) e a soma.
   // linhas = [{mod, nome, v:[12]}] já cadastradas; leads = leads do funil; hojeMes = 'AAAA-MM'.
   function montar(ano, linhas, leads, hojeMes) {
-    var fechadas = (linhas || []).filter(function (l) { return l.v.some(Boolean); }).map(function (l) { return { mod: l.mod, nome: l.nome, v: l.v.map(r2) }; });
+    var fechadas = (linhas || []).filter(function (l) { return l.v.some(Boolean); }).map(function (l) { return { mod: l.mod, nome: l.nome, v: l.v.map(r2), src: l.src }; });
     var pendentes = [], previstas = [], semDados = { fechados: [], abertos: [] }, semProposta = [], jaClientes = [], frios = { n: 0, mensal: 0 }, novas = zeros(), novasN = zeros();
     (leads || []).forEach(function (l) {
       if (!l) return;
@@ -106,15 +110,45 @@
   // ── Leitura do hub (não grava nem chama save: usa as mesmas leituras das outras telas) ──
   function ler(nome, padrao) { try { var v = (0, eval)(nome); return v == null ? padrao : v; } catch (e) { return padrao; } }
   function fn(nome) { var f = ler(nome, null); return typeof f === 'function' ? f : null; }
+  // Rádio Moinho (22/12, Eder: "precisa colocar o Rádio Ops, se conectando com ele para preencher automático"). O hub só
+  // sincroniza o ANO ATUAL do Rádio Ops; para os outros anos a previsão busca aqui, guarda à parte (rops_prev_<ano>, sem
+  // mexer no cache do hub) e redesenha quando chega. Só leitura: mesma chamada e mesma chave do painel do Rádio Ops.
+  var rops = { pedindo: {}, tentou: {}, aviso: '' };
+  function ropsAno(ano, v) {
+    rops.aviso = '';
+    var LS = global.localStorage, cache = null, prev = null, chave = '';
+    try { cache = JSON.parse(LS.getItem('rops_cache') || 'null'); } catch (e) {}
+    try { chave = (LS.getItem('rops_chave') || '').trim(); } catch (e) {}
+    var temAno = !!(cache && (cache.meses || []).some(function (x) { return String(x.mes).slice(0, 4) === String(ano); }));
+    if (temAno) return v;
+    try { prev = JSON.parse(LS.getItem('rops_prev_' + ano) || 'null'); } catch (e) {}
+    if (prev && prev.meses) { v = zeros(); prev.meses.forEach(function (x) { var k = Number(String(x.mes).slice(5, 7)) - 1; if (String(x.mes).slice(0, 4) === String(ano) && k >= 0 && k < 12) v[k] = r2(x.notaMGB); }); }
+    var velho = !prev || (Date.now() - (prev.em || 0)) > 3 * 3600e3, url = ler('ROPS_EXEC', '');
+    if (!chave) rops.aviso = 'Rádio Moinho: este navegador não tem a chave do Rádio Ops, então ele não entra. Abra o Rádio Ops no menu e informe a chave.';
+    else if (velho && url && global.fetch && !rops.pedindo[ano] && !rops.tentou[ano]) {
+      rops.pedindo[ano] = true;
+      global.fetch(url + '?rel=json&chave=' + encodeURIComponent(chave) + '&ano=' + ano + '&t=' + Date.now(), { credentials: 'omit', redirect: 'follow' })
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(function (d) { if (!d || !d.meses) throw new Error('sem meses'); LS.setItem('rops_prev_' + ano, JSON.stringify({ em: Date.now(), meses: d.meses.map(function (x) { return { mes: x.mes, notaMGB: Number(x.notaMGB) || 0 }; }) })); })
+        .catch(function () { rops.tentou[ano] = 'erro'; })
+        .then(function () { rops.pedindo[ano] = false; if (!rops.tentou[ano]) rops.tentou[ano] = 'ok'; if (ligada()) atualizar(); });
+    }
+    if (chave) rops.aviso = rops.pedindo[ano] ? 'Rádio Moinho: buscando ' + ano + ' no Rádio Ops…'
+      : rops.tentou[ano] === 'erro' && !prev ? 'Rádio Moinho: não consegui falar com o Rádio Ops agora para trazer ' + ano + '.'
+      : !v.some(Boolean) ? 'Rádio Moinho: o Rádio Ops ainda não tem nota prevista em ' + ano + '. Assim que as frentes de ' + ano + ' forem lançadas lá, entram aqui sozinhas.' : '';
+    return v;
+  }
   function linhasDoHub(ano) {
     var out = [], MODULES = ler('MODULES', []), recOfMes = fn('recOfMes');
     MODULES.forEach(function (m) {
       if (m.id === 'elev') {   // Tela Vertical: a receita é por anunciante (os condomínios são só rateio)
-        ler('anunciantes', []).forEach(function (a) { if (a && a.inicio && a.valor) out.push({ mod: 'elev', nome: a.nome, v: espalhar(a.inicio, a.meses || 1, a.valor, ano) }); });
+        ler('anunciantes', []).forEach(function (a) { if (a && a.inicio && a.valor) out.push({ mod: 'elev', nome: a.nome, v: espalhar(a.inicio, a.meses || 1, a.valor, ano), src: { tipo: 'anunc', id: a.id } }); });
         return;
       }
       if (!recOfMes) return;
-      (m.items || []).forEach(function (item) { var v = zeros(); for (var k = 0; k < 12; k++) v[k] = r2(recOfMes(m.id, item, ano, k)); out.push({ mod: m.id, nome: item, v: v }); });
+      (m.items || []).forEach(function (item) { var v = zeros(); for (var k = 0; k < 12; k++) v[k] = r2(recOfMes(m.id, item, ano, k));
+        if (m.id === 'radioops') v = ropsAno(ano, v);
+        out.push({ mod: m.id, nome: item, v: v, src: m.id === 'radioops' ? { tipo: 'rops' } : { tipo: 'rec', mod: m.id, item: item } }); });
     });
     var L = ler('MGBLancar', null), av = ler('receitasAvulsas', null);
     if (L && L.receitasDoMes && av) { var porItem = {}; for (var k = 0; k < 12; k++) L.receitasDoMes(av, ano, k).forEach(function (x) { var n = L.itemReceita(x); porItem[n] = porItem[n] || zeros(); porItem[n][k] = r2(porItem[n][k] + (Number(x.valor) || 0)); });
@@ -159,13 +193,17 @@
       '.est-rolo tr.grp td,.est-rolo tr.grp td:first-child{background:#F1EDF9;font-weight:700;cursor:pointer}.est-rolo tr.tot td,.est-rolo tr.tot td:first-child{font-weight:700;background:#EFEAFB;border-top:2px solid #4E38B2}' +
       '.est-rolo tr.tot2 td,.est-rolo tr.tot2 td:first-child{font-weight:700;background:#FDF3F8}.est-rolo tr.pend td:first-child{color:#7A5200}.est-rolo tr.prev td{color:#9D2B67}.est-rolo tr.prev td:first-child{color:#241A38}' +
       '.est-tag{display:inline-block;font-size:10px;font-weight:600;border-radius:999px;padding:1px 7px;margin-left:6px;background:#F1EDF9;color:#6B7280}.est-tag.a{background:#FFF1D6;color:#7A5200}.est-tag.r{background:#FCE7F3;color:#9D174D}' +
+      '.est-lk{cursor:pointer;border-bottom:1px dotted #9A8FC2}.est-lk:hover{color:#4E38B2;border-bottom-color:#4E38B2}.est-rolo td.ed{cursor:text}.est-rolo td.ed:hover{box-shadow:inset 0 0 0 1px #6C55DB;background:#fff}.est-rolo td.mud{background:#FFF7DB;font-weight:700}' +
+      '.est-in{width:76px;font:inherit;text-align:right;border:1px solid #6C55DB;border-radius:6px;padding:2px 5px;background:#fff;color:#241A38}' +
+      '#est-pop{position:fixed;display:none;z-index:99998;width:310px;background:#fff;border:1px solid #CFC7E6;border-radius:12px;padding:12px 14px;font-size:12.5px;box-shadow:0 10px 28px rgba(42,23,96,.22)}.est-pop-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}' +
+      '.est-pop-b button{font:inherit;font-weight:600;border:1px solid #CFC7E6;background:#fff;color:#2A1760;border-radius:8px;padding:7px 10px;cursor:pointer;min-height:34px}.est-pop-b button[data-modo="mes"],.est-pop-b button[data-modo="diante"]{background:#4E38B2;border-color:#4E38B2;color:#fff}.est-pop-av{color:#9A4A00;margin-top:6px;font-size:11.5px}.est-pop-av:empty{display:none}' +
       '.est-nota{font-size:11.5px;color:#6B7280;margin-top:8px;line-height:1.5}#est-tip{position:fixed;pointer-events:none;background:#2A1760;color:#fff;border-radius:8px;padding:7px 10px;font-size:12px;display:none;z-index:99999;box-shadow:0 6px 18px rgba(0,0,0,.2)}' +
       '@media (max-width:640px){#leads-esteira{padding:6px 12px 30px}.est-rolo th:first-child,.est-rolo td:first-child{min-width:150px;max-width:150px}}';
     doc.head.appendChild(s);
   }
-  function cels(v, marcaFim, mesHoje) {
+  function cels(v, marcaFim, mesHoje, ed) {
     var fim = marcaFim ? fimNoAno(v) : -1;
-    return v.map(function (x, i) { return '<td class="' + (x ? '' : 'z') + (i === fim ? ' fim' : '') + (i === mesHoje ? ' hoje' : '') + '"' + (i === fim ? ' title="Último mês do contrato"' : '') + '>' + (x ? curto(x) : '·') + '</td>'; }).join('') + '<td><b>' + curto(total(v)) + '</b></td>';
+    return v.map(function (x, i) { return '<td class="' + (x ? '' : 'z') + (i === fim ? ' fim' : '') + (i === mesHoje ? ' hoje' : '') + (ed ? ' ed' : '') + '"' + (ed ? ' data-m="' + i + '" title="' + (i === fim ? 'Último mês do contrato. ' : '') + 'Clique para mudar o valor"' : i === fim ? ' title="Último mês do contrato"' : '') + '>' + (x ? curto(x) : '·') + '</td>'; }).join('') + '<td><b>' + curto(total(v)) + '</b></td>';
   }
   function grafico(E, usarFunil, mesSel) {
     var W = 1100, H = 240, pl = 46, pb = 26, pt = 20, iw = (W - pl - 8) / 12, bw = Math.min(46, iw * 0.62);
@@ -203,20 +241,22 @@
       '<div class="est-kpi" style="border-color:#4E38B2"><div class="l">Fechado + previsão</div><div class="v">' + brl(E.totTotal[ms]) + '</div><div class="d">ano: ' + brl(total(E.totTotal)) + '</div></div></div>';
     html += '<div class="est-card"><h3>Mês a mês</h3><div class="est-leg"><span><i style="background:#4E38B2"></i>Fechado</span><span><i style="background:repeating-linear-gradient(45deg,#E879B0 0 3px,#F6C6DE 3px 6px)"></i>Previsão para entrar (quentes)</span><span>Clique num mês para ver os números dele.</span></div>' + grafico(E, true, ms) + '</div>';
 
+    st.rows = [];
     var t = '<tr><th>Cliente</th>' + MESES.map(function (m, i) { return '<th class="' + (i === ms ? 'hoje' : '') + '">' + m + '</th>'; }).join('') + '<th>Ano</th></tr>';
     var ordem = []; ler('MODULES', []).forEach(function (m) { ordem.push(m.id); if (m.id === 'radio') ordem.push('mercadao'); }); if (ordem.indexOf('mercadao') < 0) ordem.push('mercadao'); ordem.push('_avulsa');
     ordem.forEach(function (id) {
       var L = E.fechadas.filter(function (l) { return l.mod === id; }); if (!L.length) return;
       var sub = L.reduce(function (a, l) { return soma(a, l.v); }, zeros()), ab = st.aberto[id] !== false;
       t += '<tr class="grp" data-grp="' + id + '"><td>' + (ab ? '▾ ' : '▸ ') + esc(nomeMod(id)) + ' <span class="est-tag">' + L.length + '</span></td>' + cels(sub, false, ms) + '</tr>';
-      if (ab) L.sort(function (a, b) { return total(b.v) - total(a.v); }).forEach(function (l) { t += '<tr><td title="' + esc(l.nome) + '">' + esc(l.nome) + '</td>' + cels(l.v, true, ms) + '</tr>'; });
+      if (ab) L.sort(function (a, b) { return total(b.v) - total(a.v); }).forEach(function (l) { var ed = !!(l.src && l.src.tipo === 'rec'), r = st.rows.push(l) - 1;
+        t += '<tr data-r="' + r + '"><td title="' + esc(l.nome) + '">' + (l.src ? '<span class="est-lk" data-go="' + r + '">' + esc(l.nome) + '</span>' : esc(l.nome)) + '</td>' + cels(l.v, true, ms, ed) + '</tr>'; });
     });
     if (E.pendentes.length) {
       t += '<tr class="grp" data-grp="_pend"><td>' + (st.aberto._pend !== false ? '▾ ' : '▸ ') + 'Fechado no funil, esperando cadastro <span class="est-tag a">' + E.pendentes.length + '</span></td>' + cels(E.totPendente, false, ms) + '</tr>';
-      if (st.aberto._pend !== false) E.pendentes.forEach(function (l) { t += '<tr class="pend"><td title="' + esc(l.nome) + '">' + esc(l.nome) + '<span class="est-tag">' + esc(nomeMod(l.mod)) + '</span>' + (l.vendedor ? '<span class="est-tag">' + esc(l.vendedor) + '</span>' : '') + '</td>' + cels(l.v, true, ms) + '</tr>'; });
+      if (st.aberto._pend !== false) E.pendentes.forEach(function (l) { t += '<tr class="pend"><td title="' + esc(l.nome) + '"><span class="est-lk" data-lead="' + esc(l.lead) + '">' + esc(l.nome) + '</span><span class="est-tag">' + esc(nomeMod(l.mod)) + '</span>' + (l.vendedor ? '<span class="est-tag">' + esc(l.vendedor) + '</span>' : '') + '</td>' + cels(l.v, true, ms) + '</tr>'; });
     }
     t += '<tr class="grp" data-grp="_prev"><td>' + (st.aberto._prev !== false ? '▾ ' : '▸ ') + 'Quentes: previsão para entrar <span class="est-tag r">' + E.previstas.length + '</span></td>' + cels(E.totPrevisto, false, ms) + '</tr>';
-    if (st.aberto._prev !== false) E.previstas.forEach(function (l) { t += '<tr class="prev"><td title="' + esc(l.nome) + '">' + esc(l.nome) + '<span class="est-tag">' + esc(nomeMod(l.mod)) + '</span>' + (l.atrasada ? '<span class="est-tag a">início já passou</span>' : '') + (l.vendedor ? '<span class="est-tag">' + esc(l.vendedor) + '</span>' : '') + '</td>' + cels(l.v, false, ms) + '</tr>'; });
+    if (st.aberto._prev !== false) E.previstas.forEach(function (l) { t += '<tr class="prev"><td title="' + esc(l.nome) + '"><span class="est-lk" data-lead="' + esc(l.lead) + '">' + esc(l.nome) + '</span><span class="est-tag">' + esc(nomeMod(l.mod)) + '</span>' + (l.atrasada ? '<span class="est-tag a">início já passou</span>' : '') + (l.vendedor ? '<span class="est-tag">' + esc(l.vendedor) + '</span>' : '') + '</td>' + cels(l.v, false, ms) + '</tr>'; });
     t += '<tr class="tot"><td>Fechado</td>' + cels(E.totFechado, false, ms) + '</tr>' +
       '<tr class="tot2 prev"><td>Previsão para entrar</td>' + cels(E.totPrevisto, false, ms) + '</tr>' +
       '<tr class="tot"><td>Fechado + previsão</td>' + cels(E.totTotal, false, ms) + '</tr>';
@@ -227,13 +267,25 @@
     if (E.frios.n) notas.push('Ainda frios (Novo e Contatado, fora da previsão): ' + E.frios.n + (E.frios.n === 1 ? ' lead, ' : ' leads, ') + brl(E.frios.mensal) + ' por mês se todos fechassem.');
     if (E.semDados.fechados.length) notas.push('Fechados no funil sem valor mensal, sem meses de contrato ou em permuta (não entram na conta): ' + E.semDados.fechados.map(esc).join(', ') + '.');
     if (E.semDados.abertos.length) notas.push('Quentes fora da previsão por não terem mensalidade (Tarobá, Massa, Moinho, condomínio, permuta ou sem valor): ' + E.semDados.abertos.map(esc).join(', ') + '.');
-    notas.push('A barrinha amarela marca o último mês do contrato no ano. Tarobá e Rádio Moinho são lançados mês a mês, por isso os meses futuros aparecem vazios até o lançamento.');
-    html += '<div class="est-card"><h3>Lançamento mês a mês</h3><div class="est-sub">Clique no nome do produto para abrir ou fechar a lista.</div><div class="est-rolo"><table>' + t + '</table></div><div class="est-nota">' + notas.join('<br>') + '</div></div><div id="est-tip"></div>';
+    notas.push('A barrinha amarela marca o último mês do contrato no ano. Tarobá e Rede Massa são lançados mês a mês: os meses futuros ficam vazios até o lançamento. Tela Vertical se muda no cadastro do anunciante e Rádio Moinho vem do Rádio Ops: clique no nome para abrir.');
+    if (rops.aviso) notas.push('📻 ' + esc(rops.aviso));
+    html += '<div class="est-card"><h3>Lançamento mês a mês</h3><div class="est-sub">Clique num valor para mudar: grava direto no contrato do cliente. Clique no nome do cliente para abrir o cadastro dele. O nome do produto abre ou fecha a lista.</div><div class="est-rolo"><table>' + t + '</table></div><div class="est-nota">' + notas.join('<br>') + '</div></div><div id="est-tip"></div><div id="est-pop"></div>';
     box.innerHTML = html;
 
     [].forEach.call(box.querySelectorAll('[data-ano]'), function (b) { b.onclick = function () { st.ano = Number(b.getAttribute('data-ano')); st.mes = null; desenhar(); }; });
     box.querySelector('#est-mes').onchange = function () { st.mes = Number(this.value); desenhar(); };
     [].forEach.call(box.querySelectorAll('tr.grp'), function (tr) { tr.onclick = function () { var k = tr.getAttribute('data-grp'); st.aberto[k] = st.aberto[k] === false; desenhar(); }; });
+    var abrirFonte = fn('previsaoAbrirFonte');
+    [].forEach.call(box.querySelectorAll('.est-lk'), function (a) {
+      a.onclick = function (ev) {
+        ev.stopPropagation(); if (!abrirFonte) return;
+        if (a.hasAttribute('data-lead')) { abrirFonte('lead', Number(a.getAttribute('data-lead'))); return; }
+        var s = (st.rows[Number(a.getAttribute('data-go'))] || {}).src; if (!s) return;
+        if (s.tipo === 'rec') abrirFonte('rec', s.mod, s.item); else abrirFonte(s.tipo, s.id);
+      };
+    });
+    [].forEach.call(box.querySelectorAll('td.ed'), function (td) { td.onclick = function () { var pp = doc.getElementById('est-pop'); if (pp && pp.style.display === 'block') { fecharPop(); desenhar(); return; }   // havia uma mudança esperando confirmação: o clique só desiste dela
+      editar(td, st.rows[Number(td.parentNode.getAttribute('data-r'))], Number(td.getAttribute('data-m')), ano, hojeMes); }; });
     var tip = box.querySelector('#est-tip');
     [].forEach.call(box.querySelectorAll('.est-alvo'), function (r) {
       var i = Number(r.getAttribute('data-i'));
@@ -243,6 +295,49 @@
         tip.style.display = 'block'; tip.style.left = Math.min(ev.clientX + 14, global.innerWidth - 230) + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; };
       r.onmouseleave = function () { tip.style.display = 'none'; };
     });
+  }
+  // ── Mudar o valor de um mês direto na tabela (22/12, Eder). Grava na fonte pelo hub (recEditarMesGravar). ──
+  function lerValor(txt) {
+    var s = String(txt == null ? '' : txt).replace(/R\$|\s/g, ''); if (s === '') return null;   // campo vazio = desistiu (para zerar, digite 0)
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    var n = Number(s); return isFinite(n) && n >= 0 ? r2(n) : null;
+  }
+  function fecharPop() { var p = doc.getElementById('est-pop'); if (p) { p.style.display = 'none'; p.innerHTML = ''; } }
+  function editar(td, linha, i, ano, hojeMes) {
+    if (!linha || !linha.src || td.querySelector('input')) return;
+    fecharPop();
+    var antes = r2(linha.v[i]), comp = ano + '-' + String(i + 1).padStart(2, '0'), feito = false;
+    var inp = doc.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.className = 'est-in';
+    inp.value = antes ? String(antes).replace('.', ',') : ''; inp.setAttribute('aria-label', linha.nome + ', ' + MESES[i] + '/' + ano);
+    td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
+    var sair = function (gravar) {
+      if (feito) return; feito = true;
+      var novo = gravar ? lerValor(inp.value) : null;
+      if (novo == null || Math.abs(novo - antes) < 0.005) { desenhar(); return; }   // nada mudou (ou valor inválido): não grava
+      perguntar(td, linha, i, ano, comp, antes, novo, comp < hojeMes);
+    };
+    inp.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); sair(true); } else if (ev.key === 'Escape') sair(false); };
+    inp.onblur = function () { sair(true); };
+    inp.onclick = function (ev) { ev.stopPropagation(); };
+  }
+  function perguntar(td, linha, i, ano, comp, antes, novo, passado) {
+    var mensal = !!(fn('modMensal') && fn('modMensal')(linha.src.mod)), rotMes = MESES[i] + '/' + ano;
+    var gravar = function (modo) {
+      var G = fn('recEditarMesGravar'), r = G ? G(linha.src.mod, linha.src.item, comp, novo, modo) : { erro: 'Atualize a página e tente de novo.' };
+      if (r && r.erro) { var e = doc.getElementById('est-pop-erro'); if (e) e.textContent = r.erro; return; }
+      fecharPop(); var T = fn('mostrarToast'); if (T) T('✓ ' + linha.nome + ': ' + rotMes + (modo === 'diante' ? ' em diante' : '') + ' = ' + brl(novo));
+      desenhar();
+    };
+    var p = doc.getElementById('est-pop'); if (!p) { desenhar(); return; }   // toda mudança passa pela confirmação, inclusive Tarobá e Massa
+    td.textContent = novo ? curto(novo) : '·'; td.classList.add('mud');
+    var b = td.getBoundingClientRect();
+    p.innerHTML = '<div style="font-weight:700;margin-bottom:2px">' + esc(linha.nome) + '</div><div>' + rotMes + ': ' + brl(antes) + ' → <b>' + brl(novo) + '</b></div>' +
+      (passado ? '<div class="est-pop-av">Este mês já passou: mudar altera o histórico e os relatórios dele.</div>' : '') + (novo === 0 ? '<div class="est-pop-av">Zerar tira a receita ' + (mensal ? 'deste mês.' : 'do contrato a partir daqui.') + '</div>' : '') +
+      '<div class="est-pop-b"><button data-modo="mes">Só ' + rotMes + '</button>' + (!mensal && antes > 0 ? '<button data-modo="diante">De ' + rotMes + ' em diante</button>' : '') + '<button data-modo="">Cancelar</button></div><div id="est-pop-erro" class="est-pop-av" role="alert"></div>';
+    p.style.display = 'block';
+    p.style.left = Math.max(8, Math.min(b.left, global.innerWidth - 330)) + 'px'; p.style.top = Math.min(b.bottom + 6, global.innerHeight - 170) + 'px';
+    [].forEach.call(p.querySelectorAll('button'), function (bt) { bt.onclick = function () { var m = bt.getAttribute('data-modo'); if (!m) { fecharPop(); desenhar(); } else gravar(m); }; });
+    var pb = p.querySelector('button'); if (pb) pb.focus();
   }
   // "Previsão de vendas" é um item do menu, logo abaixo de "Funil de vendas" (21/12, Eder). Usa a mesma página do
   // funil: com a classe esteira-on o funil some e só a previsão aparece. Entrar em "Funil de vendas" desliga (goPage).
